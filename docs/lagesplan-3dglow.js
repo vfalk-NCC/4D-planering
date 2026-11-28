@@ -31,12 +31,13 @@ function l3gwAt(P, s) {
 }
 /* Mesh-byggare: sluten prisma över en konvex polygon (2D) mellan z0 och z1, och rör längs en bana. */
 function l3gwMesh() { return { pos: [], idx: [] }; }
+/* Triangulering av valfri (även konkav) polygon, alla trianglar moturs sedda uppifrån. */
+function l3gwCap(poly) { const tr = THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[1])), []); return tr.map(t => { const a = poly[t[0]], b = poly[t[1]], c = poly[t[2]]; return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) < 0 ? [t[0], t[2], t[1]] : t; }); }
 let l3gwRoundR = 0;   // > 0: runda kanter (radie) på alla prismor tills bygget är klart
 function l3gwPrism(M, poly, z0, z1) {
   if (l3gwRoundR > 0 && z1 - z0 > 1e-4) return l3gwRoundPrism(M, poly, z0, z1, Math.min(l3gwRoundR, (z1 - z0) / 2));
   const n = poly.length, b = M.pos.length / 3; poly.forEach(q => M.pos.push(q[0], q[1], z0)); poly.forEach(q => M.pos.push(q[0], q[1], z1));
-  for (let k = 1; k + 1 < n; k++) { M.idx.push(b, b + k + 1, b + k); M.idx.push(b + n, b + n + k, b + n + k + 1); }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; M.idx.push(b + i, b + j, b + n + j, b + i, b + n + j, b + n + i); }
+  { let A = 0; for (let i = 0; i < n; i++) { const a = poly[i], c = poly[(i + 1) % n]; A += a[0] * c[1] - c[0] * a[1]; } const cw = A < 0; l3gwCap(poly).forEach(t => { M.idx.push(b + n + t[0], b + n + t[1], b + n + t[2]); M.idx.push(b + t[0], b + t[2], b + t[1]); }); for (let i = 0; i < n; i++) { const j = (i + 1) % n; cw ? M.idx.push(b + i, b + n + j, b + j, b + i, b + n + i, b + n + j) : M.idx.push(b + i, b + j, b + n + j, b + i, b + n + j, b + n + i); } }
 }
 /* Konvex polygon inåt d (raka kanter förskjutna d, hörn i bisektrisen). */
 function l3gwInset(poly, d) { const n = poly.length; return poly.map((q, i) => { const a = poly[(i + n - 1) % n], b = poly[(i + 1) % n]; let e1x = q[0] - a[0], e1y = q[1] - a[1], e2x = b[0] - q[0], e2y = b[1] - q[1]; const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1; e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2; const n1 = [-e1y, e1x], n2 = [-e2y, e2x], k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; return [q[0] + (n1[0] + n2[0]) / Math.max(0.2, k) * d, q[1] + (n1[1] + n2[1]) / Math.max(0.2, k) * d]; }); }
@@ -48,7 +49,7 @@ function l3gwRoundPrism(M, poly, z0, z1, r) {
   for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; rings.push([l3gwInset(poly, r * (1 - Math.sin(a))), z0 + r * (1 - Math.cos(a))]); }
   for (let i = N; i >= 0; i--) { const a = i / N * Math.PI / 2; rings.push([l3gwInset(poly, r * (1 - Math.sin(a))), z1 - r * (1 - Math.cos(a))]); }
   const n = poly.length, b = M.pos.length / 3; rings.forEach(([P, z]) => P.forEach(q => M.pos.push(q[0], q[1], z)));
-  for (let k = 1; k + 1 < n; k++) { M.idx.push(b, b + k + 1, b + k); const t = b + (rings.length - 1) * n; M.idx.push(t, t + k, t + k + 1); }
+  { const t = b + (rings.length - 1) * n; l3gwCap(rings[0][0]).forEach(tr => { M.idx.push(b + tr[0], b + tr[2], b + tr[1]); M.idx.push(t + tr[0], t + tr[1], t + tr[2]); }); }
   for (let ri = 0; ri + 1 < rings.length; ri++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a0 = b + ri * n + i, a1 = b + ri * n + j, c0 = b + (ri + 1) * n + i, c1 = b + (ri + 1) * n + j; M.idx.push(a0, a1, c1, a0, c1, c0); }
 }
 /* Band med rundad profil (rundad rektangel) som sveps längs banan. */
@@ -94,8 +95,7 @@ function l3gwRibbon(M, P, halfW, th, lift, off) {
 /* Platt pil i planet: spets mot (dx,dy), längd len, bredd wid. */
 function l3gwFlatArrow(M, x, y, z, dx, dy, len, wid, th) {
   const sx = -dy, sy = dx, P = (f, s) => [x + dx * f + sx * s, y + dy * f + sy * s], hl = len * 0.45, sw = wid * 0.18;
-  l3gwPrism(M, [P(-len / 2, -sw), P(len / 2 - hl, -sw), P(len / 2 - hl, sw), P(-len / 2, sw)], z, z + th);   // skaft
-  l3gwPrism(M, [P(len / 2 - hl, -wid / 2), P(len / 2, 0), P(len / 2 - hl, wid / 2)], z, z + th);   // huvud
+  l3gwPrism(M, [P(-len / 2, -sw), P(len / 2 - hl, -sw), P(len / 2 - hl, -wid / 2), P(len / 2, 0), P(len / 2 - hl, wid / 2), P(len / 2 - hl, sw), P(-len / 2, sw)], z, z + th);   // en enda pil (skaft + huvud)
 }
 /* Stadionform (rundade ändar, som en kapsel sedd uppifrån), extruderad till tjocklek th. */
 function l3gwStadium(M, x, y, z, dx, dy, len, wid, th) { const sx = -dy, sy = dx, r = Math.min(wid / 2, len / 2), P = (f, s) => [x + dx * f + sx * s, y + dy * f + sy * s], poly = [], n = 7;
