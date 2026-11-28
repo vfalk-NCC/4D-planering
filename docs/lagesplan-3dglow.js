@@ -114,7 +114,7 @@ function l3gwFill(grp, src, org, placeId) {
   if (!M.idx.length) return;
   const solid = new THREE.Mesh(l3gwGeom(M), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })); if (placeId) solid.userData.placeId = placeId; else solid.raycast = () => {}; grp.add(solid);
   const G = Math.max(0, Math.min(100, Number(src.glow) || 0)) / 100;
-  if (G > 0) [[1.8, 0.30], [3.2, 0.13]].forEach(([k, o]) => { const h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o * G * 1.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); });
+  if (G > 0) (src.style === "tube" ? [[1.8, 0.30], [3.2, 0.13]] : [[1.35, 0.34], [1.9, 0.16]]).forEach(([k, o]) => { const h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: Math.min(0.6, o * G * 1.6), depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); });
 }
 /* Objektets grupp (efter att lagesplan-3d.js byggt den): ersätt innehållet med ljusa material och glow. */
 window.addEventListener("load", function () {
