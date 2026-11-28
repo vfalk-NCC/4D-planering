@@ -10,7 +10,7 @@
 const l3glow = { cur: null, seq: 0, kbd: null, last: null };
 const L3GW_COLORS = ["#22d3ee", "#4ade80", "#facc15", "#3b82f6", "#e879f9", "#f87171", "#ffffff"];
 const L3GW_STYLES = { tube: "Neonrör", band: "Lysande band", arrows: "Pilkedja", corridor: "Vägkorridor", dashed: "Streckat stråk" };
-const L3GW_DEF = { style: "tube", color: "#22d3ee", width: 0.5, glow: 60, arrowSize: 2, gap: 4, smooth: 2, dir: "fwd", endArrow: true, arrowsOn: false, lift: 0.1, thick: 0.2, round: true };
+const L3GW_DEF = { style: "tube", color: "#22d3ee", width: 0.5, glow: 60, arrowSize: 2, gap: 4, smooth: 2, dir: "fwd", endArrow: true, arrowsOn: false, glowOn: true, lift: 0.1, thick: 0.2, round: true };
 const l3gwStyleDef = { tube: { width: 0.5, gap: 4 }, band: { width: 2.5, gap: 4 }, arrows: { width: 1, gap: 3, arrowSize: 2 }, corridor: { width: 4, gap: 8, arrowSize: 1.6 }, dashed: { width: 1.2, gap: 1.4 } };
 
 /* ---- geometri ---- */
@@ -158,7 +158,7 @@ function l3gwFill(grp, src, org, placeId) {
   const col = new THREE.Color(src.color || "#22d3ee"), M = l3gwBuild(src, org, 1);
   if (!M.idx.length) return;
   const solid = new THREE.Mesh(l3gwGeom(M), new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, side: THREE.DoubleSide })); if (placeId) solid.userData.placeId = placeId; else solid.raycast = () => {}; grp.add(solid);
-  const G = Math.max(0, Math.min(100, Number(src.glow) || 0)) / 100;
+  const G = src.glowOn === false ? 0 : Math.max(0, Math.min(100, Number(src.glow) || 0)) / 100;
   if (G > 0) { const N = 9, K = src.style === "tube" ? 3.2 : 2.6, o = Math.min(0.1, 0.07 * G * 1.6);   // många tunna skal: jämn, mjuk toning utåt
     for (let i = N; i >= 1; i--) { const k = 1 + (K - 1) * i / N, h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); } }
 }
@@ -225,7 +225,7 @@ function l3glowEdit(p) {
   l3glowOpen({ spec: { ...S, color: p.color || S.color, pts: S.pts.map(q => [r3g(q[0] + dx), r3g(q[1] + dy), r3g(q[2] + dz)]) }, editId: p.id });
 }
 const r3g = v => Math.round(v * 1000) / 1000;
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-gedit]"); if (!b) return; e.stopPropagation(); const sel = typeof l3SelList === "function" ? l3SelList() : []; if (sel.length) l3glowEdit(sel[0]); }, true);
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-gtog]"); if (t) { e.stopPropagation(); const sel = typeof l3SelList === "function" ? l3SelList() : []; sel.filter(q => q.glowSrc).forEach(q => { placeSnapshot(); q.glowSrc.glowOn = q.glowSrc.glowOn === false; placeTouch(q); l3RebuildOne(q); }); if (typeof l3Changed === "function") l3Changed(); if (typeof l3RefreshSel === "function") l3RefreshSel(); return; } const b = e.target.closest && e.target.closest("[data-gedit]"); if (!b) return; e.stopPropagation(); const sel = typeof l3SelList === "function" ? l3SelList() : []; if (sel.length) l3glowEdit(sel[0]); }, true);
 
 /* ---- panel (högermenyn) ---- */
 function l3glowPanel() {
@@ -247,7 +247,8 @@ function l3glowPanel() {
     <div class="v3-gl-col">${L3GW_COLORS.map(cl => `<button type="button" data-gc="${cl}" class="${String(s.color).toLowerCase() === cl ? "on" : ""}" style="--c:${cl}" title="${cl}"></button>`).join("")}<input type="color" value="${esc3g(s.color)}" data-gcc title="Egen färg"></div>
     ${hasW ? sl("width", st === "corridor" ? "Vägbredd" : "Bredd", 0.1, 12, 0.1, "m") : ""}
     ${hasThick ? sl("thick", "Tjocklek (solid)", 0.02, 1.5, 0.02, "m") : ""}
-    ${sl("glow", "Glow", 0, 100, 5, "%", v => Math.round(Number(v)))}
+    <div class="v3-gl-row"><span>Glow</span><button type="button" data-gsw="glowOn" class="v3-gl-sw ${s.glowOn !== false ? "on" : ""}" aria-pressed="${s.glowOn !== false}" title="Slå av eller på ljusskenet runt stråket"></button></div>
+    ${s.glowOn !== false ? sl("glow", "Glow-styrka", 0, 100, 5, "%", v => Math.round(Number(v))) : ""}
     ${hasAS ? sl("arrowSize", "Pilstorlek", 0.4, 8, 0.1, "m") : ""}
     ${hasGap ? sl("gap", st === "dashed" ? "Mellanrum" : "Pilavstånd", 0.4, 40, 0.2, "m") : ""}
     ${sl("smooth", "Mjuka böjar", 0, 3, 1, "", v => Math.round(Number(v)))}
@@ -263,7 +264,7 @@ function l3glowPanel() {
   q("[data-gcc]").forEach(i => { i.oninput = () => { s.color = i.value; redraw(); }; i.onchange = () => { s.color = i.value; l3glowPanel(); }; });
   q("[data-gs]").forEach(i => { i.oninput = () => { s[i.dataset.gs] = Number(i.value); const b = i.parentNode.querySelector("b"); if (b) { const k = i.dataset.gs; b.textContent = (k === "thick" ? f(s[k] * 100) + " cm" : k === "glow" ? Math.round(s[k]) + " %" : k === "smooth" ? Math.round(s[k]) + " " : f(s[k]) + " m"); } redraw(); }; });
   q("[data-gd]").forEach(b => { b.onclick = () => { s.dir = b.dataset.gd; l3glowPanel(); redraw(); }; });
-  q("[data-gsw]").forEach(b => { b.onclick = () => { const k = b.dataset.gsw; s[k] = k === "endArrow" ? !(s.endArrow !== false) : k === "round" ? !(s.round !== false) : !s[k]; l3glowPanel(); redraw(); }; });
+  q("[data-gsw]").forEach(b => { b.onclick = () => { const k = b.dataset.gsw; s[k] = k === "endArrow" ? !(s.endArrow !== false) : k === "round" ? !(s.round !== false) : k === "glowOn" ? !(s.glowOn !== false) : !s[k]; l3glowPanel(); redraw(); }; });
   q("[data-gb]").forEach(b => { b.onclick = () => { if (b.dataset.gb === "make") l3glowMake(); else l3glowClose(); }; });
 }
 const esc3g = c => /^#[0-9a-f]{6}$/i.test(c) ? c : "#22d3ee";

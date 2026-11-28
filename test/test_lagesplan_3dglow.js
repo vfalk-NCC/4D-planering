@@ -100,6 +100,17 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // plus lägger till punkt
   await page.evaluate(() => document.querySelectorAll('.v3-mplus')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await page.waitForTimeout(500);
   const pl = await page.evaluate(() => placements.filter(q => q.glowSrc)[0].glowSrc.pts.length); if (pl !== 5) fail('Plus lägger till en punkt: ' + pl);
+  // Slå av glow: switch i panelen och snabbknapp på markerat stråk; formen är kvar
+  await page.evaluate(() => { placements.length = 0; l3BuildPlacements(); });
+  await open(); await page.click('[data-gsw="glowOn"]'); await page.waitForTimeout(150);
+  const gp = await page.evaluate(() => { const g = l3.groups.glow.children[0]; let h = 0, so = 0; g.traverse(o => { if (o.userData.glowHalo) h++; else if (o.isMesh) so++; }); return { h, so, sl: !!document.querySelector('[data-gs="glow"]') }; });
+  if (gp.h !== 0 || gp.so < 1 || gp.sl) fail('Glow av i förhandsvisningen: ' + JSON.stringify(gp));
+  await page.click('[data-gb="make"]'); await page.waitForTimeout(300);
+  const g0 = await page.evaluate(() => { const p = placements.find(q => q.glowSrc), g = l3.placeMeshes.get(p.id); let h = 0; g.traverse(o => { if (o.userData.glowHalo) h++; }); return { h, on: p.glowSrc.glowOn }; });
+  if (g0.h !== 0 || g0.on !== false) fail('Glow av på objektet: ' + JSON.stringify(g0));
+  await page.evaluate(() => { const p = placements.find(q => q.glowSrc); l3SelectIds([p.id]); }); await page.waitForSelector('[data-gtog]'); await page.click('[data-gtog]'); await page.waitForTimeout(300);
+  const g1 = await page.evaluate(() => { const p = placements.find(q => q.glowSrc), g = l3.placeMeshes.get(p.id); let h = 0; g.traverse(o => { if (o.userData.glowHalo) h++; }); return { h, on: p.glowSrc.glowOn }; });
+  if (g1.h < 6 || g1.on !== true) fail('Snabbknappen slår på glow igen: ' + JSON.stringify(g1));
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dglow');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });
