@@ -31,10 +31,35 @@ function l3gwAt(P, s) {
 }
 /* Mesh-byggare: sluten prisma över en konvex polygon (2D) mellan z0 och z1, och rör längs en bana. */
 function l3gwMesh() { return { pos: [], idx: [] }; }
+let l3gwRoundR = 0;   // > 0: runda kanter (radie) på alla prismor tills bygget är klart
 function l3gwPrism(M, poly, z0, z1) {
+  if (l3gwRoundR > 0 && z1 - z0 > 1e-4) return l3gwRoundPrism(M, poly, z0, z1, Math.min(l3gwRoundR, (z1 - z0) / 2));
   const n = poly.length, b = M.pos.length / 3; poly.forEach(q => M.pos.push(q[0], q[1], z0)); poly.forEach(q => M.pos.push(q[0], q[1], z1));
   for (let k = 1; k + 1 < n; k++) { M.idx.push(b, b + k + 1, b + k); M.idx.push(b + n, b + n + k, b + n + k + 1); }
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; M.idx.push(b + i, b + j, b + n + j, b + i, b + n + j, b + n + i); }
+}
+/* Konvex polygon inåt d (raka kanter förskjutna d, hörn i bisektrisen). */
+function l3gwInset(poly, d) { const n = poly.length; return poly.map((q, i) => { const a = poly[(i + n - 1) % n], b = poly[(i + 1) % n]; let e1x = q[0] - a[0], e1y = q[1] - a[1], e2x = b[0] - q[0], e2y = b[1] - q[1]; const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1; e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2; const n1 = [-e1y, e1x], n2 = [-e2y, e2x], k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; return [q[0] + (n1[0] + n2[0]) / Math.max(0.2, k) * d, q[1] + (n1[1] + n2[1]) / Math.max(0.2, k) * d]; }); }
+/* Prisma med rundade över- och underkanter: ringar som krymper in mot kanten (kvartscirkel), skarvlöst i sidled. */
+function l3gwRoundPrism(M, poly, z0, z1, r) {
+  let A = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; A += a[0] * b[1] - b[0] * a[1]; } if (A < 0) poly = poly.slice().reverse();
+  let minE = 1e9; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; minE = Math.min(minE, Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  r = Math.min(r, minE * 0.3); const N = 4, rings = [];
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; rings.push([l3gwInset(poly, r * (1 - Math.sin(a))), z0 + r * (1 - Math.cos(a))]); }
+  for (let i = N; i >= 0; i--) { const a = i / N * Math.PI / 2; rings.push([l3gwInset(poly, r * (1 - Math.sin(a))), z1 - r * (1 - Math.cos(a))]); }
+  const n = poly.length, b = M.pos.length / 3; rings.forEach(([P, z]) => P.forEach(q => M.pos.push(q[0], q[1], z)));
+  for (let k = 1; k + 1 < n; k++) { M.idx.push(b, b + k + 1, b + k); const t = b + (rings.length - 1) * n; M.idx.push(t, t + k, t + k + 1); }
+  for (let ri = 0; ri + 1 < rings.length; ri++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a0 = b + ri * n + i, a1 = b + ri * n + j, c0 = b + (ri + 1) * n + i, c1 = b + (ri + 1) * n + j; M.idx.push(a0, a1, c1, a0, c1, c0); }
+}
+/* Band med rundad profil (rundad rektangel) som sveps längs banan. */
+function l3gwProfileSweep(M, P, halfW, th, lift, r) {
+  r = Math.max(0.001, Math.min(r, th / 2, halfW * 0.9)); const prof = [], arc = (cx, cu, a0) => { for (let k = 0; k <= 4; k++) { const a = a0 + k / 4 * Math.PI / 2; prof.push([cx + Math.cos(a) * r, cu + Math.sin(a) * r]); } };
+  arc(halfW - r, r, -Math.PI / 2); arc(halfW - r, th - r, 0); arc(-halfW + r, th - r, Math.PI / 2); arc(-halfW + r, r, Math.PI);
+  const rings = P.map((q, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const h = Math.hypot(dx, dy) || 1; dx /= h; dy /= h; return prof.map(([sd, up]) => [q[0] - dy * sd, q[1] + dx * sd, q[2] + lift + up]); });
+  const m = prof.length, b0 = M.pos.length / 3; rings.forEach(R => R.forEach(q => M.pos.push(q[0], q[1], q[2])));
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < m; k++) { const k2 = (k + 1) % m, a = b0 + i * m + k, b = b0 + i * m + k2, c = b0 + (i + 1) * m + k2, d = b0 + (i + 1) * m + k; M.idx.push(a, c, b, a, d, c); }
+  const cap = (i, rev) => { for (let k = 1; k + 1 < m; k++) { const a = b0 + i * m, b = b0 + i * m + k, c = b0 + i * m + k + 1; rev ? M.idx.push(a, c, b) : M.idx.push(a, b, c); } };
+  cap(0, true); cap(rings.length - 1, false);
 }
 function l3gwTube(M, P, r, seg) {
   seg = seg || 10; const rings = [];
@@ -82,6 +107,7 @@ function l3gwFlatRect(M, x, y, z, dx, dy, len, wid, th) { const sx = -dy, sy = d
 /* Hela stråket som ett nät (positioner relativt org, index). grow>1 ger ett större skal till glow. */
 function l3gwBuild(src, org, grow) {
   grow = grow || 1; const M = l3gwMesh(), st = src.style, W = Math.max(0.05, Number(src.width) || 0.5), AS = Math.max(0.2, Number(src.arrowSize) || 2), GAP = Math.max(0.3, Number(src.gap) || 4), LIFT = Math.max(0, Number(src.lift) || 0), TH = Math.max(0.01, Number(src.thick) || 0.2) * (1 + (grow - 1) * 0.6), RND = src.round !== false;
+  l3gwRoundR = RND && st !== "tube" ? TH / 2 : 0;
   const abs = src.pts.map(p => [p[0] - org[0], p[1] - org[1], p[2] - org[2]]);
   const step = Math.max(0.25, Math.min(1, W / 2 * (st === "tube" ? 1 : 2)));
   let P = l3gwPath(abs, src.smooth, step); if (P.length < 2) return M;
@@ -96,7 +122,7 @@ function l3gwBuild(src, org, grow) {
   } else if (st === "band") {
     const doEnd = src.endArrow !== false, hl = W * 1.3; let Q = P;
     if (doEnd) { const s0 = !fwd || both ? hl : 0, s1 = fwd || both ? Ltot - hl : Ltot; if (s1 > s0 + step) { Q = [[...(l3gwPt(P, s0))]]; for (let s = s0 + step; s < s1; s += step) Q.push(l3gwPt(P, s)); Q.push(l3gwPt(P, s1)); } }
-    l3gwRibbon(M, Q, W / 2 * grow, TH, LIFT); if (doEnd) endArrow(LIFT, hl * grow * 1.15, W * 1.7 * grow);
+    if (RND) l3gwProfileSweep(M, Q, W / 2 * grow, TH, LIFT, TH / 2); else l3gwRibbon(M, Q, W / 2 * grow, TH, LIFT); if (doEnd) endArrow(LIFT, hl * grow * 1.15, W * 1.7 * grow);
   } else if (st === "arrows") {
     arrowsAlong(0, !fwd, LIFT, AS, both);
   } else if (st === "corridor") {
@@ -108,7 +134,7 @@ function l3gwBuild(src, org, grow) {
     if (src.endArrow !== false) endArrow(LIFT, W * 1.8 * grow, W * 2 * grow);
   }
   if (src.arrowsOn && st !== "arrows" && st !== "corridor") arrowsAlong(0, !fwd, LIFT + (st === "tube" ? W : 0.06), Math.min(AS, st === "tube" ? Math.max(W * 3, 0.6) : W * 0.9), both);
-  return M;
+  l3gwRoundR = 0; return M;
 }
 const l3gwPt = (P, s) => { const q = l3gwAt(P, s); return [q.x, q.y, q.z]; };
 
@@ -212,7 +238,7 @@ function l3glowPanel() {
     ${sl("smooth", "Mjuka böjar", 0, 3, 1, "", v => Math.round(Number(v)))}
     <div class="v3-gl-row"><span class="lbl">Riktning</span><div class="seg"><button type="button" data-gd="fwd" class="${s.dir === "fwd" ? "on" : ""}" title="Framåt">▶</button><button type="button" data-gd="rev" class="${s.dir === "rev" ? "on" : ""}" title="Bakåt">◀</button><button type="button" data-gd="both" class="${s.dir === "both" ? "on" : ""}" title="Båda hållen">⇄</button></div></div>
     ${hasEnd ? `<div class="v3-gl-row"><span>Slutpil</span><button type="button" data-gsw="endArrow" class="v3-gl-sw ${s.endArrow !== false ? "on" : ""}" aria-pressed="${s.endArrow !== false}"></button></div>` : ""}
-    ${st === "corridor" || st === "dashed" ? `<div class="v3-gl-row"><span>Rund form (rör / kapslar)</span><button type="button" data-gsw="round" class="v3-gl-sw ${s.round !== false ? "on" : ""}" aria-pressed="${s.round !== false}"></button></div>` : ""}
+    ${st !== "tube" ? `<div class="v3-gl-row"><span>${st === "corridor" || st === "dashed" ? "Rund form (rör / kapslar)" : "Runda kanter"}</span><button type="button" data-gsw="round" class="v3-gl-sw ${s.round !== false ? "on" : ""}" aria-pressed="${s.round !== false}"></button></div>` : ""}
     ${st !== "arrows" && st !== "corridor" ? `<div class="v3-gl-row"><span>Pilar längs linjen</span><button type="button" data-gsw="arrowsOn" class="v3-gl-sw ${s.arrowsOn ? "on" : ""}" aria-pressed="${!!s.arrowsOn}"></button></div>` : ""}
     <div class="v3-vq-foot"><button type="button" class="primary" data-gb="make">${c.editId ? "Uppdatera stråket" : "Skapa stråk"}</button><button type="button" data-gb="x" class="v3-gl-cancel">Avbryt</button></div>
     <div class="v3-vq-note">Glow är en visningseffekt i editorn. Exporten till IFC får själva formen och färgen som riktig 3D-geometri.</div>`;
