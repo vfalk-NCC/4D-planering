@@ -33,14 +33,15 @@ function l3gwAt(P, s) {
 function l3gwMesh() { return { pos: [], idx: [] }; }
 /* Triangulering av valfri (även konkav) polygon, alla trianglar moturs sedda uppifrån. */
 function l3gwCap(poly) { const tr = THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[1])), []); return tr.map(t => { const a = poly[t[0]], b = poly[t[1]], c = poly[t[2]]; return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) < 0 ? [t[0], t[2], t[1]] : t; }); }
-let l3gwRoundR = 0;   // > 0: runda kanter (radie) på alla prismor tills bygget är klart
+let l3gwRoundR = 0, l3gwOut = 0;   // l3gwOut > 0: alla prismor förskjuts utåt (glow-skal)   // > 0: runda kanter (radie) på alla prismor tills bygget är klart
 function l3gwPrism(M, poly, z0, z1) {
+  if (l3gwOut > 0) { let A = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], c = poly[(i + 1) % poly.length]; A += a[0] * c[1] - c[0] * a[1]; } if (A < 0) poly = poly.slice().reverse(); poly = l3gwInset(poly, -l3gwOut); }
   if (l3gwRoundR > 0 && z1 - z0 > 1e-4) return l3gwRoundPrism(M, poly, z0, z1, Math.min(l3gwRoundR, (z1 - z0) / 2));
   const n = poly.length, b = M.pos.length / 3; poly.forEach(q => M.pos.push(q[0], q[1], z0)); poly.forEach(q => M.pos.push(q[0], q[1], z1));
   { let A = 0; for (let i = 0; i < n; i++) { const a = poly[i], c = poly[(i + 1) % n]; A += a[0] * c[1] - c[0] * a[1]; } const cw = A < 0; l3gwCap(poly).forEach(t => { M.idx.push(b + n + t[0], b + n + t[1], b + n + t[2]); M.idx.push(b + t[0], b + t[2], b + t[1]); }); for (let i = 0; i < n; i++) { const j = (i + 1) % n; cw ? M.idx.push(b + i, b + n + j, b + j, b + i, b + n + i, b + n + j) : M.idx.push(b + i, b + j, b + n + j, b + i, b + n + j, b + n + i); } }
 }
 /* Konvex polygon inåt d (raka kanter förskjutna d, hörn i bisektrisen). */
-function l3gwInset(poly, d) { const n = poly.length; return poly.map((q, i) => { const a = poly[(i + n - 1) % n], b = poly[(i + 1) % n]; let e1x = q[0] - a[0], e1y = q[1] - a[1], e2x = b[0] - q[0], e2y = b[1] - q[1]; const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1; e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2; const n1 = [-e1y, e1x], n2 = [-e2y, e2x], k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; return [q[0] + (n1[0] + n2[0]) / Math.max(0.2, k) * d, q[1] + (n1[1] + n2[1]) / Math.max(0.2, k) * d]; }); }
+function l3gwInset(poly, d) { const n = poly.length; return poly.map((q, i) => { const a = poly[(i + n - 1) % n], b = poly[(i + 1) % n]; let e1x = q[0] - a[0], e1y = q[1] - a[1], e2x = b[0] - q[0], e2y = b[1] - q[1]; const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1; e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2; const n1 = [-e1y, e1x], n2 = [-e2y, e2x], k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; let vx = (n1[0] + n2[0]) / Math.max(0.2, k) * d, vy = (n1[1] + n2[1]) / Math.max(0.2, k) * d; const vl = Math.hypot(vx, vy), mx = Math.abs(d) * 1.25; if (vl > mx) { vx *= mx / vl; vy *= mx / vl; } return [q[0] + vx, q[1] + vy]; }); }
 /* Prisma med rundade över- och underkanter: ringar som krymper in mot kanten (kvartscirkel), skarvlöst i sidled. */
 function l3gwRoundPrism(M, poly, z0, z1, r) {
   let A = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; A += a[0] * b[1] - b[0] * a[1]; } if (A < 0) poly = poly.slice().reverse();
@@ -107,34 +108,35 @@ function l3gwFlatRect(M, x, y, z, dx, dy, len, wid, th) { const sx = -dy, sy = d
 /* Hela stråket som ett nät (positioner relativt org, index). grow>1 ger ett större skal till glow. */
 function l3gwBuild(src, org, grow) {
   grow = grow || 1; const M = l3gwMesh(), st = src.style, W = Math.max(0.05, Number(src.width) || 0.5), AS = Math.max(0.2, Number(src.arrowSize) || 2), GAP = Math.max(0.3, Number(src.gap) || 4), LIFT = Math.max(0, Number(src.lift) || 0), TH = Math.max(0.01, Number(src.thick) || 0.2) * (1 + (grow - 1) * 0.6), RND = src.round !== false;
-  l3gwRoundR = RND && st !== "tube" ? TH / 2 : 0;
+  const GS = st === "tube" ? grow : 1, U = Math.max(0.08, Math.min(0.6, (st === "arrows" || st === "corridor" ? 0.1 * AS : 0.2 * W))), OUT = grow > 1 && st !== "tube" ? (grow - 1) * U * 2 : 0;   // glow på platta former: förskjuten kontur (inte förstorad kopia)
+  l3gwRoundR = RND && st !== "tube" ? TH / 2 : 0; l3gwOut = OUT;
   const abs = src.pts.map(p => [p[0] - org[0], p[1] - org[1], p[2] - org[2]]);
   const step = Math.max(0.25, Math.min(1, W / 2 * (st === "tube" ? 1 : 2)));
-  let P = l3gwPath(abs, src.smooth, step); if (P.length < 2) return M;
+  let P = l3gwPath(abs, src.smooth, step); if (P.length < 2) { l3gwRoundR = 0; l3gwOut = 0; return M; }
   const fwd = src.dir !== "rev", both = src.dir === "both", Ltot = l3gwLen(P);
-  const arrowsAlong = (off, rev, z0, size, alt) => { let k = 0; for (let s = GAP / 2; s < Ltot - size * 0.3; s += GAP, k++) { const q = l3gwAt(P, s), flip = rev !== (alt && k % 2 === 1), sg = flip ? -1 : 1, sx = -q.dy, sy = q.dx; l3gwFlatArrow(M, q.x + sx * off, q.y + sy * off, q.z + z0, q.dx * sg, q.dy * sg, size * grow, size * 0.75 * grow, TH); } };
+  const arrowsAlong = (off, rev, z0, size, alt) => { let k = 0; for (let s = GAP / 2; s < Ltot - size * 0.3; s += GAP, k++) { const q = l3gwAt(P, s), flip = rev !== (alt && k % 2 === 1), sg = flip ? -1 : 1, sx = -q.dy, sy = q.dx; l3gwFlatArrow(M, q.x + sx * off, q.y + sy * off, q.z + z0, q.dx * sg, q.dy * sg, size * GS, size * 0.75 * GS, TH); } };
   const endArrow = (z0, len, wid) => { const ends = []; if (fwd || both) ends.push(["end", 1]); if (!fwd || both) ends.push(["start", -1]); ends.forEach(([w, sg]) => { const q = l3gwAt(P, w === "end" ? Ltot : 0); l3gwFlatArrow(M, q.x, q.y, q.z + z0, q.dx * sg, q.dy * sg, len, wid, TH); }); };
   if (st === "tube") {
-    const r = W / 2 * grow; let Q = P; const cl = W * 3, doEnd = src.endArrow !== false;
+    const r = W / 2 * GS; let Q = P; const cl = W * 3, doEnd = src.endArrow !== false;
     if (doEnd) { let s0 = 0, s1 = Ltot; if (fwd || both) s1 = Math.max(Ltot * 0.5, Ltot - cl); if (!fwd || both) s0 = Math.min(Ltot * 0.5, cl); const a = l3gwAt(P, s0), b = l3gwAt(P, s1); Q = [[a.x, a.y, a.z]]; for (let s = s0 + step; s < s1; s += step) { const q = l3gwAt(P, s); Q.push([q.x, q.y, q.z]); } Q.push([b.x, b.y, b.z]); }
     Q = Q.map(p => [p[0], p[1], p[2] + LIFT + W / 2]); l3gwTube(M, Q, r, 10);
     if (doEnd) { const ends = []; if (fwd || both) ends.push(1); if (!fwd || both) ends.push(-1); ends.forEach(sg => { const q = l3gwAt(P, sg > 0 ? Ltot - cl : cl), base = [q.x, q.y, q.z + LIFT + W / 2]; l3gwCone(M, base, [q.dx * sg, q.dy * sg, 0], r * 2.4, cl, 14); }); }
   } else if (st === "band") {
     const doEnd = src.endArrow !== false, hl = W * 1.3; let Q = P;
     if (doEnd) { const s0 = !fwd || both ? hl : 0, s1 = fwd || both ? Ltot - hl : Ltot; if (s1 > s0 + step) { Q = [[...(l3gwPt(P, s0))]]; for (let s = s0 + step; s < s1; s += step) Q.push(l3gwPt(P, s)); Q.push(l3gwPt(P, s1)); } }
-    if (RND) l3gwProfileSweep(M, Q, W / 2 * grow, TH, LIFT, TH / 2); else l3gwRibbon(M, Q, W / 2 * grow, TH, LIFT); if (doEnd) endArrow(LIFT, hl * grow * 1.15, W * 1.7 * grow);
+    if (RND) l3gwProfileSweep(M, Q, W / 2 * GS + OUT, TH, LIFT, TH / 2); else l3gwRibbon(M, Q, W / 2 * GS + OUT, TH, LIFT); if (doEnd) endArrow(LIFT, hl * GS * 1.15, W * 1.7 * GS);
   } else if (st === "arrows") {
     arrowsAlong(0, !fwd, LIFT, AS, both);
   } else if (st === "corridor") {
-    if (RND) { const r = Math.max(0.06, TH / 2); [W / 2, -W / 2].forEach(o => l3gwTube(M, l3gwOffset(P, o).map(q => [q[0], q[1], q[2] + LIFT + r]), r, 8)); } else { const e = Math.max(0.12, TH) * grow; l3gwRibbon(M, P, e / 2, TH, LIFT, W / 2); l3gwRibbon(M, P, e / 2, TH, LIFT, -W / 2); }
+    if (RND) { const r = Math.max(0.06, TH / 2) + OUT; [W / 2, -W / 2].forEach(o => l3gwTube(M, l3gwOffset(P, o).map(q => [q[0], q[1], q[2] + LIFT + r]), r, 8)); } else { const e = Math.max(0.12, TH) * GS + 2 * OUT; l3gwRibbon(M, P, e / 2, TH, LIFT, W / 2); l3gwRibbon(M, P, e / 2, TH, LIFT, -W / 2); }
     if (both) { arrowsAlong(W / 4, false, LIFT, AS, false); arrowsAlong(-W / 4, true, LIFT, AS, false); } else arrowsAlong(0, !fwd, LIFT, AS, false);
   } else if (st === "dashed") {
     const dl = Math.max(0.5, W * 2.2); let s = 0; const stop = (src.endArrow !== false) ? Ltot - W * 1.6 : Ltot;
-    while (s + dl <= stop + 1e-6) { const q = l3gwAt(P, s + dl / 2); (RND ? l3gwStadium : l3gwFlatRect)(M, q.x, q.y, q.z + LIFT, q.dx, q.dy, dl * grow, W * grow, TH); s += dl + GAP; }
-    if (src.endArrow !== false) endArrow(LIFT, W * 1.8 * grow, W * 2 * grow);
+    while (s + dl <= stop + 1e-6) { const q = l3gwAt(P, s + dl / 2); (RND ? l3gwStadium : l3gwFlatRect)(M, q.x, q.y, q.z + LIFT, q.dx, q.dy, dl * GS, W * GS, TH); s += dl + GAP; }
+    if (src.endArrow !== false) endArrow(LIFT, W * 1.8 * GS, W * 2 * GS);
   }
   if (src.arrowsOn && st !== "arrows" && st !== "corridor") arrowsAlong(0, !fwd, LIFT + (st === "tube" ? W : 0.06), Math.min(AS, st === "tube" ? Math.max(W * 3, 0.6) : W * 0.9), both);
-  l3gwRoundR = 0; return M;
+  l3gwRoundR = 0; l3gwOut = 0; return M;
 }
 const l3gwPt = (P, s) => { const q = l3gwAt(P, s); return [q.x, q.y, q.z]; };
 
@@ -146,7 +148,7 @@ function l3gwFill(grp, src, org, placeId) {
   if (!M.idx.length) return;
   const solid = new THREE.Mesh(l3gwGeom(M), new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, side: THREE.DoubleSide })); if (placeId) solid.userData.placeId = placeId; else solid.raycast = () => {}; grp.add(solid);
   const G = Math.max(0, Math.min(100, Number(src.glow) || 0)) / 100;
-  if (G > 0) (src.style === "tube" ? [[1.8, 0.30], [3.2, 0.13]] : [[1.35, 0.34], [1.9, 0.16]]).forEach(([k, o]) => { const h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: Math.min(0.6, o * G * 1.6), depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); });
+  if (G > 0) (src.style === "tube" ? [[1.8, 0.30], [3.2, 0.13]] : [[1.6, 0.34], [2.6, 0.16]]).forEach(([k, o]) => { const h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: Math.min(0.6, o * G * 1.6), depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); });
 }
 /* Objektets grupp (efter att lagesplan-3d.js byggt den): ersätt innehållet med ljusa material och glow. */
 window.addEventListener("load", function () {
