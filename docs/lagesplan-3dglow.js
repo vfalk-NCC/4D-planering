@@ -198,9 +198,9 @@ function l3glowTap() {
   l3Status("Stråket är öppet – skapa det eller stäng panelen (Esc) för att rita ett nytt.", true); return true;
 }
 /* Förhandsvisning av det som ritas (samma geometri som det färdiga objektet). */
-function l3glowDraw() {
+function l3glowDraw(spec) {
   if (!l3.groups.glow) { l3.groups.glow = new THREE.Group(); l3.scene.add(l3.groups.glow); } const g = l3.groups.glow; l3Clear(g);
-  const c = l3glow.cur; if (!c) return; const s = c.spec, org = s.pts[0], grp = new THREE.Group();
+  const c = l3glow.cur; if (!c && !spec) return; const s = spec || c.spec, org = s.pts[0], grp = new THREE.Group();
   l3gwFill(grp, s, org, null); grp.position.set(org[0] - l3.O[0], org[1] - l3.O[1], org[2] - l3.O[2]); g.add(grp); l3Render();
 }
 function l3glowMake() {
@@ -209,9 +209,10 @@ function l3glowMake() {
   const r3 = v => Math.round(v * 1000) / 1000, pts = []; for (let i = 0; i < M.pos.length; i += 3) pts.push([r3(M.pos[i]), r3(M.pos[i + 1]), r3(M.pos[i + 2])]);
   const faces = []; for (let i = 0; i < M.idx.length; i += 3) faces.push([M.idx[i] + 1, M.idx[i + 1] + 1, M.idx[i + 2] + 1]);
   const len = l3gwLen(s.pts.map(p => p.slice())), name = `Stråk – ${L3GW_STYLES[s.style]} ${Math.round(len)} m`;
+  const oldName = c.editId ? ((placements.find(x => x.id === c.editId) || {}).name) : null;
   placeSnapshot();
   if (c.editId) { const q = placements.find(x => x.id === c.editId); if (q) { placements = placements.filter(x => x.id !== c.editId); placeDeleted.add(c.editId); placeDirty.delete(c.editId); const g = l3.placeMeshes.get(c.editId); if (g) { if (l3.gizmo.object === g) l3.gizmo.detach(); l3.groups.places.remove(g); } l3.placeMeshes.delete(c.editId); } }
-  const p = modCreate({ k: "mesh", pts, faces, closed: true }, org, { name, color: s.color, snapshot: false });
+  const p = modCreate({ k: "mesh", pts, faces, closed: true }, org, { name: oldName && !/^Stråk – /.test(oldName) ? oldName : name, color: s.color, snapshot: false });
   const { pts: srcPts, ...rest } = s; p.glowSrc = { ...rest, pts: s.pts.map(q => q.slice()), org: org.slice() };
   l3RebuildOne(p);
   l3glowClose(); l3SelectIds([p.id]); l3Changed();
@@ -266,3 +267,37 @@ function l3glowPanel() {
   q("[data-gb]").forEach(b => { b.onclick = () => { if (b.dataset.gb === "make") l3glowMake(); else l3glowClose(); }; });
 }
 const esc3g = c => /^#[0-9a-f]{6}$/i.test(c) ? c : "#22d3ee";
+
+/* ---- dragbara punkter (Victor 2026-11-28: "gör stråket redigerbart med dragbara punkter") ----
+   Öppen panel: punkterna på det som ritas. Markerat stråk: punkterna på objektet; släpp = objektet byggs om (Ångra går). Dra en ring flyttar punkten (fäster mot ytor),
+   + mellan ringarna lägger till en punkt, dubbelklick på en ring tar bort den. */
+const l3gwH = { els: [], sig: "", drag: false, work: null };
+function l3gwHClear() { l3gwH.els.forEach(h => h.el.remove()); l3gwH.els = []; l3gwH.sig = ""; }
+function l3gwHTarget() {
+  if (l3glow.cur) return { spec: l3glow.cur.spec, edit: false, key: "A" + l3glow.seq };
+  const sel = typeof l3SelList === "function" ? l3SelList() : [];
+  if (sel.length === 1 && sel[0].glowSrc && !(l3.hidden && l3.hidden.has(sel[0].id))) {
+    const p = sel[0], S = p.glowSrc, key = "B" + [p.id, p.x, p.y, p.z, p.glowSrc.pts.length].join("|");
+    if (!l3gwH.work || l3gwH.work.key !== key) { const dx = p.x - S.org[0], dy = p.y - S.org[1], dz = p.z - S.org[2]; l3gwH.work = { key, p, spec: { ...S, color: p.color || S.color, pts: S.pts.map(q => [r3g(q[0] + dx), r3g(q[1] + dy), r3g(q[2] + dz)]) } }; }
+    return { spec: l3gwH.work.spec, edit: true, key, p };
+  }
+  l3gwH.work = null; return null;
+}
+function l3gwHBuild(T) {
+  l3gwHClear(); if (!T || !l3 || !l3.renderer) return; const host = l3.renderer.domElement.parentElement, pts = T.spec.pts; l3gwH.sig = T.key + "|" + pts.length;
+  const preview = () => { if (T.edit) { const g = l3.placeMeshes.get(T.p.id); if (g) g.visible = false; l3glowDraw(T.spec); } else l3glowDraw(); };
+  const done = () => { if (T.edit) { l3glow.cur = { spec: T.spec, editId: T.p.id }; l3gwH.work = null; l3glowMake(); } else { l3glowPanel(); l3gwHBuild(l3gwHTarget()); } };
+  const mk = (cls, txt, title, pos, down, dbl) => { const el = document.createElement("button"); el.type = "button"; el.className = cls; if (txt) el.textContent = txt; el.title = title; el.onclick = e => e.stopPropagation(); el.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); down(e, el); }; if (dbl) el.ondblclick = e => { e.stopPropagation(); dbl(); }; host.appendChild(el); l3gwH.els.push({ el, pos }); return el; };
+  pts.forEach((pt, vi) => mk("v3-mhandle", "", "Dra för att flytta punkten – dubbelklick tar bort den", () => pts[vi], (e, el) => {
+    el.classList.add("drag"); l3gwH.drag = true; el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    const mv = ev => { const s2 = l3Snap(ev); if (s2) { pts[vi] = [r3g(s2.point.x + l3.O[0]), r3g(s2.point.y + l3.O[1]), r3g(s2.point.z + l3.O[2])]; preview(); l3glowPlace(); } }, up = () => { el.classList.remove("drag"); el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); l3gwH.drag = false; done(); };
+    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); }, () => { if (pts.length > 2) { pts.splice(vi, 1); preview(); done(); } }));
+  for (let vi = 0; vi + 1 < pts.length; vi++) mk("v3-mplus", "+", "Lägg till en punkt här", () => { const a = pts[vi], b = pts[vi + 1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; }, () => { const a = pts[vi], b = pts[vi + 1]; pts.splice(vi + 1, 0, [r3g((a[0] + b[0]) / 2), r3g((a[1] + b[1]) / 2), r3g((a[2] + b[2]) / 2)]); preview(); done(); });
+  l3glowPlace();
+}
+/* Anropas vid varje bild (renderkroken): bygger om ringarna när målet ändrats och placerar dem på skärmen. */
+function l3glowPlace() {
+  if (!l3 || !l3.renderer) return;
+  if (!l3gwH.drag) { const T = l3gwHTarget(), sig = T ? T.key + "|" + T.spec.pts.length : ""; if (sig !== l3gwH.sig) { if (T) { l3gwHBuild(T); return; } l3gwHClear(); return; } }
+  const O = l3.O; l3gwH.els.forEach(h => { const p = h.pos(); if (!p) { h.el.style.display = "none"; return; } const q = l3ToScreen(new THREE.Vector3(p[0] - O[0], p[1] - O[1], p[2] - O[2] + 0.15)); h.el.style.display = q.behind ? "none" : "block"; h.el.style.left = q.x + "px"; h.el.style.top = q.y + "px"; });
+}

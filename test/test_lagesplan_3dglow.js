@@ -87,6 +87,19 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // Export till IFC: stråken följer med som egna objekt
   const ifc = await page.evaluate(() => { const r = buildPlacementsIfc('Test'); const t = typeof r === 'string' ? r : (r && (r.text || r.ifc)) || String(r); return { len: t.length, sets: (t.match(/IFCTRIANGULATEDFACESET/g) || []).length, named: placements.filter(q => q.glowSrc && t.includes(q.name.replace(/[^\x00-\x7f]/g, '')) ).length, strak: (t.match(/Str\\X2\\00E5\\X0\\k|Str.k/g) || []).length, col: /IFCCOLOURRGB\(\$,0\.13/.test(t) || /IFCCOLOURRGB/.test(t) }; });
   console.log('ifc', JSON.stringify(ifc)); if (ifc.sets < 5 || !ifc.col) fail('IFC får stråken som geometri med färg: ' + JSON.stringify(ifc));
+  // Dragbara punkter: markera stråket -> ringar vid varje punkt och + mellan; dra en ring -> objektet byggs om med den nya punkten
+  await page.evaluate(() => { placements.length = 0; l3BuildPlacements(); });
+  await open(); await page.click('[data-gst="band"]'); await page.click('[data-gb="make"]'); await page.waitForTimeout(300);
+  await page.evaluate(() => { const p = placements.find(q => q.glowSrc); l3SelectIds([p.id]); l3Render(); window.__gid = p.id; window.__gpts = JSON.stringify(p.glowSrc.pts); });
+  await page.waitForFunction(() => document.querySelectorAll('.v3-mhandle').length === 4, null, { timeout: 5000 });
+  const nPlus = await page.evaluate(() => document.querySelectorAll('.v3-mplus').length); if (nPlus !== 3) fail('Plus mellan punkterna: ' + nPlus);
+  const bb = await page.evaluate(() => { const r = document.querySelectorAll('.v3-mhandle')[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.mouse.move(bb[0], bb[1]); await page.mouse.down(); await page.mouse.move(bb[0] + 30, bb[1] + 20, { steps: 4 }); await page.mouse.move(bb[0] + 60, bb[1] + 40, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(500);
+  const dr = await page.evaluate(() => { const ps = placements.filter(q => q.glowSrc); return { n: ps.length, changed: ps[0] && JSON.stringify(ps[0].glowSrc.pts) !== window.__gpts, idNew: ps[0] && ps[0].id !== window.__gid, pts: ps[0] && ps[0].glowSrc.pts.length, handles: document.querySelectorAll('.v3-mhandle').length }; });
+  console.log('dra punkt', JSON.stringify(dr)); if (dr.n !== 1 || !dr.changed || dr.pts !== 4) fail('Dra en punkt bygger om stråket: ' + JSON.stringify(dr));
+  // plus lägger till punkt
+  await page.evaluate(() => document.querySelectorAll('.v3-mplus')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await page.waitForTimeout(500);
+  const pl = await page.evaluate(() => placements.filter(q => q.glowSrc)[0].glowSrc.pts.length); if (pl !== 5) fail('Plus lägger till en punkt: ' + pl);
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dglow');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });
