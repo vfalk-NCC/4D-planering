@@ -76,7 +76,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     await page.click('[data-gb="make"]'); await page.waitForTimeout(250);
     const r = await page.evaluate(() => { const p = placements[placements.length - 1]; const g = l3.placeMeshes.get(p.id); let halos = 0, solid = 0; g.traverse(o => { if (o.userData.glowHalo) halos++; else if (o.isMesh) solid++; }); return { name: p.name, k: p.m.k, closed: p.m.closed, faces: p.m.faces.length, hasSrc: !!p.glowSrc, halos, solid, color: p.color }; });
     console.log(st, JSON.stringify(r)); made.push(r);
-    if (r.k !== 'mesh' || !r.closed || r.faces < 20 || !r.hasSrc || r.halos !== 2 || r.solid < 1) fail('Stråket blir ett IFC-bart nät med glow (' + st + '): ' + JSON.stringify(r));
+    if (r.k !== 'mesh' || !r.closed || r.faces < 20 || !r.hasSrc || r.halos < 6 || r.solid < 1) fail('Stråket blir ett IFC-bart nät med glow (' + st + '): ' + JSON.stringify(r));
   }
   // Redigera: öppna igen och gör om rör -> pilkedja; objektet ersätts (inte dubblas)
   const before = await page.evaluate(() => placements.length);

@@ -120,7 +120,7 @@ function l3gwFlatRect(M, x, y, z, dx, dy, len, wid, th) { const sx = -dy, sy = d
 function l3gwBuild(src, org, grow) {
   grow = grow || 1; const M = l3gwMesh(), st = src.style, W = Math.max(0.05, Number(src.width) || 0.5), AS = Math.max(0.2, Number(src.arrowSize) || 2), GAP = Math.max(0.3, Number(src.gap) || 4), LIFT = Math.max(0, Number(src.lift) || 0), TH = Math.max(0.01, Number(src.thick) || 0.2) * (1 + (grow - 1) * 0.6), RND = src.round !== false;
   const GS = st === "tube" ? grow : 1, U = Math.max(0.08, Math.min(0.6, (st === "arrows" || st === "corridor" ? 0.1 * AS : 0.2 * W))), OUT = grow > 1 && st !== "tube" ? (grow - 1) * U * 2 : 0;   // glow på platta former: förskjuten kontur (inte förstorad kopia)
-  l3gwRoundR = RND && st !== "tube" ? TH / 2 : 0; l3gwOut = OUT;
+  l3gwRoundR = RND && st !== "tube" && grow <= 1 ? TH / 2 : 0; l3gwOut = OUT;
   const abs = src.pts.map(p => [p[0] - org[0], p[1] - org[1], p[2] - org[2]]);
   const step = Math.max(0.25, Math.min(1, W / 2 * (st === "tube" ? 1 : 2)));
   let P = l3gwPath(abs, src.smooth, step); if (P.length < 2) { l3gwRoundR = 0; l3gwOut = 0; return M; }
@@ -159,7 +159,8 @@ function l3gwFill(grp, src, org, placeId) {
   if (!M.idx.length) return;
   const solid = new THREE.Mesh(l3gwGeom(M), new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, side: THREE.DoubleSide })); if (placeId) solid.userData.placeId = placeId; else solid.raycast = () => {}; grp.add(solid);
   const G = Math.max(0, Math.min(100, Number(src.glow) || 0)) / 100;
-  if (G > 0) (src.style === "tube" ? [[1.8, 0.30], [3.2, 0.13]] : [[1.6, 0.34], [2.6, 0.16]]).forEach(([k, o]) => { const h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: Math.min(0.6, o * G * 1.6), depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); });
+  if (G > 0) { const N = 9, K = src.style === "tube" ? 3.2 : 2.6, o = Math.min(0.1, 0.07 * G * 1.6);   // många tunna skal: jämn, mjuk toning utåt
+    for (let i = N; i >= 1; i--) { const k = 1 + (K - 1) * i / N, h = new THREE.Mesh(l3gwGeom(l3gwBuild(src, org, k)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide })); h.renderOrder = 6; h.raycast = () => {}; h.userData.glowHalo = true; grp.add(h); } }
 }
 /* Objektets grupp (efter att lagesplan-3d.js byggt den): ersätt innehållet med ljusa material och glow. */
 window.addEventListener("load", function () {
