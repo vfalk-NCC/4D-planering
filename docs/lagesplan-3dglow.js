@@ -35,13 +35,24 @@ function l3gwMesh() { return { pos: [], idx: [] }; }
 function l3gwCap(poly) { const tr = THREE.ShapeUtils.triangulateShape(poly.map(q => new THREE.Vector2(q[0], q[1])), []); return tr.map(t => { const a = poly[t[0]], b = poly[t[1]], c = poly[t[2]]; return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) < 0 ? [t[0], t[2], t[1]] : t; }); }
 let l3gwRoundR = 0, l3gwOut = 0;   // l3gwOut > 0: alla prismor förskjuts utåt (glow-skal)   // > 0: runda kanter (radie) på alla prismor tills bygget är klart
 function l3gwPrism(M, poly, z0, z1) {
-  if (l3gwOut > 0) { let A = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], c = poly[(i + 1) % poly.length]; A += a[0] * c[1] - c[0] * a[1]; } if (A < 0) poly = poly.slice().reverse(); poly = l3gwInset(poly, -l3gwOut); }
+  if (l3gwOut > 0) { let A = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], c = poly[(i + 1) % poly.length]; A += a[0] * c[1] - c[0] * a[1]; } if (A < 0) poly = poly.slice().reverse(); poly = l3gwOutset(poly, l3gwOut); }
   if (l3gwRoundR > 0 && z1 - z0 > 1e-4) return l3gwRoundPrism(M, poly, z0, z1, Math.min(l3gwRoundR, (z1 - z0) / 2));
   const n = poly.length, b = M.pos.length / 3; poly.forEach(q => M.pos.push(q[0], q[1], z0)); poly.forEach(q => M.pos.push(q[0], q[1], z1));
   { let A = 0; for (let i = 0; i < n; i++) { const a = poly[i], c = poly[(i + 1) % n]; A += a[0] * c[1] - c[0] * a[1]; } const cw = A < 0; l3gwCap(poly).forEach(t => { M.idx.push(b + n + t[0], b + n + t[1], b + n + t[2]); M.idx.push(b + t[0], b + t[2], b + t[1]); }); for (let i = 0; i < n; i++) { const j = (i + 1) % n; cw ? M.idx.push(b + i, b + n + j, b + j, b + i, b + n + i, b + n + j) : M.idx.push(b + i, b + j, b + n + j, b + i, b + n + j, b + n + i); } }
 }
 /* Konvex polygon inåt d (raka kanter förskjutna d, hörn i bisektrisen). */
 function l3gwInset(poly, d) { const n = poly.length; return poly.map((q, i) => { const a = poly[(i + n - 1) % n], b = poly[(i + 1) % n]; let e1x = q[0] - a[0], e1y = q[1] - a[1], e2x = b[0] - q[0], e2y = b[1] - q[1]; const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1; e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2; const n1 = [-e1y, e1x], n2 = [-e2y, e2x], k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; let vx = (n1[0] + n2[0]) / Math.max(0.2, k) * d, vy = (n1[1] + n2[1]) / Math.max(0.2, k) * d; const vl = Math.hypot(vx, vy), mx = Math.abs(d) * 1.25; if (vl > mx) { vx *= mx / vl; vy *= mx / vl; } return [q[0] + vx, q[1] + vy]; }); }
+/* Förskjuter en moturs polygon utåt d med rundade hörn (cirkelbåge runt varje utåtvänt hörn, hörnspets inåt vid inåtvända hörn). */
+function l3gwOutset(poly, d) {
+  const n = poly.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const a = poly[(i + n - 1) % n], q = poly[i], b = poly[(i + 1) % n]; let e1x = q[0] - a[0], e1y = q[1] - a[1], e2x = b[0] - q[0], e2y = b[1] - q[1]; const l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1; e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2;
+    const n1 = [e1y, -e1x], n2 = [e2y, -e2x], cr = e1x * e2y - e1y * e2x;
+    if (cr > 1e-6) { const a1 = Math.atan2(n1[1], n1[0]), da = Math.atan2(cr, e1x * e2x + e1y * e2y), st = Math.max(2, Math.ceil(Math.abs(da) / (Math.PI / 9))); for (let k = 0; k <= st; k++) { const an = a1 + da * k / st; out.push([q[0] + Math.cos(an) * d, q[1] + Math.sin(an) * d]); } }
+    else { const k = 1 + n1[0] * n2[0] + n1[1] * n2[1]; let vx = (n1[0] + n2[0]) / Math.max(0.2, k) * d, vy = (n1[1] + n2[1]) / Math.max(0.2, k) * d; const vl = Math.hypot(vx, vy), mx = d * 1.6; if (vl > mx) { vx *= mx / vl; vy *= mx / vl; } out.push([q[0] + vx, q[1] + vy]); }
+  }
+  return out;
+}
 /* Prisma med rundade över- och underkanter: ringar som krymper in mot kanten (kvartscirkel), skarvlöst i sidled. */
 function l3gwRoundPrism(M, poly, z0, z1, r) {
   let A = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; A += a[0] * b[1] - b[0] * a[1]; } if (A < 0) poly = poly.slice().reverse();
