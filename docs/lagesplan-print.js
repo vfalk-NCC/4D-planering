@@ -462,6 +462,7 @@ async function renderMapCanvasNow(el, wMm, hMm, pxW, pxH, opts = {}) {
   const baseHit = baseKey && mapBase.get(el.id);
   const baseCached = !!(baseHit && baseHit.key === baseKey);
   let cadCanvas = null;
+  if ((el.mdl || []).some(c => c.on) && typeof prMdlPrepare === "function") { try { await prMdlPrepare(el, opts.progress ? (f, l) => opts.progress(Math.min(0.98, f), l) : null); } catch (e) { console.warn("3D-modell i ritningen", e); } }   // konturerna räknas ut i förväg (lagesplan-printmdl.js)
   try {
     if (baseCached) {
       ctx.drawImage(baseHit.canvas, 0, 0);
@@ -527,6 +528,7 @@ async function renderMapCanvasNow(el, wMm, hMm, pxW, pxH, opts = {}) {
       }
       P.overlay = newCanvas(pxW, pxH);
       P.overlayVec = vecRec(); P.overlayVecUnder = vecRec();
+      if (opts.vectorCad && typeof prMdlDraw === "function") { try { prMdlDraw(P.overlayVecUnder, P, el, pxW / wMm); } catch (e) { console.warn("3D-modell i ritningen", e); } }   // som vektorer i PDF:en, under zonerna
       // DXF-ritningarna sparas i ett eget lager i förhandsvisningen, så tänd/släck av prickar och zoner inte ritar om dem.
       if (baseKey && L.cads.length) {
         const ck = JSON.stringify([baseKey, cadPrintOpts, L.cads.map(r => [r, layerOpacity("cad:" + r.id), cadLayerStateKey(r)])]);
@@ -540,7 +542,7 @@ async function renderMapCanvasNow(el, wMm, hMm, pxW, pxH, opts = {}) {
       }
       renderFilmOverlay(P, { cad: !opts.vectorCad && !cadCanvas, zones: true, site: true, vec: P.overlayVec, vecUnder: P.overlayVecUnder });
     }));
-    if (!opts.vectorCad) { if (cadCanvas) ctx.drawImage(cadCanvas, 0, 0); ctx.drawImage(P.overlay, 0, 0); }
+    if (!opts.vectorCad) { if (cadCanvas) ctx.drawImage(cadCanvas, 0, 0); if (typeof prMdlDraw === "function") { try { prMdlDraw(ctx, P, el, pxW / wMm); } catch (e) { console.warn("3D-modell i ritningen", e); } } ctx.drawImage(P.overlay, 0, 0); }
   } finally { cadPrintOpts = null; }
   return opts.vectorCad ? { base: out, overlay: P.overlay, cad: P.cadPlan || [], P } : out;
 }
@@ -576,7 +578,7 @@ function mapProgressSet(id, f, label) {
   if (!mapProgressRaf) mapProgressRaf = requestAnimationFrame(() => { mapProgressRaf = 0; if (pr) drawPrintPage(); });
 }
 function mapPreview(el, wPx, hPx) {
-  const key = JSON.stringify([el.scale, el.center, el.w, el.h, Math.round(wPx), $("dateInput").value, pr && pr.tpl.format, vpLayersKey(el), el.cadLw || 1, el.cadTextMin ?? 1, el.moves || null]);
+  const key = JSON.stringify([el.scale, el.center, el.w, el.h, Math.round(wPx), $("dateInput").value, pr && pr.tpl.format, vpLayersKey(el), el.cadLw || 1, el.cadTextMin ?? 1, el.moves || null, el.mdl || null]);
   const hit = mapPreviews.get(el.id);
   if ((!hit || hit.key !== key) && mapPending.get(el.id) !== key) {
     mapPending.set(el.id, key);
