@@ -1,0 +1,105 @@
+/* 3D-vyn – Till utskrift (Victor 2026-11-30: "jag vill kunna få in det jag ser i 3D-vyn i utskriftslayouten, det är så man jobbar i Tekla").
+
+   Knappen "Utskrift" i 3D-editorns verktygsfält öppnar en panel: välj blad (en befintlig mall eller ett nytt blad med ram och ritningshuvud), namn på vyn,
+   storlek (som 3D-vyn eller fyll bladets ritningsyta) och vit bakgrund. Med "Fyll bladet" visas en ram över 3D-vyn med det som kommer med på bladet.
+   "Lägg på bladet" sparar kameran, snitt, dolda objekt, mått och punktmoln som en vy (finns även i Vyer och följer med om vyn sparas om), öppnar
+   utskriftslayouten och lägger ett färdigt 3D-vy-element på bladet. Allt som visas i 3D-vyn kommer alltså med; bladet ritas av samma renderare. */
+
+const l3pr = { open: false, tplId: "", size: "view", white: false, frame: true, name: "", tm: 0 };
+const L3PR_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>';
+
+function l3prInject() {
+  const bar = document.getElementById("v3PhotoBtn"); if (!bar || document.getElementById("v3PrintBtn")) return;
+  const b = document.createElement("button"); b.type = "button"; b.id = "v3PrintBtn"; b.className = "v3-ghost"; b.title = "Till utskrift: lägg det du ser i 3D-vyn som en bild på ett utskriftsblad (ram, ritningshuvud, PDF)"; b.innerHTML = `${L3PR_ICON}<span>Utskrift</span>`;
+  b.onclick = () => (l3pr.open ? l3prClose() : l3prOpen()); bar.parentNode.insertBefore(b, bar);
+}
+window.addEventListener("load", () => { if (typeof l3ToolsInit !== "function") return; const orig = l3ToolsInit; l3ToolsInit = function () { const r = orig.apply(this, arguments); try { l3prInject(); } catch (e) { /* */ } return r; }; });
+
+const l3prTpls = () => (typeof printTpls === "function" ? printTpls() : []);
+function l3prNextName() { const used = new Set((typeof l3SavedViews === "function" ? l3SavedViews() : []).map(v => v.name)); let i = 1; while (used.has(`Utskriftsvy ${i}`)) i++; return `Utskriftsvy ${i}`; }
+/* Bladets ritningsyta (i bladets enheter, A3-bas 420 × 297): första ritningen i mallen, annars hela ytan innanför ramen. */
+function l3prArea(tpl) { const m = tpl && (tpl.elements || []).find(e => e.type === "map"); if (m) return { x: m.x, y: m.y, w: Math.abs(m.w), h: Math.abs(m.h) }; return { x: 8, y: 8, w: 404, h: 212 }; }
+function l3prCanvasAsp() { const c = l3.renderer.domElement; return Math.max(0.2, Math.min(5, (c.clientWidth || 1) / (c.clientHeight || 1))); }
+/* Elementets ruta på bladet. */
+function l3prBox(area) {
+  const asp = l3prCanvasAsp(); if (l3pr.size === "fill") return { ...area };
+  let w = area.w, h = w / asp; if (h > area.h) { h = area.h; w = h * asp; } return { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h };
+}
+function l3prTemplate() {
+  if (l3pr.tplId === "__new" || !l3pr.tplId) return null; return l3prTpls().find(t => t.id === l3pr.tplId) || null;
+}
+function l3prNewTemplate() {
+  const t = JSON.parse(JSON.stringify(defaultTemplate())), m = t.elements.find(e => e.type === "map");
+  if (m) t.elements = t.elements.filter(e => e.id !== m.id && e.mapId !== m.id);   // ingen ritning: 3D-vyn tar ritningens plats
+  t.id = ghNewId(); t.name = "3D-vy " + (l3prTpls().filter(x => /^3D-vy/.test(x.name || "")).length + 1); t.__area = m ? { x: m.x, y: m.y, w: Math.abs(m.w), h: Math.abs(m.h) } : { x: 8, y: 8, w: 404, h: 212 };
+  return t;
+}
+
+function l3prOpen() {
+  if (!l3 || !l3.renderer) return;
+  if (typeof plan === "undefined" || !plan || !plan.calib) { uiAlert("Arbetsytan måste vara kalibrerad mot 3D-modellen för att 3D-vyn ska kunna läggas på ett blad."); return; }
+  l3pr.open = true; if (!l3pr.name) l3pr.name = l3prNextName(); if (!l3pr.tplId) l3pr.tplId = "__new";
+  l3prPanel(); l3prFrame(); clearInterval(l3pr.tm); l3pr.tm = setInterval(l3prFrame, 300);
+  const b = document.getElementById("v3PrintBtn"); if (b) b.classList.add("on");
+}
+function l3prClose() {
+  l3pr.open = false; clearInterval(l3pr.tm); const el = document.getElementById("v3PrintPanel"); if (el) el.remove(); const f = document.getElementById("v3PrFrame"); if (f) f.remove();
+  const b = document.getElementById("v3PrintBtn"); if (b) b.classList.remove("on");
+}
+/* Ram över 3D-vyn med det som kommer med på bladet (bara när bladets yta har annat bildförhållande än 3D-vyn). */
+function l3prFrame() {
+  const host = document.getElementById("v3Canvas"); if (!host || !l3pr.open) return; let f = document.getElementById("v3PrFrame");
+  const tpl = l3prTemplate() || { elements: [] }, area = l3prTemplate() ? l3prArea(tpl) : { x: 8, y: 8, w: 404, h: 212 };
+  if (!l3pr.frame || l3pr.size !== "fill") { if (f) f.remove(); return; }
+  const c = l3.renderer.domElement, r = c.getBoundingClientRect(), hr = host.getBoundingClientRect(), asp = area.w / area.h; let w = r.width, h = w / asp; if (h > r.height) { h = r.height; w = h * asp; }
+  if (!f) { f = document.createElement("div"); f.id = "v3PrFrame"; f.style.cssText = "position:absolute;pointer-events:none;border:2px solid #2f7bff;box-shadow:0 0 0 9999px rgba(15,23,42,.38);z-index:6;border-radius:2px"; host.appendChild(f); }
+  f.style.left = (r.left - hr.left + (r.width - w) / 2) + "px"; f.style.top = (r.top - hr.top + (r.height - h) / 2) + "px"; f.style.width = w + "px"; f.style.height = h + "px";
+}
+
+function l3prPanel() {
+  if (!l3pr.open) return; const host = document.getElementById("v3Canvas"); if (!host) return;
+  let el = document.getElementById("v3PrintPanel");
+  if (!el) { el = document.createElement("div"); el.id = "v3PrintPanel"; el.className = "v3-vp v3-gl"; host.appendChild(el); ["pointerdown", "wheel", "contextmenu", "dblclick", "click", "keydown", "keyup"].forEach(t => el.addEventListener(t, e => e.stopPropagation())); }
+  const esc = typeof escHtml === "function" ? escHtml : s => String(s), tpls = l3prTpls(), tpl = l3prTemplate(), area = tpl ? l3prArea(tpl) : { x: 8, y: 8, w: 404, h: 212 }, box = l3prBox(area);
+  const fmtName = tpl ? tpl.format || "A3" : "A3", k = (typeof PRINT_FORMATS !== "undefined" && PRINT_FORMATS[fmtName] ? PRINT_FORMATS[fmtName].w / 420 : 1), mm = v => Math.round(v * k);
+  const layoutOpen = typeof pr !== "undefined" && pr && !document.getElementById("printModal").classList.contains("hidden");
+  el.innerHTML = `<div class="v3-vp-h"><b>Till utskrift</b><span>${fmtName} · ${mm(box.w)} × ${mm(box.h)} mm</span><button type="button" data-prb="x" title="Stäng">✕</button></div>
+    <label class="v3-gl-sl"><span>Blad</span><select id="v3PrTpl" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"><option value="__new" ${l3pr.tplId === "__new" ? "selected" : ""}>＋ Nytt blad (ram och ritningshuvud)</option>${tpls.map(t => `<option value="${esc(t.id)}" ${l3pr.tplId === t.id ? "selected" : ""}>${esc(t.name || "Mall")} (${esc(t.format || "A3")})</option>`).join("")}</select></label>
+    <label class="v3-gl-sl"><span>Vyns namn</span><input type="text" id="v3PrName" value="${esc(l3pr.name)}" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit" /></label>
+    <div class="v3-gl-row"><span class="lbl">Storlek</span><div class="seg"><button type="button" data-prs="view" class="${l3pr.size === "view" ? "on" : ""}" title="Bilden får samma bildförhållande som 3D-vyn du ser nu">Som 3D-vyn</button><button type="button" data-prs="fill" class="${l3pr.size === "fill" ? "on" : ""}" title="Bilden fyller bladets ritningsyta – ramen visar vad som kommer med">Fyll bladet</button></div></div>
+    <div class="v3-gl-row"><span>Vit bakgrund</span><button type="button" data-prsw="white" class="v3-gl-sw ${l3pr.white ? "on" : ""}" aria-pressed="${l3pr.white}"></button></div>
+    ${l3pr.size === "fill" ? `<div class="v3-gl-row"><span>Visa ram i 3D</span><button type="button" data-prsw="frame" class="v3-gl-sw ${l3pr.frame ? "on" : ""}" aria-pressed="${l3pr.frame}"></button></div>` : ""}
+    <div class="v3-vq-foot"><button type="button" class="primary" data-prb="go">${layoutOpen ? "Lägg till på öppet blad" : "Lägg på bladet"}</button><button type="button" data-prb="x" class="v3-gl-cancel">Avbryt</button></div>
+    <div class="v3-vq-note">Kamera, snitt, dolda objekt, mått och punktmoln följer med. Vyn sparas också i Vyer och uppdateras på bladet om du sparar om den.</div>`;
+  const q = a => el.querySelectorAll(a);
+  el.querySelector("#v3PrTpl").onchange = e => { l3pr.tplId = e.target.value; l3prPanel(); l3prFrame(); };
+  el.querySelector("#v3PrName").oninput = e => { l3pr.name = e.target.value; };
+  q("[data-prs]").forEach(b => { b.onclick = () => { l3pr.size = b.dataset.prs; l3prPanel(); l3prFrame(); }; });
+  q("[data-prsw]").forEach(b => { b.onclick = () => { l3pr[b.dataset.prsw] = !l3pr[b.dataset.prsw]; l3prPanel(); l3prFrame(); }; });
+  q("[data-prb]").forEach(b => { b.onclick = () => { if (b.dataset.prb === "go") l3prGo(); else l3prClose(); }; });
+}
+
+async function l3prGo() {
+  const name = String(l3pr.name || "").trim() || l3prNextName();
+  let v; try { v = l3MakeView(name); } catch (e) { uiAlert("Kunde inte läsa 3D-kameran."); return; }
+  // sparad vy (finns i Vyer, bladet kan följa den)
+  const list = (typeof l3SavedViews === "function" ? l3SavedViews() : []).slice(), i = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+  if (i >= 0) list[i] = JSON.parse(JSON.stringify(v)); else list.push(JSON.parse(JSON.stringify(v)));
+  if (typeof l3StoreViews === "function") l3StoreViews(list.slice(-60)); if (typeof l3RenderSavedViews === "function") l3RenderSavedViews();
+  const picked = l3prTemplate(), newTpl = picked ? null : l3prNewTemplate();
+  if (picked) { try { localStorage.setItem("lagesplan-printtpl", picked.id); } catch (e) { /* */ } }
+  const area = picked ? l3prArea(picked) : newTpl.__area, box = l3prBox(area);
+  const layoutOpen = typeof pr !== "undefined" && pr && !document.getElementById("printModal").classList.contains("hidden");
+  if (!layoutOpen) { await openPrint(); if (!pr) return; }
+  if (newTpl && !layoutOpen) { delete newTpl.__area; pr.tpl = migrateTpl(newTpl); pr.saved = false; }
+  else if (newTpl && layoutOpen) { /* öppet blad: använd det */ }
+  document.getElementById("printModal").classList.add("from3d");   // layouten ligger över 3D-vyn (som annars ligger överst)
+  pushUndo();
+  const el = { id: ghNewId(), type: "view3d", x: box.x, y: box.y, w: box.w, h: box.h, border: true, view: JSON.parse(JSON.stringify(v)), viewRef: name, ...(l3pr.white ? { bg3d: "white" } : {}) };
+  pr.tpl.elements.push(el); pr.dirty = true; setSel([el.id]);
+  prCmdLog(`Lade till 3D-vyn "${name}" från 3D-editorn.`);
+  renderPrintPanel(); drawPrintPage();
+  l3prClose(); l3Status(`Vyn "${name}" ligger på bladet. Dubbelklicka bilden för att ställa in den med 3D-kameran.`);
+}
+
+window.addEventListener("load", () => { if (typeof closePrint !== "function") return; const orig = closePrint; closePrint = async function () { const r = await orig.apply(this, arguments); const m = document.getElementById("printModal"); if (m && m.classList.contains("hidden")) m.classList.remove("from3d"); try { if (typeof l3 !== "undefined" && l3 && l3.renderer && !document.getElementById("view3d").classList.contains("hidden")) { l3Resize(); l3Render(); } } catch (e) { /* */ } return r; }; });
