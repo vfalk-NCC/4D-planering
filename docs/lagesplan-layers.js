@@ -2286,7 +2286,7 @@ function closeSitePop() {
    (Victors önskemål 2026-10-05) – utfällt läge sparas per lager. */
 function layerRow(key, label, opts = {}) {
   const st = ls(key, opts), optsOpen = layerState["optsopen:" + key] === true;
-  return `<div class="layer-row${layerSel.has(key) ? " sel" : ""}${opts.sub ? " sub" : ""}${opts.cadSub ? " cad-sub" : ""}${opts.inFolder ? " in-folder" : ""}${opts.hidden ? " hidden" : ""}" data-layer="${escHtml(key)}">
+  return `<div class="layer-row${layerSel.has(key) ? " sel" : ""}${typeof cde !== "undefined" && cde.hiLayers && cde.hiLayers.has(key) ? " cde-hi" : ""}${opts.sub ? " sub" : ""}${opts.cadSub ? " cad-sub" : ""}${opts.inFolder ? " in-folder" : ""}${opts.hidden ? " hidden" : ""}" data-layer="${escHtml(key)}">
       <input type="checkbox" class="lr-vis"${st.visible ? " checked" : ""} title="Visa/dölj" />
       <span class="ln" title="${escHtml(String(label).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim())}">${opts.extra ? `<button type="button" class="cad-toggle lr-opt-toggle" title="Visa/dölj inställningarna (färg, bakgrund …)">${optsOpen ? "▾" : "▸"}</button>` : ""}${label}</span>
       ${opts.noOpacity ? "<span></span>" : `<input type="range" class="lr-op" min="0" max="100" value="${st.opacity}" title="Genomskinlighet ${st.opacity} %" />`}

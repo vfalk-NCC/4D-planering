@@ -644,3 +644,15 @@ function l3dExtend(en, m) {
   l3dOp("förläng till linje", () => { en.pts = nw.map(p => p.slice()); }, () => { en.pts = old.map(p => p.slice()); }, false);
   l3Status(`⇥ Förlängde ${String(Math.round(r.added * 100) / 100).replace(".", ",")} m till närmaste linje (Ctrl+Z ångrar).`);
 }
+
+/* Markerade linjers (och texters) lager lyfts fram i lagerlistan (Victor 2026-11-30): raden får orange kant, DXF:ens lagerlista fälls ut och scrollas dit. */
+l3d.hiLayers = new Set(); l3d.hiSig = "";
+function l3dHiSync() {
+  if (!l3d.rec) { if (l3d.hiSig) { l3d.hiSig = ""; l3d.hiLayers = new Set(); if (typeof l3LayersRender === "function") l3LayersRender(); } return; }
+  const S = new Set([...l3dSelEnts().map(e => e.layer), ...l3dSelTexts().map(t => t.layer)]), sig = l3d.rec.id + "|" + [...S].sort().join("|"); if (sig === l3d.hiSig) return;
+  l3d.hiSig = sig; l3d.hiLayers = S;
+  if (S.size && typeof l3ly !== "undefined" && l3ly.st) l3ly.st.set("cad:" + l3d.rec.id, true);
+  if (typeof l3LayersRender === "function") l3LayersRender();
+  if (S.size) setTimeout(() => { const r = document.querySelector(".v3-ly-r.dxsel, .v3-lr-pick.dxsel"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" }); }, 30);
+}
+{ const rb = l3dRebuild; l3dRebuild = function () { const r = rb.apply(this, arguments); try { l3dHiSync(); } catch (e) { /* */ } return r; }; }

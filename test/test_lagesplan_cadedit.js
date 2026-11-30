@@ -114,6 +114,32 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.keyboard.press('Escape'); await page.evaluate(() => { cde.ents = cde.ents.filter(e => !(e.pts.length === 2 && (e.pts[0][0] === 6512346 || (e.pts[0][0] === 6512340 && Math.abs(e.pts[0][1] - 150110) < 1e-6)))); cde.ver++; cde.undo = []; cde.redo = []; cdeRefresh(); });
   await page.evaluate(() => { const p = mToPx([6512355, 150122]); view.scale = 1; view.tx = 473 - p[0]; view.ty = 425 - p[1]; applyView(); });
   console.log('OK: extend (förhandsvisning, till närmaste linje, ångra, ingen linje = oförändrad)');
+  // 5d) Lagermarkering, byt lager, kopiera och rita linje (Victor 2026-11-30)
+  await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); renderLayerPanel(); });
+  await page.evaluate(() => { const e = cde.ents.find(x => !x.del && x.layer === 'MÅTT'); cde.sel = new Set([e.id]); cdeRefresh(); });
+  const hi = await page.evaluate(() => ({ n: cde.hiLayers.size, rows: [...document.querySelectorAll('.layer-row.cde-hi')].map(r => r.dataset.layer) }));
+  console.log('lagermarkering', JSON.stringify(hi)); if (hi.n !== 1 || hi.rows.length !== 1 || !/:MÅTT$/.test(hi.rows[0])) fail('Markerad linjes lager lyfts fram i lagerlistan: ' + JSON.stringify(hi));
+  await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); }); if ((await page.evaluate(() => document.querySelectorAll('.layer-row.cde-hi').length)) !== 0) fail('Ingen markering = ingen lyft rad');
+  await page.evaluate(() => { const e = cde.ents.find(x => !x.del && x.layer === 'MÅTT'); cde.sel = new Set([e.id]); cdeRefresh(); window.__eid = e.id; });
+  await page.selectOption('#cdeLayer', 'AXLAR'); await page.waitForTimeout(80);
+  const bl = await page.evaluate(() => { const e = cde.ents.find(x => x.id === window.__eid); return { layer: e.layer, col: e.color, hi: [...cde.hiLayers] }; });
+  if (bl.layer !== 'AXLAR' || bl.col !== '#ff0000' || !/:AXLAR$/.test(bl.hi[0] || '')) fail('Byt lager: ' + JSON.stringify(bl));
+  await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.find(x => x.id === window.__eid).layer)) !== 'MÅTT') fail('Ångra byt lager');
+  const nC = await page.evaluate(() => cde.ents.filter(e => !e.del).length);
+  await page.fill('#cdeDx', '3'); await page.fill('#cdeDy', '0'); await page.click('#cdeCopy'); await page.waitForTimeout(80);
+  const cp = await page.evaluate(() => { const e = cde.ents.find(x => x.id === window.__eid), sel = cdeSelEnts(); return { n: cde.ents.filter(x => !x.del).length, same: sel.length === 1 && sel[0].id !== window.__eid, dx: sel[0] && sel[0].pts[0][0] - e.pts[0][0], layer: sel[0] && sel[0].layer }; });
+  if (cp.n !== nC + 1 || !cp.same || Math.abs(cp.dx - 3) > 1e-6 || cp.layer !== 'MÅTT') fail('Kopiera: ' + JSON.stringify(cp));
+  await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.filter(x => !x.del).length)) !== nC) fail('Ångra kopiera');
+  // rita linje med tre klick, Enter avslutar; hamnar på valt lager
+  await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); }); await page.selectOption('#cdeLayer', 'AXLAR');
+  await page.click('#cdeDraw'); for (const [x, y] of [[6512348, 150116], [6512352, 150116], [6512352, 150119]]) { const [px, py] = await scr(x, y); await page.mouse.click(px, py); await page.waitForTimeout(60); }
+  const dp = await page.evaluate(() => (cde.drawPts || []).length); if (dp !== 3) fail('Tre klick ger tre punkter i ritverktyget: ' + dp);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+  const dl = await page.evaluate(() => { const e = cde.ents[cde.ents.length - 1]; return { n: cde.ents.filter(x => !x.del).length, pts: e.pts.length, layer: e.layer, col: e.color, sel: cde.sel.has(e.id) }; });
+  if (dl.n !== nC + 1 || dl.pts !== 3 || dl.layer !== 'AXLAR' || !dl.sel) fail('Rita linje: ' + JSON.stringify(dl));
+  await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.filter(x => !x.del).length)) !== nC) fail('Ångra ritad linje');
+  await page.keyboard.press('Escape'); if (await page.evaluate(() => cde.tool)) fail('Esc avslutar ritverktyget');
+  console.log('OK: lagermarkering, byt lager, kopiera och rita linje');
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);
