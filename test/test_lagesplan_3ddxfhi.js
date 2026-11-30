@@ -158,5 +158,22 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   // Färgrutan framför lagret i lagerlistan byter lagrets färg
   const cc = await page.evaluate(async () => { l3s.open.add('cad:c1'); l3LayersRender(); const i = document.querySelector('[data-l3s-col="AXLAR"]') || document.querySelector('[data-lycadcol$="|AXLAR"]'); if (!i) return { err: 'ingen färgruta', n: document.querySelectorAll('.v3-lr-pick').length }; const kind = i.hasAttribute('data-l3s-col') ? 'dot' : 'mlay'; i.value = '#12ab34'; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 700)); const rec = cads().find(r => r.id === 'c1'); return { kind, col: cadLayerColor(rec, 'AXLAR', '#ff0000') }; });
   console.log('lagerfärg', JSON.stringify(cc)); if (cc.err || cc.col.toLowerCase() !== '#12ab34') fail('Färgrutan byter lagrets färg: ' + JSON.stringify(cc));
+  // Högerklick på en hörnpunkt tar bort den
+  const rc = await page.evaluate(() => { const e = l3d.ents.find(x => x.pts.length === 3 && !x.del); l3d.sel = new Set([e.id]); l3dRebuild(); const { r, proj } = l3dScreen(), q = proj(e.pts[1]), n0 = e.pts.length; const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + q[0], clientY: r.top + q[1], button: 2 }); l3.noCtx = false; l3.renderer.domElement.dispatchEvent(ev); window.__rcId = e.id; return { n0, n1: e.pts.length, prevented: ev.defaultPrevented }; });
+  console.log('3D högerklick', JSON.stringify(rc)); if (rc.n1 !== rc.n0 - 1 || !rc.prevented) fail('Högerklick på hörnpunkt tar bort den: ' + JSON.stringify(rc));
+  await page.evaluate(() => { l3Undo(); }); await page.waitForTimeout(200); { const n = await page.evaluate(() => l3d.ents.find(x => x.id === window.__rcId).pts.length); if (n !== 3) fail('Ångra ger tillbaka hörnpunkten: ' + n); }
+  // Fortsätt linje: tryck nära änden och rita vidare -> punkterna läggs till på samma linje
+  const ct = await page.evaluate(() => {
+    const e = l3d.ents.find(x => x.id === window.__rcId), n0 = e.pts.length, last = e.pts[n0 - 1], { r, proj } = l3dScreen(), q = proj(last), nEnts = l3d.ents.filter(x => !x.del).length;
+    l3dStartDraw(false, true); const mk = (x, y) => ({ clientX: r.left + x, clientY: r.top + y, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, button: 0, preventDefault() {}, stopPropagation() {} });
+    l3dTap(mk(q[0] + 2, q[1] - 1)); const started = !!(l3d.draw && l3d.draw.cont && l3d.draw.cont.en && l3d.draw.cont.en.id === e.id);
+    l3dTap(mk(q[0] + 60, q[1] + 20)); l3dTap(mk(q[0] + 110, q[1] + 10)); l3dFinishLine(); l3dStopDraw();
+    return { started, n0, n1: e.pts.length, same: nEnts === l3d.ents.filter(x => !x.del).length, first: JSON.stringify(e.pts[n0 - 1]) === JSON.stringify(last) };
+  });
+  console.log('3D fortsätt', JSON.stringify(ct)); if (!ct.started || ct.n1 !== ct.n0 + 2 || !ct.same || !ct.first) fail('Fortsätt linje lägger till punkter på samma linje: ' + JSON.stringify(ct));
+  await page.evaluate(() => { l3Undo(); }); await page.waitForTimeout(200); { const n = await page.evaluate(() => l3d.ents.find(x => x.id === window.__rcId).pts.length); if (n !== 3) fail('Ångra fortsätt linje: ' + n); }
+  // Lås 2D: planvy uppifrån, ingen rotation; läses upp igen
+  const lk = await page.evaluate(() => { l3dLock2d(true); const a = { ortho: l3.camera.isOrthographicCamera, rot: l3.orbit.enableRotate, down: l3.camera.position.z > l3.orbit.target.z + 10 }; l3dLock2d(false); return { ...a, rotAfter: l3.orbit.enableRotate }; });
+  console.log('lås 2D', JSON.stringify(lk)); if (!lk.ortho || lk.rot || !lk.down || !lk.rotAfter) fail('Lås 2D: ' + JSON.stringify(lk));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3ddxfhi');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });

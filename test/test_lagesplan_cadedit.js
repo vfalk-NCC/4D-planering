@@ -200,6 +200,19 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // Lagrets färg i listan byter färg på linjerna i redigeringsvyn direkt
   { const r = await page.evaluate(async () => { const before = [...cdeBuildPaths().keys()]; await setCadColor('AXLAR', '#12ab34'); await new Promise(r => setTimeout(r, 300)); const after = [...cdeBuildPaths().keys()]; await setCadColor('AXLAR', null); return { before, after }; });
     console.log('lagerfärg 2D', JSON.stringify(r)); if (!r.after.includes('#12ab34') || r.before.includes('#12ab34')) fail('Ny lagerfärg syns direkt i redigeringsvyn: ' + JSON.stringify(r)); }
+  // Högerklick på en hörnpunkt tar bort den; Fortsätt lägger till punkter på samma linje
+  { await page.evaluate(() => { const e = cde.ents.find(x => !x.del && x.pts.length === 3); window.__e3 = e.id; cde.sel = new Set([e.id]); cdeRefresh(); });
+    const vp = await page.evaluate(() => cde.ents.find(x => x.id === window.__e3).pts[1].slice()); const [vx, vy] = await scr(vp[0], vp[1]);
+    const rcr = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y), ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }); el.dispatchEvent(ev); return { n: cde.ents.find(q => q.id === window.__e3).pts.length, prevented: ev.defaultPrevented }; }, [vx, vy]);
+    if (rcr.n !== 2 || !rcr.prevented) fail('Högerklick på hörnpunkt tar bort den (2D): ' + JSON.stringify(rcr));
+    await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.find(q => q.id === window.__e3).pts.length)) !== 3) fail('Ångra högerklick (2D)');
+    const last = await page.evaluate(() => cde.ents.find(x => x.id === window.__e3).pts[2].slice()); const [lx, ly] = await scr(last[0], last[1]), [nx, ny] = await scr(last[0] + 3, last[1] + 1), [mx2, my2] = await scr(last[0] + 5, last[1] + 3);
+    await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); }); await page.click('#cdeCont');
+    await page.mouse.click(lx + 2, ly + 1); await page.waitForTimeout(80); const st = await page.evaluate(() => ({ cont: !!(cde.contSel && cde.contSel.en.id === window.__e3), pts: (cde.drawPts || []).length })); if (!st.cont || st.pts !== 1) fail('Fortsätt: klick nära änden väljer linjen: ' + JSON.stringify(st));
+    await page.mouse.click(nx, ny); await page.mouse.click(mx2, my2); await page.waitForTimeout(80); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+    const ct = await page.evaluate(() => ({ n: cde.ents.find(x => x.id === window.__e3).pts.length, ents: cde.ents.filter(x => !x.del).length })); if (ct.n !== 5) fail('Fortsätt lägger till två punkter på samma linje: ' + JSON.stringify(ct));
+    await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.find(q => q.id === window.__e3).pts.length)) !== 3) fail('Ångra fortsätt (2D)');
+    await page.keyboard.press('Escape'); console.log('OK: högerklick tar bort hörnpunkt, Fortsätt linje (2D)'); }
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);

@@ -50,13 +50,14 @@ async function l3dStart(id) {
   l3sBuildCad(); // döljer originalets linjer och texter medan redigeringen pågår
   l3dRebuild();
   l3RenderSide();
+  if (l3Prefs().dxLock2d) setTimeout(() => { if (l3d.rec) { l3dLock2d(true, true); l3RenderSide(); } }, 0);
   l3Status(`Redigerar ${rec.name}: tryck på en linje eller text för att markera, dra i hörnpunkterna, Rita linje eller Ny text för nytt.`);
 }
 /* Avsluta (frågar om osparade ändringar). Returnerar false om man ångrade sig. */
 async function l3dEnd(force) {
   if (!l3d.rec) return true;
   if (!force && l3d.dirty && !(await uiConfirm(`Avsluta redigeringen av ${l3d.rec.name} utan att spara? Ändringarna försvinner (originalet är orört).`, { ok: "Avsluta utan att spara" }))) return false;
-  l3dStopDraw(); if (typeof l3dToolCancel === "function") l3dToolCancel();
+  l3dStopDraw(); if (typeof l3dToolCancel === "function") l3dToolCancel(); l3d.lock2d = false; if (l3.orbit) l3.orbit.enableRotate = true;
   [l3d.mesh, l3d.selMesh, l3d.selPts, l3d.prev].forEach(o => { if (o) { if (o.parent) o.parent.remove(o); o.geometry.dispose(); o.material.dispose(); } });
   l3sDisposeMeshes(l3d.tmeshes); l3d.tmeshes = []; l3d.tbuilt = -1;
   l3d.mesh = l3d.selMesh = l3d.selPts = l3d.prev = null;
@@ -253,6 +254,13 @@ function l3dInsertVertex(en, e) {
 function l3dTap(e) {
   if (!l3d.rec || l3.tool !== "select") return false;
   if (l3d.draw && l3d.draw.text) { l3dPlaceText(e); return true; }
+  if (l3d.draw && l3d.draw.cont && l3d.draw.cont.pending) {
+    const { r, proj } = l3dScreen(), mx = e.clientX - r.left, my = e.clientY - r.top; let best = null, bd = 16;
+    l3d.ents.forEach(en => { if (en.del || !l3dLayerOn(en.layer) || en.pts.length < 2) return; [["start", en.pts[0]], ["end", en.pts[en.pts.length - 1]]].forEach(([w, q]) => { const sq = proj(q); if (!sq) return; const d = Math.hypot(sq[0] - mx, sq[1] - my); if (d < bd) { bd = d; best = { en, end: w, q }; } }); });
+    if (!best) { l3Status("Tryck nära änden av en linje (en ändpunkt) för att fortsätta på den."); return true; }
+    l3d.draw.cont = { en: best.en, end: best.end }; l3d.draw.pts = [best.q.slice()]; l3d.sel = new Set([best.en.id]); l3dPreview(null); l3dRebuild();
+    l3Status(`Fortsätter på linjen (lagret ${best.en.layer}): tryck nästa punkt. Enter eller dubbelklick avslutar, Esc avbryter.`); return true;
+  }
   if (l3d.draw) {
     const pts = l3d.draw.pts, g = l3dGround(e, pts[pts.length - 1]);
     if (!g) return true;
@@ -315,7 +323,7 @@ function l3dKey(e) {
   if (!l3d.rec) return false;
   if (e.key === "Escape" && (l3d.trim || l3d.extend)) { l3d.trim = false; l3d.extend = false; l3RenderSide(); l3Status("Verktyget avslutat."); return true; }
   if (e.key === "Escape" && l3dT.step) { l3dToolCancel(); l3Status("Avbrutet."); return true; }
-  if (e.key === "Escape") { if (l3d.draw && l3d.draw.pts && l3d.draw.pts.length) { l3d.draw.pts = []; l3dPreview(null); l3Status("Linjen avbröts."); } else if (l3d.draw) l3dStopDraw(); else if (l3d.sel.size) { l3d.sel = new Set(); l3dRebuild(); l3RenderSide(); } else l3dEnd(); return true; }
+  if (e.key === "Escape") { if (l3d.draw && l3d.draw.pts && l3d.draw.pts.length) { l3d.draw.pts = []; if (l3d.draw.cont) l3d.draw.cont = { pending: true }; l3dPreview(null); l3Status("Linjen avbröts."); } else if (l3d.draw) l3dStopDraw(); else if (l3d.sel.size) { l3d.sel = new Set(); l3dRebuild(); l3RenderSide(); } else l3dEnd(); return true; }
   if (e.key === "Enter" && l3d.draw && l3d.draw.pts) { l3dFinishLine(); return true; }
   if ((e.key === "Delete" || e.key === "Backspace") && l3d.sel.size) { e.preventDefault(); l3dDelete(); return true; }
   const st = (typeof l3StepVal === "function" ? l3StepVal() : 0.1) || 0.1, m = e.shiftKey ? 10 : 1;
@@ -328,11 +336,11 @@ function l3dKey(e) {
 
 /* ---- Rita linje och ny text -------------------------------------------------------------------- */
 function l3dLen(pts) { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; }
-function l3dStartDraw(text) {
+function l3dStartDraw(text, cont) {
   l3d.trim = false; l3d.extend = false;
   if (!l3d.rec) return;
   l3dStopDraw();
-  l3d.draw = text ? { text: true } : { pts: [] };
+  l3d.draw = text ? { text: true } : cont ? { pts: [], cont: { pending: true } } : { pts: [] };
   l3d.sel = new Set();
   const el = l3.renderer.domElement;
   l3d.onMove = ev => { if (l3d.draw && l3d.draw.pts && l3d.draw.pts.length) { const g = l3dGround(ev, l3d.draw.pts[l3d.draw.pts.length - 1]); l3dPreview(g && g.p); } };
@@ -340,7 +348,7 @@ function l3dStartDraw(text) {
   el.addEventListener("pointermove", l3d.onMove); el.addEventListener("dblclick", l3d.onDbl);
   el.style.cursor = text ? "text" : "crosshair";
   l3dRebuild(); l3RenderSide();
-  l3Status(text ? "Ny text: tryck där texten ska stå (vänster underkant). Esc avbryter." : "Rita linje: tryck punkt för punkt (fäster mot ändpunkter, Skift = var 5:e grad). Enter eller dubbelklick avslutar, Esc avbryter.");
+  l3Status(text ? "Ny text: tryck där texten ska stå (vänster underkant). Esc avbryter." : cont ? "Fortsätt linje: tryck nära änden av en linje, rita sedan vidare punkt för punkt. Enter eller dubbelklick avslutar, Esc avbryter." : "Rita linje: tryck punkt för punkt (fäster mot ändpunkter, Skift = var 5:e grad). Enter eller dubbelklick avslutar, Esc avbryter.");
 }
 function l3dStopDraw() {
   if (!l3d.draw) return;
@@ -363,6 +371,13 @@ function l3dFinishLine() {
   const pts = l3d.draw && l3d.draw.pts ? l3d.draw.pts.slice() : [];
   if (l3d.draw && l3d.draw.pts) l3d.draw.pts = [];
   l3dPreview(null);
+  if (l3d.draw && l3d.draw.cont) {
+    const c = l3d.draw.cont; l3d.draw.cont = { pending: true }; if (!c.en) { l3Status("Tryck nära änden av en linje först."); return; }
+    if (pts.length < 2) { l3Status("Rita minst en punkt till efter linjens ände."); return; }
+    const old = c.en.pts.map(q => q.slice()), add = pts.slice(1).map(q => q.slice()), en0 = c.en, now = c.end === "end" ? old.concat(add) : add.slice().reverse().concat(old);
+    l3dOp("fortsatt linje", () => { en0.pts = now.map(q => q.slice()); }, () => { en0.pts = old.map(q => q.slice()); });
+    l3d.sel = new Set([en0.id]); l3dRebuild(); l3Status(`Linjen fortsatte ${add.length} punkt${add.length > 1 ? "er" : ""} (${l3dLen(en0.pts).toFixed(2).replace(".", ",")} m totalt). Tryck nära en ände för att fortsätta igen, eller Esc.`); return;
+  }
   if (pts.length < 2) { l3Status("En linje behöver minst två punkter."); return; }
   const en = { id: l3d.next++, layer: l3d.layer, color: l3dLayerColor(l3d.layer), pts, added: true };
   l3dOp("ny linje", () => { l3d.ents.push(en); }, () => { const i = l3d.ents.indexOf(en); if (i >= 0) l3d.ents.splice(i, 1); l3d.sel.delete(en.id); });
@@ -451,7 +466,9 @@ function l3dRenderSide(side) {
     <div class="v3-sub">${live} linjer · ${liveT} texter${l3d.dirty ? " · <b>ändrad</b>" : ""}</div>
     <div class="v3-acts">
       <button type="button" class="v3-act ${l3d.draw ? "" : "on"}" id="v3DxSel" title="Välj linjer och texter: tryck, Skift lägger till, dra en ruta">${I.select}<span>Välj</span></button>
-      <button type="button" class="v3-act ${l3d.draw && l3d.draw.pts ? "on" : ""}" id="v3DxDraw" title="Rita egna linjer punkt för punkt">${I.edit}<span>Rita linje</span></button>
+      <button type="button" class="v3-act ${l3d.draw && l3d.draw.pts && !l3d.draw.cont ? "on" : ""}" id="v3DxDraw" title="Rita egna linjer punkt för punkt">${I.edit}<span>Rita linje</span></button>
+      <button type="button" class="v3-act ${l3d.lock2d ? "on" : ""}" id="v3DxLock" title="Lås 2D-läget: planvy uppifrån (parallell) utan att kameran snurrar av misstag. Panorera med höger- eller mittknappen, zooma med hjulet">${I.fit}<span>Lås 2D</span></button>
+      <button type="button" class="v3-act ${l3d.draw && l3d.draw.cont ? "on" : ""}" id="v3DxCont" title="Fortsätt på en befintlig linje: tryck nära linjens ände och rita vidare – punkterna läggs till på samma linje">${I.edit}<span>Fortsätt linje</span></button>
       <button type="button" class="v3-act ${l3d.draw && l3d.draw.text ? "on" : ""}" id="v3DxText" title="Ny text där du trycker">T<span>Ny text</span></button>
       <button type="button" class="v3-act ${l3d.extend ? "on" : ""}" id="v3DxExt" title="Extend: tryck på en linje nära den ände som ska förlängas – änden dras ut till närmaste andra linje (Esc avslutar)">⇥<span>Extend</span></button>
       <button type="button" class="v3-act ${l3d.trim ? "on" : ""}" id="v3DxTrim" title="Trimma: tryck på den del av en linje som ska bort – delen mellan närmaste skärningar tas bort (Esc avslutar)">✂<span>Trimma</span></button>
@@ -477,7 +494,9 @@ function l3dRenderSide(side) {
   on("v3DxSel", "onclick", () => l3dStopDraw());
   on("v3DxExt", "onclick", () => { l3d.extend = !l3d.extend; if (l3d.extend) { l3d.trim = false; l3dStopDraw(); l3Status("Extend: tryck på en linje nära den ände som ska förlängas. Esc avslutar."); } l3RenderSide(); });
   on("v3DxTrim", "onclick", () => { l3d.trim = !l3d.trim; if (l3d.trim) l3d.extend = false; if (l3d.trim) { l3dStopDraw(); l3Status("Trimma: tryck på den del av en linje som ska bort – delen mellan närmaste skärningar. Esc avslutar."); } l3RenderSide(); });
-  on("v3DxDraw", "onclick", () => (l3d.draw && l3d.draw.pts ? l3dStopDraw() : l3dStartDraw()));
+  on("v3DxDraw", "onclick", () => (l3d.draw && l3d.draw.pts && !l3d.draw.cont ? l3dStopDraw() : l3dStartDraw()));
+  on("v3DxLock", "onclick", () => { l3dLock2d(!l3d.lock2d); l3RenderSide(); });
+  on("v3DxCont", "onclick", () => (l3d.draw && l3d.draw.cont ? l3dStopDraw() : l3dStartDraw(false, true)));
   on("v3DxText", "onclick", () => (l3d.draw && l3d.draw.text ? l3dStopDraw() : l3dStartDraw(true)));
   on("v3DxLayer", "onchange", async e => { let v = e.target.value; if (v === "__new") v = await l3dNewLayer(); if (v) l3d.layer = v; l3RenderSide(); });
   on("v3DxX", "oninput", e => { l3d.dx = e.target.value; });
@@ -704,3 +723,23 @@ function l3dLayerSync() {
 
 /* Direkt när man klickar i en bock/ögonknapp (inte först vid nästa tryck i bilden). */
 ["click", "change"].forEach(t => document.addEventListener(t, () => { if (l3d.rec) { setTimeout(l3dLayerSync, 0); setTimeout(l3dLayerSync, 120); } }, true));
+
+/* Lås 2D-läget under redigeringen (Victor 2026-11-30: "jag kan låsa 2D-läge när jag redigerar DXF:en"): planvy uppifrån i parallellprojektion med rotationen avstängd, så att
+   kameran inte snurrar när man drar för att markera eller flytta. Panorering (höger-/mittknapp) och zoom fungerar som vanligt. Valet kommer ihåg till nästa redigering. */
+function l3dLock2d(on, silent) {
+  if (!l3 || !l3.orbit) return; l3d.lock2d = !!on;
+  if (on) {
+    if (!l3.camera.isOrthographicCamera) l3SetProjection(true);
+    const cam = l3.camera, tgt = l3.orbit.target.clone(), d = Math.max(50, cam.position.distanceTo(tgt));
+    l3StopFly(); cam.up.set(0, 0, 1); cam.position.copy(tgt).add(new THREE.Vector3(0, -1e-4, 1).normalize().multiplyScalar(d)); l3.orbit.enableRotate = false; l3.orbit.update(); cam.updateProjectionMatrix();
+    l3Status("2D-läget är låst: planvy uppifrån. Panorera med höger- eller mittknappen, zooma med hjulet. Tryck Lås 2D igen för att låsa upp.");
+  } else { l3.orbit.enableRotate = true; if (l3d.rec) l3Status("2D-läget är upplåst."); }
+  if (!silent) { try { l3SetPref("dxLock2d", !!on); } catch (e) { /* */ } }
+  l3Render();
+}
+
+/* Högerklick på en hörnpunkt på en markerad linje tar bort punkten (Victor 2026-11-30). Dra med höger knapp panorerar som förut (då tas inget bort). */
+document.addEventListener("contextmenu", e => {
+  if (!l3d.rec || l3d.draw || !l3 || !l3.renderer || e.target !== l3.renderer.domElement || l3.noCtx || !l3d.sel.size) return;
+  const v = l3dVertexAt(e); if (!v) return; e.preventDefault(); e.stopImmediatePropagation(); l3dRemoveVertex(v.en, v.i);
+}, true);
