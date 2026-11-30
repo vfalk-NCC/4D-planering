@@ -1545,7 +1545,7 @@ function l3RenderSide(liveOnly) {
       <button type="button" id="v3SpMove" title="Flytta exakt dX/dY/dZ, vrid kring en punkt eller spegla">Flytta special</button></div>`;
   { let lt = 0; const live = () => { clearTimeout(lt); lt = setTimeout(() => { placeTouch(p); l3RebuildOne(p); l3Changed(); }, 60); };
     const ci = side.querySelector('[data-v3f="color"]'), oi = side.querySelector("[data-v3o]");
-    if (ci) ci.oninput = () => { if (!ci._snap) { placeSnapshot(); ci._snap = true; } p.color = ci.value; const chip = side.querySelector(".v3-chip"); if (chip) chip.style.background = ci.value; live(); };
+    if (ci) ci.oninput = () => { if (!ci._snap) { placeSnapshot(); ci._snap = true; } p.color = ci.value; p.colorSet = true; const chip = side.querySelector(".v3-chip"); if (chip) chip.style.background = ci.value; live(); };
     if (oi) oi.oninput = () => { if (!oi._snap) { placeSnapshot(); oi._snap = true; } p.opacity = Math.round((1 - Number(oi.value) / 100) * 100) / 100; if (p.opacity >= 1) delete p.opacity; const b = side.querySelector("[data-v3ov]"); if (b) b.textContent = oi.value + " %"; live(); }; }
   side.querySelectorAll("[data-v3f]").forEach(inp => {
     const k = inp.dataset.v3f;

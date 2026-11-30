@@ -69,12 +69,13 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.click('[data-prs="fill"]'); await page.waitForTimeout(450);
   const fr = await page.evaluate(() => { const f = document.getElementById('v3PrFrame'); return f ? { w: parseFloat(f.style.width), h: parseFloat(f.style.height) } : null; });
   if (!fr || Math.abs(fr.w / fr.h - 404 / 212) > 0.05) fail('Ram med bladets bildförhållande visas över 3D-vyn: ' + JSON.stringify(fr));
-  await page.click('[data-prs="view"]'); await page.fill('#v3PrName', 'Test-vy'); await page.click('[data-prsw="white"]');
+  await page.click('[data-prs="view"]'); await page.selectOption('#v3PrScale', '200'); await page.waitForTimeout(100); if (!(await page.evaluate(() => /ortho/.test(document.getElementById('v3PrintPanel').textContent)))) fail('Skala i perspektiv ger upplysning om ortho'); await page.fill('#v3PrName', 'Test-vy'); await page.click('[data-prsw="white"]');
   await page.click('[data-prb="go"]'); await page.waitForFunction(() => typeof pr !== 'undefined' && pr && !document.getElementById('printModal').classList.contains('hidden'), null, { timeout: 15000 });
   await page.waitForTimeout(800);
   const rr = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'), sv = l3SavedViews().find(v => v.name === 'Test-vy'); return { n: pr.tpl.elements.length, hasMap: pr.tpl.elements.some(x => x.type === 'map'), el: e && { w: Math.round(e.w), h: Math.round(e.h), viewRef: e.viewRef, bg: e.bg3d, hasView: !!e.view, p: e.view && e.view.p.length }, saved: !!sv, sel: pr.sels.length, panel: !!document.getElementById('v3PrintPanel'), frame: !!document.getElementById('v3PrFrame') }; });
   console.log('till utskrift', JSON.stringify(rr));
   if (!rr.el || rr.el.viewRef !== 'Test-vy' || rr.el.bg !== 'white' || !rr.el.hasView || !rr.saved || rr.hasMap || rr.panel || rr.frame) fail('3D-vy-elementet ligger på bladet och vyn är sparad: ' + JSON.stringify(rr));
+  { const sc = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'), sv = l3SavedViews().find(v => v.name === 'Test-vy'); return { ortho: e.view.ortho, scale: e.view.ortho ? Math.round(L3_ORTHO_H / e.view.zoom * 1000 / e.h) : null, saved: sv && sv.ortho, shown: p3dScaleOf(e) }; }); console.log('skala', JSON.stringify(sc)); if (!sc.ortho || !sc.saved || sc.scale !== 200 || sc.shown !== 200) fail('Vald skala 1:200 ger ortho med rätt zoom (även i den sparade vyn): ' + JSON.stringify(sc)); }
   const asp = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'); return e.w / e.h; }); if (asp < 1 || asp > 3) fail('Bildförhållande från 3D-vyn: ' + asp);
   await page.waitForTimeout(1500); await page.screenshot({ path: S + 'till_utskrift.png' });
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));

@@ -111,7 +111,7 @@ function l3tintOpen(anchor) {
    och/eller byggnadsobjekt i IFC-modellerna (bara sessionen, som färgrutan i högerpanelen). ---- */
 function l3paintOpen(anchor) {
   const exist = document.getElementById("v3TintPop"); if (exist) { exist.remove(); return; }
-  const P = typeof l3SelList === "function" ? l3SelList().filter(p => !(placeLib(p.type) || {}).isModel) : [], nI = typeof l3bs !== "undefined" ? l3bs.sel.length : 0;
+  const P = typeof l3SelList === "function" ? l3SelList() : [], nI = typeof l3bs !== "undefined" ? l3bs.sel.length : 0;
   if (!P.length && !nI) { if (typeof l3Status === "function") l3Status("Markera något att färga först.", true); return; }
   if (!P.length) { l3tintOpen(anchor); return; }
   const host = l3.renderer.domElement.parentElement ? document.getElementById("v3Canvas") : null; if (!host) return;
@@ -119,7 +119,7 @@ function l3paintOpen(anchor) {
   const colOf = p => String(p.color || (placeLib(p.type) || {}).color || "#94a3b8"), opOf = p => Number(p.opacity) || 1;
   const apply = (patch, snap) => {
     if (snap !== false) placeSnapshot();
-    P.forEach(p => { if ("color" in patch) { if (patch.color) p.color = patch.color; else delete p.color; } if ("alpha" in patch) { if (patch.alpha >= 1) delete p.opacity; else p.opacity = patch.alpha; } placeTouch(p); l3RebuildOne(p); });
+    P.forEach(p => { if ("color" in patch) { if (patch.color) { p.color = patch.color; p.colorSet = true; } else { delete p.color; delete p.colorSet; } } if ("alpha" in patch) { if (patch.alpha >= 1) delete p.opacity; else p.opacity = patch.alpha; } placeTouch(p); l3RebuildOne(p); });
     if (nI) { const o = {}; if ("color" in patch) o.color = patch.color; if ("alpha" in patch) o.alpha = patch.alpha; l3tApply(o, "färg"); }
     l3Changed(); if (typeof l3Render === "function") l3Render();
   };
@@ -149,3 +149,14 @@ function l3paintOpen(anchor) {
   const esc = ev => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } };
   setTimeout(() => { document.addEventListener("pointerdown", close, true); window.addEventListener("keydown", esc, true); }, 0);
 }
+
+/* Vald färg gäller hela objektet (Victor 2026-11-30: "det går inte att ändra färg på alla samtidigt i en IFC", "ingen av de två färgknapparna fungerar"): ett objekt med
+   egen färg (colorSet) ritas i exakt den färgen – även inplacerade IFC-modeller och nät med färg per yta, som annars behöll sina ursprungliga färger. */
+window.addEventListener("load", () => {
+  if (typeof l3PlacementGroup !== "function") return; const orig = l3PlacementGroup;
+  l3PlacementGroup = function (p) {
+    const grp = orig.apply(this, arguments);
+    if (p && p.colorSet && p.color) { try { const c = new THREE.Color(p.color); grp.traverse(o => { if (!o.isMesh || !o.material || o.userData.glowHalo) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.color) m.color.copy(c); if (m.vertexColors) { m.vertexColors = false; m.needsUpdate = true; } if (m.emissive && m.emissiveMap == null && m.userData.keepEmissive !== true && m.emissive.getHex() !== 0 && !(p.glowSrc)) { /* behåll ev. självlysning */ } }); }); } catch (e) { /* ritas som vanligt */ } }
+    return grp;
+  };
+});

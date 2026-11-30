@@ -314,6 +314,7 @@ function l3RenderMultiSide(side, list) {
         if (k === "rot") p.rot = ((v % 360) + 360) % 360;
         else if (k === "itemId") { p.itemId = v || null; const r = (items || []).find(x => x.id === p.itemId); if (r && !ch.includes("start")) p.start = r.start_date || p.start || ""; if (r && !ch.includes("end")) p.end = r.end_date || p.end || ""; }
         else if (["L", "B", "H", "R"].includes(k)) p[k] = Math.max(k === "R" ? 0 : 0.01, v);
+        else if (k === "color") { p.color = v; p.colorSet = true; }
         else p[k] = v;
       });
       placeTouch(p); l3RebuildOne(p);

@@ -5,7 +5,11 @@
    "Lägg på bladet" sparar kameran, snitt, dolda objekt, mått och punktmoln som en vy (finns även i Vyer och följer med om vyn sparas om), öppnar
    utskriftslayouten och lägger ett färdigt 3D-vy-element på bladet. Allt som visas i 3D-vyn kommer alltså med; bladet ritas av samma renderare. */
 
-const l3pr = { open: false, tplId: "", size: "view", white: false, frame: true, name: "", tm: 0 };
+const l3pr = { open: false, tplId: "", size: "view", white: false, frame: true, name: "", tm: 0, scale: 0 };
+const L3PR_SCALES = [50, 100, 200, 250, 500, 1000, 2000];
+/* Skalan som parallellprojektionen ger på bladet: synlig höjd i modellen = L3_ORTHO_H / zoom, elementets höjd på papperet = h mm. */
+const l3prZoomOf = (n, hMm) => L3_ORTHO_H * 1000 / (n * hMm);
+const l3prScaleOf = (zoom, hMm) => (zoom > 0 && hMm > 0 ? Math.round(L3_ORTHO_H / zoom * 1000 / hMm) : null);
 const L3PR_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>';
 
 function l3prInject() {
@@ -63,10 +67,13 @@ function l3prPanel() {
   const esc = typeof escHtml === "function" ? escHtml : s => String(s), tpls = l3prTpls(), tpl = l3prTemplate(), area = tpl ? l3prArea(tpl) : { x: 8, y: 8, w: 404, h: 212 }, box = l3prBox(area);
   const fmtName = tpl ? tpl.format || "A3" : "A3", k = (typeof PRINT_FORMATS !== "undefined" && PRINT_FORMATS[fmtName] ? PRINT_FORMATS[fmtName].w / 420 : 1), mm = v => Math.round(v * k);
   const layoutOpen = typeof pr !== "undefined" && pr && !document.getElementById("printModal").classList.contains("hidden");
+  const cam = l3.camera, cur = { ortho: !!cam.isOrthographicCamera }, curScale = cur.ortho ? l3prScaleOf(cam.zoom, box.h * k) : null;
   el.innerHTML = `<div class="v3-vp-h"><b>Till utskrift</b><span>${fmtName} · ${mm(box.w)} × ${mm(box.h)} mm</span><button type="button" data-prb="x" title="Stäng">✕</button></div>
     <label class="v3-gl-sl"><span>Blad</span><select id="v3PrTpl" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"><option value="__new" ${l3pr.tplId === "__new" ? "selected" : ""}>＋ Nytt blad (ram och ritningshuvud)</option>${tpls.map(t => `<option value="${esc(t.id)}" ${l3pr.tplId === t.id ? "selected" : ""}>${esc(t.name || "Mall")} (${esc(t.format || "A3")})</option>`).join("")}</select></label>
     <label class="v3-gl-sl"><span>Vyns namn</span><input type="text" id="v3PrName" value="${esc(l3pr.name)}" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit" /></label>
     <div class="v3-gl-row"><span class="lbl">Storlek</span><div class="seg"><button type="button" data-prs="view" class="${l3pr.size === "view" ? "on" : ""}" title="Bilden får samma bildförhållande som 3D-vyn du ser nu">Som 3D-vyn</button><button type="button" data-prs="fill" class="${l3pr.size === "fill" ? "on" : ""}" title="Bilden fyller bladets ritningsyta – ramen visar vad som kommer med">Fyll bladet</button></div></div>
+    <label class="v3-gl-sl"><span>Skala${cur.ortho && !l3pr.scale ? ` <b>≈ 1:${curScale}</b>` : ""}</span><select id="v3PrScale" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"><option value="0" ${!l3pr.scale ? "selected" : ""}>${cur.ortho ? "Som i 3D-vyn" : "Som i 3D-vyn (perspektiv, ingen skala)"}</option>${L3PR_SCALES.map(n => `<option value="${n}" ${l3pr.scale === n ? "selected" : ""}>1:${n}</option>`).join("")}</select></label>
+    ${l3pr.scale && !cur.ortho ? `<div class="v3-vq-note">Skala kräver parallellprojektion (ortho). Vyn läggs på bladet i ortho med samma riktning och mittpunkt.</div>` : ""}
     <div class="v3-gl-row"><span>Vit bakgrund</span><button type="button" data-prsw="white" class="v3-gl-sw ${l3pr.white ? "on" : ""}" aria-pressed="${l3pr.white}"></button></div>
     ${l3pr.size === "fill" ? `<div class="v3-gl-row"><span>Visa ram i 3D</span><button type="button" data-prsw="frame" class="v3-gl-sw ${l3pr.frame ? "on" : ""}" aria-pressed="${l3pr.frame}"></button></div>` : ""}
     <div class="v3-vq-foot"><button type="button" class="primary" data-prb="go">${layoutOpen ? "Lägg till på öppet blad" : "Lägg på bladet"}</button><button type="button" data-prb="x" class="v3-gl-cancel">Avbryt</button></div>
@@ -74,6 +81,7 @@ function l3prPanel() {
   const q = a => el.querySelectorAll(a);
   el.querySelector("#v3PrTpl").onchange = e => { l3pr.tplId = e.target.value; l3prPanel(); l3prFrame(); };
   el.querySelector("#v3PrName").oninput = e => { l3pr.name = e.target.value; };
+  el.querySelector("#v3PrScale").onchange = e => { l3pr.scale = Number(e.target.value) || 0; l3prPanel(); };
   q("[data-prs]").forEach(b => { b.onclick = () => { l3pr.size = b.dataset.prs; l3prPanel(); l3prFrame(); }; });
   q("[data-prsw]").forEach(b => { b.onclick = () => { l3pr[b.dataset.prsw] = !l3pr[b.dataset.prsw]; l3prPanel(); l3prFrame(); }; });
   q("[data-prb]").forEach(b => { b.onclick = () => { if (b.dataset.prb === "go") l3prGo(); else l3prClose(); }; });
@@ -82,14 +90,16 @@ function l3prPanel() {
 async function l3prGo() {
   const name = String(l3pr.name || "").trim() || l3prNextName();
   let v; try { v = l3MakeView(name); } catch (e) { uiAlert("Kunde inte läsa 3D-kameran."); return; }
+  const layoutOpen = typeof pr !== "undefined" && pr && !document.getElementById("printModal").classList.contains("hidden");
+  const picked = l3prTemplate(), newTpl = picked ? null : l3prNewTemplate();
+  const fmt0 = layoutOpen ? pr.tpl.format || "A3" : picked ? picked.format || "A3" : "A3", k0 = typeof PRINT_FORMATS !== "undefined" && PRINT_FORMATS[fmt0] ? PRINT_FORMATS[fmt0].w / 420 : 1;
+  if (picked) { try { localStorage.setItem("lagesplan-printtpl", picked.id); } catch (e) { /* */ } }
+  const area = layoutOpen ? l3prArea(pr.tpl) : picked ? l3prArea(picked) : newTpl.__area, box = l3prBox(area);
+  if (l3pr.scale) { v.ortho = true; v.zoom = l3prZoomOf(l3pr.scale, box.h * k0); }   // vald skala: parallellprojektion med rätt zoom för elementets höjd
   // sparad vy (finns i Vyer, bladet kan följa den)
   const list = (typeof l3SavedViews === "function" ? l3SavedViews() : []).slice(), i = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
   if (i >= 0) list[i] = JSON.parse(JSON.stringify(v)); else list.push(JSON.parse(JSON.stringify(v)));
   if (typeof l3StoreViews === "function") l3StoreViews(list.slice(-60)); if (typeof l3RenderSavedViews === "function") l3RenderSavedViews();
-  const picked = l3prTemplate(), newTpl = picked ? null : l3prNewTemplate();
-  if (picked) { try { localStorage.setItem("lagesplan-printtpl", picked.id); } catch (e) { /* */ } }
-  const area = picked ? l3prArea(picked) : newTpl.__area, box = l3prBox(area);
-  const layoutOpen = typeof pr !== "undefined" && pr && !document.getElementById("printModal").classList.contains("hidden");
   if (!layoutOpen) { await openPrint(); if (!pr) return; }
   if (newTpl && !layoutOpen) { delete newTpl.__area; pr.tpl = migrateTpl(newTpl); pr.saved = false; }
   else if (newTpl && layoutOpen) { /* öppet blad: använd det */ }
