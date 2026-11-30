@@ -178,7 +178,8 @@ function buildObjectsDxf() {
    centrerad), POLY (sluten polylinje, pts [[x, y]], aci = egen färg, w = linjebredd i meter).
    layerLtype: lager -> "DASHED" för streckad linje. Lagren med färg (ACI). Utbredning,
    textstil och vy så att filen öppnas på innehållet. Används av objekt- och zonexporten. */
-function dxfWrite(ents, layers, layerAci, layerLtype = {}) {
+/* layerOff: { lagernamn: true } = lagret är släckt i filen (negativt färgnummer i LAYER-tabellen, som i AutoCAD) – så att släckta lager förblir släckta efter export. */
+function dxfWrite(ents, layers, layerAci, layerLtype = {}, layerOff = {}) {
   const out = [];
   const g = (code, v) => out.push(String(code), String(v));
   // Utbredning (så att filen öppnas på innehållet, inte vid nollpunkten).
@@ -218,7 +219,7 @@ function dxfWrite(ents, layers, layerAci, layerLtype = {}) {
   g(0, "STYLE"); g(2, "STANDARD"); g(70, 0); g(40, "0.0"); g(41, "1.0"); g(50, "0.0"); g(71, 0); g(42, dxfNum(DXF_TEXT_H)); g(3, "txt"); g(4, "");
   g(0, "ENDTAB");
   g(0, "TABLE"); g(2, "LAYER"); g(70, layers.length);
-  layers.forEach(l => { g(0, "LAYER"); g(2, l); g(70, 0); g(62, layerAci[l] || 7); g(6, layerLtype[l] || "CONTINUOUS"); });
+  layers.forEach(l => { g(0, "LAYER"); g(2, l); g(70, 0); g(62, (layerOff[l] ? -1 : 1) * Math.abs(layerAci[l] || 7)); g(6, layerLtype[l] || "CONTINUOUS"); });
   g(0, "ENDTAB");
   g(0, "ENDSEC");
   // ENTITIES

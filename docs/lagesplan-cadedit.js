@@ -255,12 +255,12 @@ function cdeBar() {
   if (cde.bar) return;
   const b = document.createElement("div"); b.id = "cdeBar"; b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9000;background:#0f172a;color:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:600 12px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;max-width:96vw";
   const inp = (id, w, ph, t = "text") => `<input type="${t}" id="${id}" placeholder="${ph}" style="width:${w}px;padding:3px 6px;border-radius:6px;border:0;font:inherit;color:#0f172a">`, btn = (id, t, tip) => `<button type="button" id="${id}" title="${tip}" style="background:#334155;color:#fff;border:0;border-radius:7px;padding:4px 9px;font:inherit;cursor:pointer">${t}</button>`;
-  b.innerHTML = `<span style="background:#7c3aed;padding:2px 9px;border-radius:7px;font-weight:700;letter-spacing:.03em" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">✎ REDIGERAR DXF</span><span>${escHtml(cde.rec.name)}</span><span id="cdeInfo" style="opacity:.8">inget markerat</span>
+  b.innerHTML = `<span style="background:#7c3aed;padding:2px 9px;border-radius:7px;font-weight:700;letter-spacing:.03em" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">✎ REDIGERAR DXF</span><span>${escHtml(cde.rec.name)}</span><span id="cdeState" style="font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap"></span><span id="cdeInfo" style="opacity:.8">inget markerat</span>
     <span>Längd</span>${inp("cdeLen", 66, "m")}<select id="cdeAnc" title="Vilken ände som ligger still" style="border-radius:6px;border:0;padding:3px"><option value="start">Start still</option><option value="mid">Mitten still</option><option value="end">Slut still</option></select>${btn("cdeLenGo", "Sätt", "Ändra längden till det du skrev")}
     <span>±</span>${inp("cdeGrow", 52, "m")}${btn("cdeGrowGo", "Förläng/korta", "Lägg till (eller dra ifrån med minus) så många meter på varje markerad linje")}
     <span>dX</span>${inp("cdeDx", 52, "m")}<span>dY</span>${inp("cdeDy", 52, "m")}${btn("cdeMove", "Flytta", "Flytta de markerade (eller piltangenterna: 0,1 m, Skift 1 m, Ctrl 0,01 m)")}
     <span>Vrid</span>${inp("cdeRot", 46, "°")}${btn("cdeRotGo", "Vrid", "Vrid runt markeringens mitt (grader, moturs)")}
-    <span>Lager</span><select id="cdeLayer" title="Byt lager på de markerade linjerna – eller välj vilket lager nya linjer ritas på" style="border-radius:6px;border:0;padding:3px;max-width:170px">${cdeLayerOpts("")}</select>${btn("cdeCopy", "⧉ Kopiera", "Kopiera de markerade linjerna dX/dY meter bort (1 m om inget anges)")}${btn("cdeCont", "⤳ Fortsätt", "Fortsätt på en befintlig linje: klicka nära linjens ände och rita vidare – punkterna läggs till på samma linje (Enter eller dubbelklick avslutar)")}${btn("cdeDraw", "✎ Rita linje", "Rita en ny linje punkt för punkt (fäster mot ändpunkter). Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.")}
+    <span>Lager</span><select id="cdeLayer" title="Byt lager på de markerade linjerna – eller välj vilket lager nya linjer ritas på" style="border-radius:6px;border:0;padding:3px;max-width:170px">${cdeLayerOpts("")}</select>${btn("cdeCopy", "⧉ Kopiera", "Kopiera de markerade linjerna dX/dY meter bort (1 m om inget anges)")}${btn("cdeDl", "⤓ Ladda ner DXF", "Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)")}${btn("cdeCont", "⤳ Fortsätt", "Fortsätt på en befintlig linje: klicka nära linjens ände och rita vidare – punkterna läggs till på samma linje (Enter eller dubbelklick avslutar)")}${btn("cdeDraw", "✎ Rita linje", "Rita en ny linje punkt för punkt (fäster mot ändpunkter). Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.")}
     ${btn("cdeTrim", "✂ Trimma", "Trimma: tryck på den del av en linje som ska bort (mellan närmaste skärningar). Esc eller knappen igen avslutar verktyget.")}${btn("cdeExt", "⇥ Extend", "Extend: tryck på en linje nära den ände som ska förlängas – änden dras ut till närmaste andra linje. Esc eller knappen igen avslutar verktyget.")}${btn("cdeDel", "Ta bort", "Delete")}${btn("cdeUndo", "↶", "Ångra (Ctrl+Z)")}${btn("cdeRedo", "↷", "Gör om (Ctrl+Y)")}
     <button type="button" id="cdeSave" style="background:#2563eb;color:#fff;border:0;border-radius:7px;padding:4px 10px;font:inherit;cursor:pointer" title="Sparar en ny DXF (originalet ändras aldrig) och lägger den som nytt lager">Spara som ny DXF</button>${btn("cdeEnd", "Avsluta", "Avsluta redigeringen")}`;
   document.body.appendChild(b); cde.bar = b;
@@ -274,6 +274,7 @@ function cdeBar() {
   q("#cdeLayer").onchange = async ev => { let v = ev.target.value; if (v === "__new") { const nm = await uiPrompt("Namn på det nya lagret", ""); if (!nm || !nm.trim()) { ev.target.value = cde.curLayer || ""; return; } v = nm.trim(); if (!cdeLayerNames().includes(v)) cde.newLayers.set(v, "#e11d48"); ev.target.innerHTML = cdeLayerOpts(v); }
     cdeDoLayer(v); cdeBarSync(); };
   q("#cdeCopy").onclick = () => cdeDoCopy(num("#cdeDx") || 0, num("#cdeDy") || 0);
+  q("#cdeDl").onclick = () => cdeDownload();
   q("#cdeCont").onclick = () => { cde.tool = cde.tool === "cont" ? null : "cont"; cde.trimPrev = null; cde.drawPts = null; cde.contSel = null; cdeBarSync(); renderZonesSoon(); if (cde.tool === "cont") setSaveStatus("✎ Fortsätt linje: klicka nära änden av en linje, rita sedan vidare. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter."); };
   q("#cdeDraw").onclick = () => { cde.tool = cde.tool === "draw" ? null : "draw"; cde.trimPrev = null; cde.drawPts = null; cde.contSel = null; cdeBarSync(); renderZonesSoon(); if (cde.tool === "draw") setSaveStatus("✎ Rita linje: klicka punkt för punkt. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter."); };
   q("#cdeTrim").onclick = () => { cde.tool = cde.tool === "trim" ? null : "trim"; cde.trimPrev = null; cdeBarSync(); renderZonesSoon(); };
@@ -284,7 +285,7 @@ function cdeBar() {
   cdeBarSync();
 }
 function cdeBarSync() {
-  const b = cde.bar; if (!b) return; const LA = cdeSelAll(), L = cdeSelEnts(), info = b.querySelector("#cdeInfo");
+  const b = cde.bar; if (!b) return; { const st = b.querySelector("#cdeState"); if (st) { st.textContent = cde.dirty ? "● Osparade ändringar" : "✓ Inga ändringar"; st.style.background = cde.dirty ? "#f59e0b" : "rgba(255,255,255,.18)"; st.style.color = cde.dirty ? "#1f2937" : "#fff"; st.title = cde.dirty ? "Du har ändringar som inte är sparade – Spara som ny DXF eller ladda ner. Originalet ändras aldrig." : "Inga ändringar gjorda ännu."; } } const LA = cdeSelAll(), L = cdeSelEnts(), info = b.querySelector("#cdeInfo");
   info.textContent = LA.length && LA.length !== L.length ? `${L.length ? L.length + " linjer och " : ""}${LA.length - L.length} ${LA.length - L.length === 1 ? "text" : "texter"} markerade${LA.length === 1 ? " · " + LA[0].s.split("\n")[0].slice(0, 30) + " · " + LA[0].layer : ""}` : !L.length ? `${cdeEnts().length} linjer – tryck på en linje eller dra en ruta` : L.length === 1 ? `1 linje · ${cdeFmt(cdeLen(L[0].pts))} m · ${L[0].pts.length} punkter · ${L[0].layer}` : `${L.length} linjer · totalt ${cdeFmt(L.reduce((a, e) => a + cdeLen(e.pts), 0))} m`;
   const len = b.querySelector("#cdeLen"); if (document.activeElement !== len) len.value = L.length === 1 ? cdeFmt(cdeLen(L[0].pts)) : "";
   b.querySelector("#cdeLen").disabled = L.length !== 1; [...b.querySelectorAll("#cdeMove,#cdeRotGo,#cdeDel")].forEach(x => { x.disabled = !LA.length; x.style.opacity = LA.length ? 1 : .45; }); [...b.querySelectorAll("#cdeLenGo,#cdeGrowGo")].forEach(x => { x.disabled = !L.length; x.style.opacity = L.length ? 1 : .45; }); b.querySelector("#cdeLenGo").disabled = L.length !== 1;
@@ -315,7 +316,8 @@ function cdeDxfText() {
   const ents = cde.ents.filter(e => !e.del).map(e => { const lc = cde.newLayers.has(e.layer) ? cde.newLayers.get(e.layer) : (rec.layers.find(l => l.name === e.layer) || {}).color; return { t: "PLINE", layer: e.layer, pts: e.pts, aci: lc && e.color && e.color.toLowerCase() !== String(lc).toLowerCase() ? dxfAci(e.color) : 0 }; });
   cde.texts.forEach(t => { if (t.del) return; const ha = { l: 0, c: 1, r: 2 }[t.al[0]] || 0, va = { b: 0, m: 2, t: 3 }[t.al[1]] || 0, a = (t.rot || 0) * Math.PI / 180;
     String(t.s).split("\n").forEach((ln, k) => { if (!ln.trim()) return; const d = k * t.h * 1.25; ents.push({ t: "TEXT", layer: t.layer, x: t.x + d * Math.sin(a), y: t.y - d * Math.cos(a), z: 0, h: t.h || 0.25, s: ln, rot: t.rot || 0, ha, va }); }); });
-  return dxfWrite(ents, cdeLayerNames(), aciOf);
+  const off = {}; rec.layers.forEach(l => { if (!cde.layerOn(l.name)) off[l.name] = true; });   // släckta lager förblir släckta i filen
+  return dxfWrite(ents, cdeLayerNames(), aciOf, {}, off);
 }
 async function cdeSave() {
   const rec = cde.rec; if (!rec) return null;
@@ -385,3 +387,10 @@ document.addEventListener("contextmenu", e => {
     cdeOp("borttagen hörnpunkt", L => { L[0].pts = L[0].pts.filter((_, j) => j !== i); }, [en]); setSaveStatus("✎ Hörnpunkten borttagen (Ctrl+Z ångrar)."); return;
   }
 }, true);
+
+/* Ladda ner den redigerade DXF:en till datorn (Victor 2026-11-30). */
+function cdeDownload() {
+  const rec = cde.rec; if (!rec) return; const d = new Date(), p2 = x => String(x).padStart(2, "0");
+  const name = `${rec.name} redigerad ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} kl ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}.dxf`.replace(/[\\/:*?"<>|]/g, "-");
+  downloadBlob(new Blob([dxfCp1252(cdeDxfText())], { type: "application/dxf" }), name); setSaveStatus(`✎ Nedladdad: ${name}${cde.dirty ? "" : " (inga ändringar gjorda ännu)"}`);
+}

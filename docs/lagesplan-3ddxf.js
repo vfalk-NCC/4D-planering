@@ -491,10 +491,12 @@ function l3dRenderSide(side) {
         <button type="button" class="v3-act" id="v3DxTApply" title="Använd texten, höjden och vinkeln">${I.edit}<span>Ändra ${nt === 1 ? "texten" : `${nt} texter`}</span></button></div>` : ""}
       <label class="v3-dx-row">Byt lager <select id="v3DxSetLayer"><option value="">–</option>${opts("")}</select></label></div>`
       : `<div class="v3-pal-hint">${l3d.draw && l3d.draw.text ? "Tryck där texten ska stå." : l3d.draw ? "Tryck punkt för punkt på marken. Fäster mot ändpunkter, Skift = var 5:e grad. Enter/dubbelklick avslutar." : "Tryck på en linje eller text för att markera. Skift lägger till, dra en ruta för flera. Dra i en markerad linjes hörnpunkter; Alt + tryck lägger till/tar bort en punkt."}</div>`}
+    <button type="button" class="v3-wide" id="v3DxDl" title="Ladda ner den redigerade DXF:en som en fil till datorn (DXF, Windows-1252). Inget sparas i projektet eller Trimble Connect.">${I.down || "⤓"}<span>Ladda ner DXF</span></button>
     <button type="button" class="v3-save-btn" id="v3DxSave" ${l3d.dirty ? "" : "disabled"} title="Ny DXF-fil i Trimble Connect och ett nytt CAD-lager i lägesplanen – originalet ändras aldrig">${I.upload}<span>Spara som ny DXF <em>${l3d.dirty ? "originalet ändras inte" : "inga ändringar än"}</em></span></button>`;
   const on = (id, ev, fn) => { const el = side.querySelector("#" + id); if (el) el[ev] = fn; };
   const num = (id, def = 0) => { const raw = String((side.querySelector("#" + id) || {}).value || "").trim(); if (!raw) return def; const v = Number(raw.replace(",", ".").replace(/\s/g, "")); return Number.isFinite(v) ? v : def; };
   on("v3DxEnd", "onclick", () => l3dEnd());
+  on("v3DxDl", "onclick", () => l3dDownload());
   on("v3DxSel", "onclick", () => l3dStopDraw());
   on("v3DxExt", "onclick", () => { l3d.extend = !l3d.extend; if (l3d.extend) { l3d.trim = false; l3dStopDraw(); l3Status("Extend: tryck på en linje nära den ände som ska förlängas. Esc avslutar."); } l3RenderSide(); });
   on("v3DxTrim", "onclick", () => { l3d.trim = !l3d.trim; if (l3d.trim) l3d.extend = false; if (l3d.trim) { l3dStopDraw(); l3Status("Trimma: tryck på den del av en linje som ska bort – delen mellan närmaste skärningar. Esc avslutar."); } l3RenderSide(); });
@@ -535,7 +537,8 @@ function l3dDxfText() {
     });
   });
   const layers = [...new Set([...rec.layers.map(l => l.name), ...l3d.newLayers.keys()])];
-  return dxfWrite(ents, layers, aciOf);
+  const off = {}; rec.layers.forEach(l => { if (!l3dLayerOn(l.name)) off[l.name] = true; });   // släckta lager förblir släckta i filen
+  return dxfWrite(ents, layers, aciOf, {}, off);
 }
 async function l3dSave() {
   const rec = l3d.rec; if (!rec) return;
@@ -700,7 +703,7 @@ function l3dHiSync() {
   if (typeof l3LayersRender === "function") l3LayersRender();
   if (S.size) setTimeout(() => { const r = document.querySelector(".v3-ly-r.dxsel, .v3-lr-pick.dxsel"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" }); }, 30);
 }
-{ const rb = l3dRebuild; l3dRebuild = function () { const r = rb.apply(this, arguments); try { l3dHiSync(); } catch (e) { /* */ } return r; }; }
+{ const rb = l3dRebuild; l3dRebuild = function () { const r = rb.apply(this, arguments); try { l3dHiSync(); if (document.getElementById("v3DxBanner") && l3d.rec) l3dBanner(true); } catch (e) { /* */ } return r; }; }
 
 /* Klick på ett lager i lagerlistan under DXF-redigering markerar alla linjer (och texter) på lagret (Victor 2026-11-30). Skift/Ctrl lägger till eller tar bort; klick igen släpper. */
 function l3dSelectLayer(name, add) {
@@ -773,6 +776,15 @@ function l3dBanner(on) {
   if (!on) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement("div"); b.id = "v3DxBanner"; b.className = "v3-dxbanner"; host.appendChild(b); ["pointerdown", "click", "dblclick", "wheel", "contextmenu"].forEach(t => b.addEventListener(t, e => e.stopPropagation())); }
   const esc = typeof escHtml === "function" ? escHtml : x => String(x);
-  b.innerHTML = `<b>✎ REDIGERAR DXF</b><span title="${esc(l3d.rec.name)}">${esc(l3d.rec.name)}</span><button type="button" data-dxb="end" title="Avsluta redigeringen (Esc när inget är markerat)">Avsluta</button>`;
+  b.innerHTML = `<b>✎ REDIGERAR DXF</b><span class="n" title="${esc(l3d.rec.name)}">${esc(l3d.rec.name)}</span><i class="st ${l3d.dirty ? "dirty" : "clean"}" title="${l3d.dirty ? "Du har ändringar som inte är sparade. Spara som ny DXF eller ladda ner – originalet ändras aldrig." : "Inga ändringar gjorda ännu."}">${l3d.dirty ? "● Osparade ändringar" : "✓ Inga ändringar"}</i><button type="button" data-dxb="save" ${l3d.dirty ? "" : "disabled"} title="Sparar som en ny DXF i projektet (och Trimble Connect). Redigeringen avslutas och den nya ritningen ligger i listan; originalet släcks.">Spara som ny</button><button type="button" data-dxb="end" title="Lämna redigeringsläget (frågar om du har osparade ändringar)">Avsluta</button>`;
   b.querySelector("[data-dxb=end]").onclick = () => l3dEnd();
+  b.querySelector("[data-dxb=save]").onclick = async () => { try { await l3dSave(); } catch (er) { l3Status("Kunde inte spara: " + er.message, true); } };
+}
+
+/* Ladda ner den redigerade DXF:en till datorn (Victor 2026-11-30: "exportera ut DXF:en som DXF till min hårddisk"). Inget sparas i projektet. */
+function l3dDownload() {
+  const rec = l3d.rec; if (!rec) return; const d = new Date(), p2 = x => String(x).padStart(2, "0");
+  const name = `${rec.name} redigerad ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} kl ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}.dxf`.replace(/[\\/:*?"<>|]/g, "-");
+  downloadBlob(new Blob([dxfCp1252(l3dDxfText())], { type: "application/dxf" }), name);
+  l3Toast(`Nedladdad: ${name}${l3d.dirty ? "" : " (inga ändringar gjorda ännu)"}`, null, null, 5000);
 }
