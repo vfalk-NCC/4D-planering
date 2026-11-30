@@ -12,8 +12,10 @@
 
 const l3pl = { rows: null, loading: null, err: "", dock: false, rec: null };
 const L3PL_SOFT = ["#3b82f6", "#f97316", "#22c55e", "#a855f7", "#e11d48", "#0ea5e9", "#eab308", "#14b8a6", "#6366f1", "#84cc16", "#f43f5e", "#64748b"];
-const l3plPrefs = () => { const p = l3Prefs().plan; return p && typeof p === "object" ? p : {}; };
-const l3plSet = (k, v) => l3SetPref("plan", { ...l3plPrefs(), [k]: v });
+/* Planeringsinställningarna ligger under "plPrefs". De låg förut under "plan" – samma nyckel som av/på för ritningen (PDF) som mark – och varje
+   inställning skrev då över av/på med ett objekt (= "på"), så PDF:en tändes av sig själv (t.ex. vid Till utskrift). Äldre värden flyttas hit. */
+const l3plPrefs = () => { const P = l3Prefs(); if (P.plan && typeof P.plan === "object") { const o = P.plan; l3SetPref("plPrefs", { ...(P.plPrefs || {}), ...o }); l3SetPref("plan", true); } const p = l3Prefs().plPrefs; return p && typeof p === "object" ? p : {}; };
+const l3plSet = (k, v) => l3SetPref("plPrefs", { ...l3plPrefs(), [k]: v });
 
 /* ---- Tidplanen ------------------------------------------------------------------------------------ */
 function l3plLoad(force) {

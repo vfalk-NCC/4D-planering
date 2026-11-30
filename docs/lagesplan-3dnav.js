@@ -627,7 +627,7 @@ function l3ViewApplyState(v) {
   if (typeof l3bub !== "undefined") { if (v.bub && typeof l3bubViewApply === "function") l3bubViewApply(v.bub); else { l3bub.frozen = null; l3bub.ovr.clear(); l3bub.autoSig = ""; l3bub.sig = ""; } }
   if (v.visn && typeof v.visn === "object") {
     const V = v.visn; try {
-      Object.entries(V.prefs || {}).forEach(([k, val]) => { if (k === "plan") { const c = document.getElementById("v3ShowPlan"); if (c && c.checked !== !!val) { c.checked = !!val; c.dispatchEvent(new Event("change")); } else l3SetPref("plan", val); } else l3SetPref(k, val); });
+      Object.entries(V.prefs || {}).forEach(([k, val]) => { if (k === "plan" && typeof val !== "boolean") return; if (k === "plan") { const c = document.getElementById("v3ShowPlan"); if (c && c.checked !== !!val) { c.checked = !!val; c.dispatchEvent(new Event("change")); } else l3SetPref("plan", val); } else l3SetPref(k, val); });
       if (typeof l3plSet === "function") l3plSet("gm", V.gm || {});
       if (typeof l3gmSetMode === "function" && l3gm.mode !== (V.mode || "off")) l3gmSetMode(V.mode || "off", true);
       if (typeof l3Original === "function" && !!l3b.orig !== !!V.orig) l3Original(!!V.orig);
@@ -870,7 +870,7 @@ function l3StartInfo() { const el = document.getElementById("v3SvStartInfo"), s 
 /* Före gränssnittet byggs: visningsvalen och tidplansvalen läggs tillbaka så att rutorna visar dem. */
 function l3StartApplyPrefs() {
   const s = l3StartGet(); if (!s || window.__l3StartPrefs) return; window.__l3StartPrefs = true;
-  Object.entries(s.prefs || {}).forEach(([k, v]) => l3SetPref(k, v));
+  Object.entries(s.prefs || {}).forEach(([k, v]) => { if (k === "plan" && typeof v !== "boolean") return; l3SetPref(k, v); });
   const pp = { ...l3plPrefs() }; Object.entries(s.plan || {}).forEach(([k, v]) => { pp[k] = v; }); l3SetPref("plan", pp);
   if (s.colors) { settings.statusColors = { ...s.colors }; if (s.opacities) settings.statusOpacities = { ...s.opacities }; try { localStorage.setItem("4dplan-settings", JSON.stringify(settings)); } catch (e) { /* */ } }
 }

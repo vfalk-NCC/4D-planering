@@ -62,6 +62,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const lo = r.lo;
   const S = '/tmp/claude-0/-home-user-4D-planering/867d5061-8c43-5fe8-9725-74ef03d6c450/scratchpad/';
   await page.evaluate(() => { window.l3pcPick = () => null; l3Render(); });
+  // Ritningen (PDF) släckt i 3D ska förbli släckt genom hela utskriftsflödet (förut skrev planeringsinställningarna över av/på med ett objekt = "på")
+  await page.evaluate(() => { const c = document.getElementById('v3ShowPlan'); c.checked = false; c.dispatchEvent(new Event('change')); });
   await page.waitForSelector('#v3PrintBtn', { timeout: 5000 }).catch(() => fail('Knappen Utskrift saknas i 3D-verktygsfältet'));
   await page.click('#v3PrintBtn'); await page.waitForSelector('#v3PrintPanel');
   const p0 = await page.evaluate(() => ({ tpl: document.getElementById('v3PrTpl').value, name: document.getElementById('v3PrName').value }));
@@ -79,6 +81,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   { const sc = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'), sv = l3SavedViews().find(v => v.name === 'Test-vy'); return { ortho: e.view.ortho, scale: e.view.ortho ? Math.round(L3_ORTHO_H / e.view.zoom * 1000 / e.h) : null, saved: sv && sv.ortho, shown: p3dScaleOf(e) }; }); console.log('skala', JSON.stringify(sc)); if (!sc.ortho || !sc.saved || sc.scale !== 200 || sc.shown !== 200) fail('Vald skala 1:200 ger ortho med rätt zoom (även i den sparade vyn): ' + JSON.stringify(sc)); }
   const asp = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'); return e.w / e.h; }); if (asp < 1 || asp > 3) fail('Bildförhållande från 3D-vyn: ' + asp);
   await page.evaluate(async () => { pr.dirty = false; await closePrint(); }); await page.waitForTimeout(300);
+  { const pp = await page.evaluate(() => ({ vis: l3.planMesh.visible, pref: l3Prefs().plan, chk: document.getElementById('v3ShowPlan').checked })); if (pp.vis || pp.pref !== false || pp.chk) fail('PDF-ritningen tändes av Till utskrift: ' + JSON.stringify(pp)); console.log('OK: släckt PDF förblir släckt efter Till utskrift'); }
   // Rikta efter rutnät: planvy (ortho) där rutnätets x-axel ligger vågrätt på skärmen; ↻ vrider 90°
   await page.evaluate(() => { l3gd.loaded = true; l3gd.list = [{ ...l3gdDef(), id: 'g1', name: 'Axlar', rot: 30, x: window.__lo[0], y: window.__lo[1] }]; if (l3pr.open) l3prPanel(); });
   await page.evaluate(() => { l3prOpen(); }); await page.waitForSelector('#v3PrGrid');

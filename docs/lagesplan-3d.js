@@ -769,6 +769,7 @@ const l3Clear = g => { while (g.children.length) { const c = g.children.pop(); c
 
 /* Arbetsytans PDF som mark, på kalibreringens höjd. */
 async function l3BuildPlan() {
+  if (typeof l3plPrefs === "function") l3plPrefs();   // flyttar äldre planeringsinställningar bort från "plan" (av/på för ritningen)
   l3Clear(l3.groups.plan); l3.planMesh = null;
   const z = (plan.calib.model[0][2] || 0) - l3.O[2];
   if (!page) { const g = new THREE.GridHelper(200, 40, 0x94a3b8, 0xcbd5e1); g.rotateX(Math.PI / 2); g.position.z = z; l3.groups.plan.add(g); return; }
