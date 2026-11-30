@@ -16,6 +16,8 @@ cde.newLayers = new Map(); cde.curLayer = ""; cde.drawPts = null; cde.mouse = nu
 const cdeLayerColor = (name, orig) => cde.newLayers.has(name) ? cde.newLayers.get(name) : (typeof cadLayerColor === "function" ? cadLayerColor(cde.rec, name, orig) : (orig || "#1d4ed8"));
 const cdeLayerNames = () => cde.rec.layers.map(l => l.name).concat([...cde.newLayers.keys()]);
 
+/* Panelen till höger tar plats: ritningsytan byter storlek utan att zoom och läge ändras. */
+function cdeResizeVp() { window.__keepViewOnResize = true; try { window.dispatchEvent(new Event("resize")); } finally { setTimeout(() => { window.__keepViewOnResize = false; }, 50); } }
 async function cdeStart(id) {
   if (cde.rec) { if (cde.rec.id === id) return; if (!(await cdeEnd())) return; }
   const rec = cads().find(r => r.id === id); if (!rec) return;
@@ -28,13 +30,13 @@ async function cdeStart(id) {
     (gr.texts || []).forEach(t => cde.texts.push(cdeMkText({ id: "t" + cde.next++, layer, color: gr.c, x: g.origin[0] + t[0] / 1000, y: g.origin[1] + t[1] / 1000, h: t[2] / 1000, rot: t[3] || 0, s: String(t[4] || ""), al: t[5] || "lb" })));
   });
   cde.rec = rec; cde.ox = g.origin[0]; cde.oy = g.origin[1];
-  document.body.classList.add("cde-on"); cde.laySig = cdeLaySig(); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
+  document.body.classList.add("cde-on"); cdeResizeVp(); cde.laySig = cdeLaySig(); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
   setSaveStatus(`✎ Redigerar ${rec.name}: tryck på en linje för att markera, dra en ruta för flera. Originalet ändras inte förrän du sparar som ny DXF.`);
 }
 async function cdeEnd(force) {
   if (!cde.rec) return true;
   if (!force && cde.dirty && !(await uiConfirm(`Avsluta redigeringen av ${cde.rec.name} utan att spara? Ändringarna försvinner (originalet är orört).`, { ok: "Avsluta utan att spara" }))) return false;
-  const endName = cde.rec.name, endDirty = cde.dirty; document.body.classList.remove("cde-on"); cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
+  const endName = cde.rec.name, endDirty = cde.dirty; document.body.classList.remove("cde-on"); cdeResizeVp(); cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
   cde.rec = null; cde.ents = []; cde.texts = []; cde.sel = new Set(); cde.paths = null; cde.dirty = false; cde.drag = null; cde.box = null; cde.drawPts = null; cde.hiLayers = new Set(); cde.hiSig = ""; if (typeof renderLayerPanel === "function") try { renderLayerPanel(); } catch (e) { /* */ }
   if (cde.bar) { cde.bar.remove(); cde.bar = null; } if (cde.keyH) { window.removeEventListener("keydown", cde.keyH, true); cde.keyH = null; }
   renderCad(); if (typeof renderZones === "function") renderZones();
@@ -91,14 +93,36 @@ function cdeMkText(t) { t.isText = true; Object.defineProperty(t, "pts", { get()
 const cdeSelTexts = () => cde.texts.filter(t => cde.sel.has(t.id) && !t.del && cde.layerOn(t.layer));
 const cdeSelAll = () => cdeSelEnts().concat(cdeSelTexts());
 let cdeMeasCtx = null;
-function cdeTextW(line) { if (!cdeMeasCtx) cdeMeasCtx = document.createElement("canvas").getContext("2d"); cdeMeasCtx.font = '100px "Segoe UI", Arial'; return cdeMeasCtx.measureText(line).width / 100; }
+const cdeWMemo = new Map();
+function cdeTextW(line) { let w = cdeWMemo.get(line); if (w === undefined) { if (!cdeMeasCtx) cdeMeasCtx = document.createElement("canvas").getContext("2d"); cdeMeasCtx.font = '100px "Segoe UI", Arial'; w = cdeMeasCtx.measureText(line).width / 100; if (cdeWMemo.size > 20000) cdeWMemo.clear(); cdeWMemo.set(line, w); } return w; }   // minne: samma textrad mäts bara en gång
 /* Textens rektangel i modellkoordinater (4 hörn), med förankring (al = "lb", "cm" …), radavstånd 1,25 × höjd och vinkel. */
+const cdeQCache = new WeakMap();
 function cdeTextQuad(t) {
+  const sig = t.x + "|" + t.y + "|" + t.h + "|" + (t.rot || 0) + "|" + t.s + "|" + (t.al || "lb"), c = cdeQCache.get(t);
+  if (c && c.sig === sig) return c.Q;
+  const Q = cdeTextQuadRaw(t); let x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18; for (const q of Q) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+  cdeQCache.set(t, { sig, Q, x0, y0, x1, y1 }); return Q;
+}
+function cdeTextQuadRaw(t) {
   const lines = String(t.s).split("\n"), w = Math.max(0.2, ...lines.map(l => cdeTextW(l))) * t.h, nL = lines.length, al = t.al || "lb", u0 = -w * ({ l: 0, c: 0.5, r: 1 }[al[0]] || 0), vsh = { b: 0, m: -t.h / 2, t: -t.h }[al[1]] || 0, v0 = -(nL - 1) * 1.25 * t.h + vsh - t.h * 0.2, v1 = t.h + vsh + t.h * 0.1, a = (t.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
   return [[u0, v0], [u0 + w, v0], [u0 + w, v1], [u0, v1]].map(([u, v]) => [t.x + u * c - v * sn, t.y + u * sn + v * c]);
 }
 const cdeInPoly = (m, Q) => { let ins = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { if ((Q[i][1] > m[1]) !== (Q[j][1] > m[1]) && m[0] < (Q[j][0] - Q[i][0]) * (m[1] - Q[i][1]) / (Q[j][1] - Q[i][1]) + Q[i][0]) ins = !ins; } return ins; };
-function cdeTextHit(m) { const tol = cdeTolM() * 0.6; let best = null; cde.texts.forEach(t => { if (t.del || !cde.layerOn(t.layer)) return; const Q = cdeTextQuad(t), xs = Q.map(q => q[0]), ys = Q.map(q => q[1]); if (m[0] < Math.min(...xs) - tol || m[0] > Math.max(...xs) + tol || m[1] < Math.min(...ys) - tol || m[1] > Math.max(...ys) + tol) return; if (cdeInPoly(m, Q) || Q.some((q, i) => cdeSegDist(m[0], m[1], q, Q[(i + 1) % 4]) < tol)) best = t; }); return best; }
+/* Textträff: bara texter vars ruta ligger nära pekaren räknas (cachade rutor – går snabbt även med tusentals texter). Ligger pekaren inuti flera väljs den minsta rutan
+   (den texten som är "överst"), annars den närmaste kanten inom träffytan. */
+function cdeTextHit(m) {
+  const tol = cdeTolM() * 0.6; let best = null, bs = Infinity;
+  for (const t of cde.texts) {
+    if (t.del || !cde.layerOn(t.layer)) continue;
+    const Q = cdeTextQuad(t), b = cdeQCache.get(t);
+    if (m[0] < b.x0 - tol || m[0] > b.x1 + tol || m[1] < b.y0 - tol || m[1] > b.y1 + tol) continue;
+    let sc;
+    if (cdeInPoly(m, Q)) sc = (b.x1 - b.x0) * (b.y1 - b.y0);
+    else { let d = Infinity; for (let i = 0; i < 4; i++) d = Math.min(d, cdeSegDist(m[0], m[1], Q[i], Q[(i + 1) % 4])); if (d >= tol) continue; sc = 1e12 + d; }
+    if (sc < bs) { bs = sc; best = t; }
+  }
+  return best;
+}
 function cdeCenter(list) { const P = list.flatMap(e => e.pts); const xs = P.map(p => p[0]), ys = P.map(p => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; }
 /* Sätter längden på en linje: Start/Slut ligger still eller Mitt (linjens mitt ligger still). Polylinjer skalas runt ankaret. */
 function cdeSetLen(e, T, anchor) {
@@ -253,16 +277,21 @@ function cdeFinishDraw() {
 function cdeRefresh() { cdeHiSync(); cdeBarSync(); if (typeof renderZones === "function") renderZones(); }
 function cdeBar() {
   if (cde.bar) return;
-  const b = document.createElement("div"); b.id = "cdeBar"; b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9000;background:#0f172a;color:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:600 12px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;max-width:96vw";
-  const inp = (id, w, ph, t = "text") => `<input type="${t}" id="${id}" placeholder="${ph}" style="width:${w}px;padding:3px 6px;border-radius:6px;border:0;font:inherit;color:#0f172a">`, btn = (id, t, tip) => `<button type="button" id="${id}" title="${tip}" style="background:#334155;color:#fff;border:0;border-radius:7px;padding:4px 9px;font:inherit;cursor:pointer">${t}</button>`;
-  b.innerHTML = `<span style="background:#7c3aed;padding:2px 9px;border-radius:7px;font-weight:700;letter-spacing:.03em" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">✎ REDIGERAR DXF</span><span>${escHtml(cde.rec.name)}</span><span id="cdeState" style="font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap"></span><span id="cdeInfo" style="opacity:.8">inget markerat</span>
-    <span>Längd</span>${inp("cdeLen", 66, "m")}<select id="cdeAnc" title="Vilken ände som ligger still" style="border-radius:6px;border:0;padding:3px"><option value="start">Start still</option><option value="mid">Mitten still</option><option value="end">Slut still</option></select>${btn("cdeLenGo", "Sätt", "Ändra längden till det du skrev")}
-    <span>±</span>${inp("cdeGrow", 52, "m")}${btn("cdeGrowGo", "Förläng/korta", "Lägg till (eller dra ifrån med minus) så många meter på varje markerad linje")}
-    <span>dX</span>${inp("cdeDx", 52, "m")}<span>dY</span>${inp("cdeDy", 52, "m")}${btn("cdeMove", "Flytta", "Flytta de markerade (eller piltangenterna: 0,1 m, Skift 1 m, Ctrl 0,01 m)")}
-    <span>Vrid</span>${inp("cdeRot", 46, "°")}${btn("cdeRotGo", "Vrid", "Vrid runt markeringens mitt (grader, moturs)")}
-    <span>Lager</span><select id="cdeLayer" title="Byt lager på de markerade linjerna – eller välj vilket lager nya linjer ritas på" style="border-radius:6px;border:0;padding:3px;max-width:170px">${cdeLayerOpts("")}</select>${btn("cdeCopy", "⧉ Kopiera", "Kopiera de markerade linjerna dX/dY meter bort (1 m om inget anges)")}${btn("cdeDl", "⤓ Ladda ner DXF", "Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)")}${btn("cdeCont", "⤳ Fortsätt", "Fortsätt på en befintlig linje: klicka nära linjens ände och rita vidare – punkterna läggs till på samma linje (Enter eller dubbelklick avslutar)")}${btn("cdeDraw", "✎ Rita linje", "Rita en ny linje punkt för punkt (fäster mot ändpunkter). Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.")}
-    ${btn("cdeTrim", "✂ Trimma", "Trimma: tryck på den del av en linje som ska bort (mellan närmaste skärningar). Esc eller knappen igen avslutar verktyget.")}${btn("cdeExt", "⇥ Extend", "Extend: tryck på en linje nära den ände som ska förlängas – änden dras ut till närmaste andra linje. Esc eller knappen igen avslutar verktyget.")}${btn("cdeDel", "Ta bort", "Delete")}${btn("cdeUndo", "↶", "Ångra (Ctrl+Z)")}${btn("cdeRedo", "↷", "Gör om (Ctrl+Y)")}
-    <button type="button" id="cdeSave" style="background:#2563eb;color:#fff;border:0;border-radius:7px;padding:4px 10px;font:inherit;cursor:pointer" title="Sparar en ny DXF (originalet ändras aldrig) och lägger den som nytt lager">Spara som ny DXF</button>${btn("cdeEnd", "Avsluta", "Avsluta redigeringen")}`;
+  const b = document.createElement("div"); b.id = "cdeBar";   // högerpanel (stilen i lagesplan.html: #cdeBar)
+  const inp = (id, ph, t = "text") => `<input type="${t}" id="${id}" placeholder="${ph}">`;
+  b.innerHTML = `<div class="cb-head"><span class="cb-badge" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">✎ REDIGERAR DXF</span><span id="cdeState"></span></div>
+    <div class="cb-name" title="${escHtml(cde.rec.name)}">${escHtml(cde.rec.name)}</div>
+    <div id="cdeInfo" class="cb-info">inget markerat</div>
+    <div class="cb-sec">Markerat</div>
+    <div class="cb-row"><label>Längd</label>${inp("cdeLen", "m")}<select id="cdeAnc" title="Vilken ände som ligger still"><option value="start">Start still</option><option value="mid">Mitten still</option><option value="end">Slut still</option></select><button type="button" id="cdeLenGo" title="Ändra längden till det du skrev">Sätt</button></div>
+    <div class="cb-row"><label>±</label>${inp("cdeGrow", "m")}<button type="button" id="cdeGrowGo" title="Lägg till (eller dra ifrån med minus) så många meter på varje markerad linje">Förläng/korta</button></div>
+    <div class="cb-row"><label>dX</label>${inp("cdeDx", "m")}<label>dY</label>${inp("cdeDy", "m")}<button type="button" id="cdeMove" title="Flytta de markerade (eller piltangenterna: 0,1 m, Skift 1 m, Ctrl 0,01 m)">Flytta</button></div>
+    <div class="cb-row"><label>Vrid</label>${inp("cdeRot", "°")}<button type="button" id="cdeRotGo" title="Vrid runt markeringens mitt (grader, moturs)">Vrid</button></div>
+    <div class="cb-row"><label>Lager</label><select id="cdeLayer" title="Byt lager på de markerade linjerna – eller välj vilket lager nya linjer ritas på">${cdeLayerOpts("")}</select></div>
+    <div class="cb-sec">Verktyg</div>
+    <div class="cb-grid"><button type="button" id="cdeCopy" title="Kopiera de markerade linjerna dX/dY meter bort (1 m om inget anges)">⧉ Kopiera</button><button type="button" id="cdeCont" title="Fortsätt på en befintlig linje: klicka nära linjens ände och rita vidare – punkterna läggs till på samma linje (Enter eller dubbelklick avslutar)">⤳ Fortsätt</button><button type="button" id="cdeDraw" title="Rita en ny linje punkt för punkt (fäster mot ändpunkter). Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.">✎ Rita linje</button><button type="button" id="cdeTrim" title="Trimma: tryck på den del av en linje som ska bort (mellan närmaste skärningar). Esc eller knappen igen avslutar verktyget.">✂ Trimma</button><button type="button" id="cdeExt" title="Extend: tryck på en linje nära den ände som ska förlängas – änden dras ut till närmaste andra linje. Esc eller knappen igen avslutar verktyget.">⇥ Extend</button><button type="button" id="cdeDel" title="Delete">Ta bort</button><button type="button" id="cdeUndo" title="Ångra (Ctrl+Z)">↶</button><button type="button" id="cdeRedo" title="Gör om (Ctrl+Y)">↷</button></div>
+    <div class="cb-sec">Spara</div>
+    <div class="cb-grid"><button type="button" id="cdeSave" class="cb-primary" title="Sparar en ny DXF (originalet ändras aldrig) och lägger den som nytt lager">Spara som ny DXF</button><button type="button" id="cdeDl" title="Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)">⤓ Ladda ner DXF</button><button type="button" id="cdeEnd" title="Avsluta redigeringen">Avsluta</button></div>`;
   document.body.appendChild(b); cde.bar = b;
   const q = s => b.querySelector(s), num = s => { const v = parseFloat(String(q(s).value).replace(",", ".")); return isFinite(v) ? v : null; };
   b.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { const t = e.target.id; if (t === "cdeLen") q("#cdeLenGo").click(); else if (t === "cdeGrow") q("#cdeGrowGo").click(); else if (t === "cdeRot") q("#cdeRotGo").click(); else q("#cdeMove").click(); } });

@@ -187,6 +187,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     const [tx0, ty0] = await scr(ctr[0], ctr[1]); await page.mouse.click(tx0, ty0); await page.waitForTimeout(80);
     const c1 = await page.evaluate(() => ({ sel: [...cde.sel], tid: window.__tid, info: document.getElementById('cdeInfo').textContent })); if (c1.sel.join() !== c1.tid || !/text/.test(c1.info)) fail('Klick på en text markerar den: ' + JSON.stringify(c1));
     await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); });
+    await page.evaluate(() => { view.tx -= 260; applyView(); renderCad(); renderZones(); }); await page.waitForTimeout(100);   // panelen till höger tar plats: flytta ritningen så rutan ryms
     const q0 = await page.evaluate(() => { const Q = cdeTextQuad(cde.texts.find(x => x.id === window.__tid)); return Q.map(q => q.slice()); }); const xs = q0.map(q => q[0]), ys = q0.map(q => q[1]);
     const [bx0, by0] = await scr(Math.min(...xs) - 0.5, Math.max(...ys) + 0.5), [bx1, by1] = await scr(Math.max(...xs) + 0.5, Math.min(...ys) - 0.5);
     await page.mouse.move(bx0, by0); await page.mouse.down(); await page.mouse.move((bx0 + bx1) / 2, (by0 + by1) / 2, { steps: 3 }); await page.mouse.move(bx1, by1, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(100);
@@ -197,6 +198,22 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     await page.keyboard.press('Delete'); if (!(await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).del))) fail('Delete tar bort texten');
     await page.keyboard.press('Control+z'); if (await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).del)) fail('Ångra tar tillbaka texten');
     await page.evaluate(() => { const i = cde.texts.findIndex(x => x.id === window.__tid); cde.texts.splice(i, 1); cde.sel = new Set(); cde.undo = []; cde.redo = []; cde.ver++; cdeRefresh(); });
+  { // Många texter: träff ska gå snabbt och vara exakt (minsta rutan under pekaren vinner, närmaste kant annars)
+    const r = await page.evaluate(() => {
+      const base = [6512300, 150100], hh = 1;
+      for (let i = 0; i < 4000; i++) cde.texts.push(cdeMkText({ id: 'tp' + i, layer: 'AXLAR', color: '#ff0000', x: base[0] + (i % 80) * 6, y: base[1] + Math.floor(i / 80) * 4, h: hh, rot: 0, s: 'TXT ' + i, al: 'lb' }));
+      cde.ver++;
+      const t0 = performance.now(); let hit = null; for (let k = 0; k < 20; k++) hit = cdeTextHit([base[0] + 12 + 0.3, base[1] + 8 + 0.4]); const ms = (performance.now() - t0) / 20;
+      const t1 = performance.now(); let hit2 = null; for (let k = 0; k < 20; k++) hit2 = cdeTextHit([base[0] + 12 + 0.3, base[1] + 8 + 0.4]); const ms2 = (performance.now() - t1) / 20;
+      // stor text med liten text ovanpå: den lilla ska väljas
+      cde.texts.push(cdeMkText({ id: 'big', layer: 'AXLAR', color: '#f00', x: base[0] + 1000, y: base[1], h: 8, rot: 0, s: 'STOR RUBRIK', al: 'lb' }), cdeMkText({ id: 'small', layer: 'AXLAR', color: '#f00', x: base[0] + 1002, y: base[1] + 2, h: 1, rot: 0, s: 'liten', al: 'lb' }));
+      const both = cdeTextHit([base[0] + 1002.5, base[1] + 2.5]);
+      cde.texts = cde.texts.filter(t => !/^tp\d+$|^big$|^small$/.test(t.id)); cde.ver++;
+      return { id: hit && hit.id, ms, ms2, both: both && both.id };
+    });
+    if (r.id !== 'tp' + (2 + 80 * 2) || r.both !== 'small' || r.ms2 > 5) fail('Textträff (många texter): ' + JSON.stringify(r));
+    console.log('OK: textträff med 4000 texter ' + r.ms.toFixed(2) + ' ms (cachad ' + r.ms2.toFixed(2) + ' ms), minsta rutan väljs', JSON.stringify(r));
+  }
     console.log('OK: texter markeras (klick, ruta), flyttas, vrids, tas bort och ångras'); }
   // Lagrets färg i listan byter färg på linjerna i redigeringsvyn direkt
   { const r = await page.evaluate(async () => { const before = [...cdeBuildPaths().keys()]; await setCadColor('AXLAR', '#12ab34'); await new Promise(r => setTimeout(r, 300)); const after = [...cdeBuildPaths().keys()]; await setCadColor('AXLAR', null); return { before, after }; });
