@@ -180,6 +180,23 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     });
     console.log('utanför PDF-sidan', JSON.stringify(r)); if (r.err || !(r.alpha > 0)) fail('Linjer utanför PDF-sidan ritas (inte klippta): ' + JSON.stringify(r));
     await page.evaluate(() => { cde.ents = cde.ents.filter(e => e.id !== window.__outId); cde.ver++; view.tx = window.__vt[0]; view.ty = window.__vt[1]; applyView(); cdeRefresh(); }); }
+  // Texter går att markera (klick och ruta), flytta, vrida, byta lager, ta bort och ångra
+  { await page.evaluate(() => { cde.sel = new Set(); const t = cdeMkText({ id: 't' + cde.next++, layer: 'AXLAR', color: '#ff0000', x: 6512356, y: 150119.5, h: 1, rot: 30, s: 'FG +415,00', al: 'lb' }); cde.texts.push(t); window.__tid = t.id; cde.ver++; cdeRefresh(); });
+    const ctr = await page.evaluate(() => { const t = cde.texts.find(x => x.id === window.__tid), Q = cdeTextQuad(t); return [Q.reduce((a, q) => a + q[0], 0) / 4, Q.reduce((a, q) => a + q[1], 0) / 4]; });
+    const [tx0, ty0] = await scr(ctr[0], ctr[1]); await page.mouse.click(tx0, ty0); await page.waitForTimeout(80);
+    const c1 = await page.evaluate(() => ({ sel: [...cde.sel], tid: window.__tid, info: document.getElementById('cdeInfo').textContent })); if (c1.sel.join() !== c1.tid || !/text/.test(c1.info)) fail('Klick på en text markerar den: ' + JSON.stringify(c1));
+    await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); });
+    const q0 = await page.evaluate(() => { const Q = cdeTextQuad(cde.texts.find(x => x.id === window.__tid)); return Q.map(q => q.slice()); }); const xs = q0.map(q => q[0]), ys = q0.map(q => q[1]);
+    const [bx0, by0] = await scr(Math.min(...xs) - 0.5, Math.max(...ys) + 0.5), [bx1, by1] = await scr(Math.max(...xs) + 0.5, Math.min(...ys) - 0.5);
+    await page.mouse.move(bx0, by0); await page.mouse.down(); await page.mouse.move((bx0 + bx1) / 2, (by0 + by1) / 2, { steps: 3 }); await page.mouse.move(bx1, by1, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(100);
+    const c2 = await page.evaluate(() => ({ sel: [...cde.sel], tid: window.__tid })); if (!c2.sel.includes(c2.tid)) fail('Ruta över en text markerar den: ' + JSON.stringify(c2));
+    await page.evaluate(() => { cde.sel = new Set([window.__tid]); cdeRefresh(); }); await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await page.keyboard.press('ArrowRight'); const mx1 = await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).x); if (Math.abs(mx1 - 6512356.1) > 1e-6) fail('Piltangent flyttar markerad text 0,1 m: ' + mx1);
+    await page.fill('#cdeRot', '90'); await page.click('#cdeRotGo'); const rt = await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).rot); if (Math.abs(rt - 120) > 1e-6) fail('Vrid ändrar textens vinkel: ' + rt);
+    await page.keyboard.press('Delete'); if (!(await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).del))) fail('Delete tar bort texten');
+    await page.keyboard.press('Control+z'); if (await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).del)) fail('Ångra tar tillbaka texten');
+    await page.evaluate(() => { const i = cde.texts.findIndex(x => x.id === window.__tid); cde.texts.splice(i, 1); cde.sel = new Set(); cde.undo = []; cde.redo = []; cde.ver++; cdeRefresh(); });
+    console.log('OK: texter markeras (klick, ruta), flyttas, vrids, tas bort och ångras'); }
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);
