@@ -163,11 +163,12 @@ window.addEventListener("mouseup", e => {
 });
 /* ---- Ritning ---------------------------------------------------------------------------------------------------- */
 function cdeBuildPaths() {
-  if (cde.paths && cde.pathVer === cde.ver) return cde.paths;
+  const lsig = cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0)).join("") + [...cde.newLayers.keys()].join(",");   // släckta/tända lager bygger om banorna
+  if (cde.paths && cde.pathVer === cde.ver && cde.pathSig === lsig) return cde.paths;
   const by = new Map(), names = cde.rec.layers.map(l => l.name);
   cde.ents.forEach(e => { if (e.del || cde.sel.has(e.id) || !cde.layerOn(e.layer)) return; const col = cdeLayerColor(e.layer, e.color); let p = by.get(col); if (!p) by.set(col, p = new Path2D());
     p.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) p.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy); });
-  void names; cde.paths = by; cde.pathVer = cde.ver; return by;
+  void names; cde.paths = by; cde.pathVer = cde.ver; cde.pathSig = lsig; return by;
 }
 function cdeDraw(ctx, fontPx) {
   if (!cde.rec || !plan || !plan.calib) return;

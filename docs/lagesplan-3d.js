@@ -754,6 +754,7 @@ function l3Render() {
     if (typeof l3swPlace === "function") l3swPlace(); // stödmurens punkter
     if (typeof l3volToePlace === "function") l3volToePlace(); // släntfotens dragringar (volymverktyget)
     if (typeof l3glowPlace === "function") l3glowPlace(); // stråkets dragringar
+    if (typeof l3dLayerSync === "function") l3dLayerSync(); // DXF-redigering: lager som släckts/tänts
     if (typeof l3pmHandlesPlace === "function") l3pmHandlesPlace(); // handtag på områden som plattas ut (mesh från punktmoln)
     if (typeof l3bqPlace === "function") l3bqPlace(); // snitten när ett objekt delas (lagesplan-3dbpart.js)
     if (typeof l3phPlace === "function") l3phPlace(); // fotot som är öppet

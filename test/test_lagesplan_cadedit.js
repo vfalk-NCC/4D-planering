@@ -161,6 +161,9 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   if (N < 2 || seqs[0].l !== dupId + ':' + o2 || new Set(seqs.slice(0, N).map(x => x.l)).size !== N || seqs[N].l !== seqs[0].l) fail('Klick på samma ställe växlar mellan linjerna (översta först, varv på ' + N + '): ' + JSON.stringify(seqs));
   await page.evaluate(() => { cde.ents = cde.ents.filter(x => x.id !== window.__dup); cde.sel = new Set(); cde.ver++; cdeRefresh(); });
   console.log('OK: flera lager på samma ställe växlas', N);
+  // Släcka/tända lager under redigeringen: banorna byggs om
+  { const r = await page.evaluate(() => { const n0 = [...cdeBuildPaths().keys()].length; ls('cadl:c1:AXLAR').visible = false; const off = [...cdeBuildPaths().keys()]; ls('cadl:c1:AXLAR').visible = true; const on = [...cdeBuildPaths().keys()].length; return { n0, off: off.length, on }; });
+    console.log('släck/tänd', JSON.stringify(r)); if (r.off >= r.n0 || r.on !== r.n0) fail('Släckt lager ritas inte, tänt ritas igen: ' + JSON.stringify(r)); }
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);

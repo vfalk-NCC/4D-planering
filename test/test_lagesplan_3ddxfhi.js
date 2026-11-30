@@ -152,5 +152,8 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
     return { seq, cands: l3dHitCands(ev).length, first: e0.layer, other };
   });
   console.log('3D samma ställe', JSON.stringify(cy)); if (cy.cands !== 2 || cy.seq[0] !== cy.other || cy.seq[1] !== cy.first || cy.seq[2] !== cy.other) fail('Upprepat tryck växlar mellan lagren (översta/senaste först): ' + JSON.stringify(cy));
+  // Släcka/tända lager under redigeringen: redigeringsnätet byggs om
+  const tg = await page.evaluate(async () => { const cnt = () => l3d.mesh.geometry.attributes.position ? l3d.mesh.geometry.attributes.position.count : 0, wait = ms => new Promise(r => setTimeout(r, ms)); l3Render(); await wait(300); const n0 = cnt(); ls('cadl:c1:AXLAR').visible = false; l3Render(); await wait(400); const nOff = cnt(); ls('cadl:c1:AXLAR').visible = true; l3Render(); await wait(400); return { n0, nOff, nOn: cnt() }; });
+  console.log('3D släck/tänd', JSON.stringify(tg)); if (!(tg.nOff < tg.n0) || tg.nOn !== tg.n0) fail('Släckt lager försvinner ur redigeringsnätet och kommer tillbaka: ' + JSON.stringify(tg));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3ddxfhi');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });

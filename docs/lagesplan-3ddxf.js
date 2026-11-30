@@ -691,3 +691,13 @@ function l3dSelectLayer(name, add) {
   l3Status(l3d.sel.size ? `${ids.length} ${ids.length === 1 ? "linje/text" : "linjer/texter"} på lagret ${name} ${all && !add && !l3d.sel.size ? "avmarkerade" : "markerade"} (${l3d.sel.size} markerade totalt).` : `Lagret ${name} avmarkerades.`);
   return true;
 }
+
+/* Släcka/tända lager under redigeringen (Victor 2026-11-30: "det går inte att släcka och tända i redigeringsläget"): redigeringsnätet byggs om när något lagers synlighet ändrats.
+   Anropas vid varje bild (renderkroken). */
+l3d.laySig = "";
+function l3dLayerSync() {
+  if (!l3d.rec) { l3d.laySig = ""; return; }
+  const sig = l3d.rec.id + "|" + l3d.rec.layers.map(l => (l3dLayerOn(l.name) ? 1 : 0)).join("") + [...l3d.newLayers.keys()].join(",") + "|" + (cadLayerOn ? ls("cad:" + l3d.rec.id).visible : 1);
+  if (sig === l3d.laySig) return; const first = !l3d.laySig; l3d.laySig = sig; if (first) return;
+  setTimeout(() => { if (!l3d.rec) return; l3d.tver++; l3dRebuild(); if (typeof l3RenderSide === "function") l3RenderSide(); }, 0);
+}
