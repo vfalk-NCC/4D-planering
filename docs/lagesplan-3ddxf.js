@@ -51,20 +51,24 @@ async function l3dStart(id) {
   l3dRebuild();
   l3RenderSide();
   if (l3Prefs().dxLock2d) setTimeout(() => { if (l3d.rec) { l3dLock2d(true, true); l3RenderSide(); } }, 0);
+  l3dBanner(true);
   l3Status(`Redigerar ${rec.name}: tryck på en linje eller text för att markera, dra i hörnpunkterna, Rita linje eller Ny text för nytt.`);
 }
 /* Avsluta (frågar om osparade ändringar). Returnerar false om man ångrade sig. */
-async function l3dEnd(force) {
+async function l3dEnd(force, saved) {
   if (!l3d.rec) return true;
+  const endName = l3d.rec.name, endDirty = l3d.dirty;
   if (!force && l3d.dirty && !(await uiConfirm(`Avsluta redigeringen av ${l3d.rec.name} utan att spara? Ändringarna försvinner (originalet är orört).`, { ok: "Avsluta utan att spara" }))) return false;
   l3dStopDraw(); if (typeof l3dToolCancel === "function") l3dToolCancel(); l3d.lock2d = false; if (l3.orbit) l3.orbit.enableRotate = true;
   [l3d.mesh, l3d.selMesh, l3d.selPts, l3d.prev].forEach(o => { if (o) { if (o.parent) o.parent.remove(o); o.geometry.dispose(); o.material.dispose(); } });
   l3sDisposeMeshes(l3d.tmeshes); l3d.tmeshes = []; l3d.tbuilt = -1;
   l3d.mesh = l3d.selMesh = l3d.selPts = l3d.prev = null;
   l3d.rec = null; l3d.ents = []; l3d.texts = []; l3d.sel = new Set(); l3d.dirty = false; l3d.trim = false; l3d.extend = false;
+  l3dBanner(false);
   l3sRefresh(0);
   l3RenderSide();
   l3Render();
+  if (!saved) l3Toast(`Lämnade redigeringsläget för ${endName}.${endDirty ? " Ändringarna sparades inte (originalet är orört)." : ""}`, null, null, 4500);
   return true;
 }
 
@@ -554,7 +558,7 @@ async function l3dSave() {
     busyProgress(key, "", null);
     if (!added) throw new Error("den nya ritningen kunde inte läggas in i lägesplanen");
     setLayersVisible(["cad:" + rec.id], false); // originalet ligger kvar, släckt
-    await l3dEnd(true);
+    await l3dEnd(true, true);
     if (typeof l3LayersRender === "function") l3LayersRender();
     l3Toast(`Sparad som ny DXF: ${name} – i lägesplanen${tc}. Originalet ${rec.name} är orört (släckt).`, null, null, 9000);
     l3Status(`Sparad: ${name}`);
@@ -760,4 +764,15 @@ function l3dPlusPlace() {
       host.appendChild(el); l3dPl.els.push({ el, en, i }); } });
   }
   const O = l3.O, z = l3dZ(); l3dPl.els.forEach(h => { const A = h.en.pts[h.i - 1], B = h.en.pts[h.i]; if (!A || !B) { h.el.style.display = "none"; return; } const sc = (x, y) => l3ToScreen(new THREE.Vector3(x - O[0], y - O[1], z)), q = sc((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), sa = sc(A[0], A[1]), sb = sc(B[0], B[1]); h.el.style.display = q.behind || Math.hypot(sb.x - sa.x, sb.y - sa.y) < 34 ? "none" : "block"; h.el.style.left = q.x + "px"; h.el.style.top = q.y + "px"; });
+}
+
+/* Tydligt när man är i redigeringsläge (Victor 2026-11-30): lila ram runt 3D-vyn och en märkning överst med ritningens namn och Avsluta. Ett meddelande visas när man lämnar läget. */
+function l3dBanner(on) {
+  const host = document.getElementById("v3Canvas"); if (!host) return; let b = document.getElementById("v3DxBanner");
+  host.classList.toggle("v3-dxedit", !!on);
+  if (!on) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "v3DxBanner"; b.className = "v3-dxbanner"; host.appendChild(b); ["pointerdown", "click", "dblclick", "wheel", "contextmenu"].forEach(t => b.addEventListener(t, e => e.stopPropagation())); }
+  const esc = typeof escHtml === "function" ? escHtml : x => String(x);
+  b.innerHTML = `<b>✎ REDIGERAR DXF</b><span title="${esc(l3d.rec.name)}">${esc(l3d.rec.name)}</span><button type="button" data-dxb="end" title="Avsluta redigeringen (Esc när inget är markerat)">Avsluta</button>`;
+  b.querySelector("[data-dxb=end]").onclick = () => l3dEnd();
 }

@@ -181,5 +181,8 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   // Lås 2D: planvy uppifrån, ingen rotation; läses upp igen
   const lk = await page.evaluate(() => { l3dLock2d(true); const a = { ortho: l3.camera.isOrthographicCamera, rot: l3.orbit.enableRotate, down: l3.camera.position.z > l3.orbit.target.z + 10 }; l3dLock2d(false); return { ...a, rotAfter: l3.orbit.enableRotate }; });
   console.log('lås 2D', JSON.stringify(lk)); if (!lk.ortho || lk.rot || !lk.down || !lk.rotAfter) fail('Lås 2D: ' + JSON.stringify(lk));
+  // Tydligt redigeringsläge: märkning och ram medan man redigerar, borta när man lämnar
+  const bn = await page.evaluate(async () => { const on = { banner: !!document.getElementById('v3DxBanner'), frame: document.getElementById('v3Canvas').classList.contains('v3-dxedit'), txt: (document.getElementById('v3DxBanner') || {}).textContent || '' }; await l3dEnd(true); return { on, off: { banner: !!document.getElementById('v3DxBanner'), frame: document.getElementById('v3Canvas').classList.contains('v3-dxedit') } }; });
+  console.log('3D redigeringsläge', JSON.stringify(bn)); if (!bn.on.banner || !bn.on.frame || !/REDIGERAR DXF/.test(bn.on.txt) || bn.off.banner || bn.off.frame) fail('Tydlig märkning av redigeringsläget: ' + JSON.stringify(bn));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3ddxfhi');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });

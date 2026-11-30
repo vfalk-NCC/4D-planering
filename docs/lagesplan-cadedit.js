@@ -34,10 +34,11 @@ async function cdeStart(id) {
 async function cdeEnd(force) {
   if (!cde.rec) return true;
   if (!force && cde.dirty && !(await uiConfirm(`Avsluta redigeringen av ${cde.rec.name} utan att spara? Ändringarna försvinner (originalet är orört).`, { ok: "Avsluta utan att spara" }))) return false;
-  document.body.classList.remove("cde-on"); cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
+  const endName = cde.rec.name, endDirty = cde.dirty; document.body.classList.remove("cde-on"); cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
   cde.rec = null; cde.ents = []; cde.texts = []; cde.sel = new Set(); cde.paths = null; cde.dirty = false; cde.drag = null; cde.box = null; cde.drawPts = null; cde.hiLayers = new Set(); cde.hiSig = ""; if (typeof renderLayerPanel === "function") try { renderLayerPanel(); } catch (e) { /* */ }
   if (cde.bar) { cde.bar.remove(); cde.bar = null; } if (cde.keyH) { window.removeEventListener("keydown", cde.keyH, true); cde.keyH = null; }
   renderCad(); if (typeof renderZones === "function") renderZones();
+  setSaveStatus(`✎ Lämnade redigeringsläget för ${endName}.${endDirty && !force ? " Ändringarna sparades inte (originalet är orört)." : ""}`); if (typeof toast === "function" && document.getElementById("toast")) toast(`Lämnade redigeringsläget för ${endName}`);
   return true;
 }
 /* ---- Geometri och träffar ---------------------------------------------------------------------------------------- */
@@ -254,7 +255,7 @@ function cdeBar() {
   if (cde.bar) return;
   const b = document.createElement("div"); b.id = "cdeBar"; b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9000;background:#0f172a;color:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font:600 12px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;max-width:96vw";
   const inp = (id, w, ph, t = "text") => `<input type="${t}" id="${id}" placeholder="${ph}" style="width:${w}px;padding:3px 6px;border-radius:6px;border:0;font:inherit;color:#0f172a">`, btn = (id, t, tip) => `<button type="button" id="${id}" title="${tip}" style="background:#334155;color:#fff;border:0;border-radius:7px;padding:4px 9px;font:inherit;cursor:pointer">${t}</button>`;
-  b.innerHTML = `<span>✎ ${escHtml(cde.rec.name)}</span><span id="cdeInfo" style="opacity:.8">inget markerat</span>
+  b.innerHTML = `<span style="background:#7c3aed;padding:2px 9px;border-radius:7px;font-weight:700;letter-spacing:.03em" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">✎ REDIGERAR DXF</span><span>${escHtml(cde.rec.name)}</span><span id="cdeInfo" style="opacity:.8">inget markerat</span>
     <span>Längd</span>${inp("cdeLen", 66, "m")}<select id="cdeAnc" title="Vilken ände som ligger still" style="border-radius:6px;border:0;padding:3px"><option value="start">Start still</option><option value="mid">Mitten still</option><option value="end">Slut still</option></select>${btn("cdeLenGo", "Sätt", "Ändra längden till det du skrev")}
     <span>±</span>${inp("cdeGrow", 52, "m")}${btn("cdeGrowGo", "Förläng/korta", "Lägg till (eller dra ifrån med minus) så många meter på varje markerad linje")}
     <span>dX</span>${inp("cdeDx", 52, "m")}<span>dY</span>${inp("cdeDy", 52, "m")}${btn("cdeMove", "Flytta", "Flytta de markerade (eller piltangenterna: 0,1 m, Skift 1 m, Ctrl 0,01 m)")}

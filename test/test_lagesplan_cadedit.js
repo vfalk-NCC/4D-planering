@@ -48,6 +48,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const st0 = await page.evaluate(() => ({ n: cde.ents.length, hidden: cdeActive() === 'c1' }));
   if (st0.n !== 3 || !st0.hidden) fail('Redigeringen ska läsa in två linjer: ' + JSON.stringify(st0));
   { const cu = await page.evaluate(() => getComputedStyle(document.getElementById('viewport')).cursor); if (cu !== 'default') fail('Pil (inte hand) i redigeringsläget: ' + cu); }
+  { const on = await page.evaluate(() => ({ cls: document.body.classList.contains('cde-on'), bar: document.getElementById('cdeBar').textContent, after: getComputedStyle(document.getElementById('viewport'), '::after').borderTopWidth })); if (!on.cls || !/REDIGERAR DXF/.test(on.bar) || on.after !== '4px') fail('Tydlig märkning av redigeringsläget (2D): ' + JSON.stringify(on)); }
   // 1) Markera den korta linjen (mått, 2 m) med ett klick
   const [mx, my] = await scr(6512351, 150121);
   await page.mouse.click(mx, my); await page.waitForTimeout(100);
