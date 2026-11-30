@@ -48,9 +48,11 @@ function grayContent(bytes) {
   let s = "";
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
   const N = "(-?(?:\\d+\\.?\\d*|\\.\\d+))", W = "\\s+", B = "(?<![\\d.]\\s{0,8})(?<![\\d.])";
-  const lum = (r, g, b) => Math.max(0, Math.min(1, 0.299 * r + 0.587 * g + 0.114 * b)).toFixed(3);
+  const bwm = () => window.prColorMode === "bw"; // Svartvitt: ljust blir vitt, resten svart (som Teklas svartvita utskrift)
+  const lum = (r, g, b) => { let L = Math.max(0, Math.min(1, 0.299 * r + 0.587 * g + 0.114 * b)); if (bwm()) L = L < 0.8 ? 0 : 1; return L.toFixed(3); };
   s = s.replace(new RegExp(`${B}${N}${W}${N}${W}${N}${W}${N}${W}(k|K|sc|SC|scn|SCN)(?=[\\s/\\[<(]|$)`, "g"), (m, c, mm, y, k, op) => {
-    const L = (1 - Math.min(1, +k)) * (1 - Math.min(1, 0.299 * +c + 0.587 * +mm + 0.114 * +y));
+    let L = (1 - Math.min(1, +k)) * (1 - Math.min(1, 0.299 * +c + 0.587 * +mm + 0.114 * +y));
+    if (bwm()) L = L < 0.8 ? 0 : 1;
     return `0 0 0 ${(1 - L).toFixed(3)} ${op}`;
   });
   s = s.replace(new RegExp(`${B}${N}${W}${N}${W}${N}${W}(rg|RG|sc|SC|scn|SCN)(?=[\\s/\\[<(]|$)`, "g"), (m, r, g, b, op) => { const L = lum(+r, +g, +b); return `${L} ${L} ${L} ${op}`; });
@@ -103,7 +105,7 @@ async function vecBegin(doc) {
   let bytes = null;
   try { bytes = await planPdfBytes(); } catch (e) { return null; }
   if (!bytes) return null;
-  const v = { doc, bytes, pages: [], gray: !!($("grayPdf") && $("grayPdf").checked) };
+  const v = { doc, bytes, pages: [], gray: !!($("grayPdf") && $("grayPdf").checked) || (window.prColorMode && window.prColorMode !== "color") };
   // jsPDF:s första sida blir UNDER i första gruppen, en ny sida blir ÖVER.
   vecAddJsPage(doc);
   v.pages.push({ groups: [{ under: 1, over: 2, inserts: [] }] });
@@ -142,7 +144,7 @@ async function vecOverlayEmbed(out, cache, o) {
     if (!buf) { const url = await ghReadBinaryUrl(token, o.p.file_path); buf = await (await fetch(url)).arrayBuffer(); URL.revokeObjectURL(url); pdfCache.set(o.id, buf); }
     const d = await PDFDocument.load(new Uint8Array(buf.slice(0)), { ignoreEncryption: true });
     const pgp = d.getPage(Math.max(0, Math.min(d.getPageCount() - 1, (o.p.page || 1) - 1)));
-    if (!o.color) { try { grayPdfPage(d, pgp); } catch (e) {} }
+    if (!o.color || (window.prColorMode && window.prColorMode !== "color")) { try { grayPdfPage(d, pgp); } catch (e) {} }
     const mb = pgp.getMediaBox();
     res = await out.embedPage(pgp, { left: mb.x, bottom: mb.y, right: mb.x + mb.width, top: mb.y + mb.height }, [1, 0, 0, 1, 0, 0]);
   } catch (e) { console.warn("PDF-lager som vektor", e); }

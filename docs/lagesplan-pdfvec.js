@@ -29,6 +29,7 @@ function pdfVecRecorder() {
     meas.fillStyle = "#000000"; meas.fillStyle = c; // namngivna färger ("white" …) via webbläsaren
     return /^#/.test(meas.fillStyle) ? { hex: meas.fillStyle, a: 1 } : col(meas.fillStyle);
   };
+  const pcm = (c, role, ga) => (typeof prCmHex === "function" ? prCmHex(c, role, ga) : c);   // Färgläge (lagesplan-printbw.js)
   const arcPts = (cx, cy, r, a0, a1, ccw) => {
     let sweep = a1 - a0;
     if (Math.abs(sweep) >= Math.PI * 2 - 1e-9) sweep = ccw ? -Math.PI * 2 : Math.PI * 2;
@@ -112,8 +113,8 @@ function pdfVecRecorder() {
     },
     quadraticCurveTo(cx, cy, x, y) { const p0 = last ? local(last) : [cx, cy]; for (let i = 1; i <= 12; i++) { const t = i / 12, u = 1 - t; add(T([u * u * p0[0] + 2 * u * t * cx + t * t * x, u * u * p0[1] + 2 * u * t * cy + t * t * y])); } },
     bezierCurveTo(ax, ay, bx, by, x, y) { const p0 = last ? local(last) : [ax, ay]; for (let i = 1; i <= 16; i++) { const t = i / 16, u = 1 - t; add(T([u * u * u * p0[0] + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x, u * u * u * p0[1] + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * y])); } },
-    fill() { if (typeof S.fillStyle !== "string") rec.unsupported = true; shadowCheck(); const c = col(S.fillStyle), a = c.a * S.globalAlpha; const sp = copySubs(); if (a > 0.003 && sp.length) items.push({ t: "F", subs: sp, hex: c.hex, a, clip: S.clip }); },
-    stroke() { if (typeof S.strokeStyle !== "string") rec.unsupported = true; shadowCheck(); const c = col(S.strokeStyle), a = c.a * S.globalAlpha, k = scaleOf(); const sp = copySubs(); if (a > 0.003 && sp.length) items.push({ t: "S", subs: sp, hex: c.hex, a, lw: S.lineWidth * k, dash: S.dash.map(v => v * k), cap: S.lineCap, join: S.lineJoin, clip: S.clip }); },
+    fill() { if (typeof S.fillStyle !== "string") rec.unsupported = true; shadowCheck(); const c = pcm(col(S.fillStyle), "fill", S.globalAlpha), a = c.a * S.globalAlpha; const sp = copySubs(); if (a > 0.003 && sp.length) items.push({ t: "F", subs: sp, hex: c.hex, a, clip: S.clip }); },
+    stroke() { if (typeof S.strokeStyle !== "string") rec.unsupported = true; shadowCheck(); const c = pcm(col(S.strokeStyle), "stroke", S.globalAlpha), a = c.a * S.globalAlpha, k = scaleOf(); const sp = copySubs(); if (a > 0.003 && sp.length) items.push({ t: "S", subs: sp, hex: c.hex, a, lw: S.lineWidth * k, dash: S.dash.map(v => v * k), cap: S.lineCap, join: S.lineJoin, clip: S.clip }); },
     fillRect(x, y, w, h) { const sv = [subs, cur, last]; this.beginPath(); this.rect(x, y, w, h); this.fill(); [subs, cur, last] = sv; },
     strokeRect(x, y, w, h) { const sv = [subs, cur, last]; this.beginPath(); this.rect(x, y, w, h); this.stroke(); [subs, cur, last] = sv; },
     // Klippning (t.ex. zonens mönster mot zonen): följer med varje del och sparas/återställs med save/restore.
@@ -137,7 +138,7 @@ function pdfVecRecorder() {
   function shadowCheck() { if ((S.shadowBlur || S.shadowOffsetX || S.shadowOffsetY) && col(S.shadowColor || "transparent").a > 0.01) rec.unsupported = true; }
   function text(s, x, y, mode, maxW) {
     s = String(s ?? ""); if (!s.trim()) return;
-    const c = col(mode === "fill" ? S.fillStyle : S.strokeStyle), a = c.a * S.globalAlpha;
+    const c = pcm(col(mode === "fill" ? S.fillStyle : S.strokeStyle), mode === "fill" ? "text" : "stroke", S.globalAlpha), a = c.a * S.globalAlpha;
     if (a < 0.003) return;
     const k = scaleOf(), px = parseFloat((S.font.match(/([\d.]+)px/) || [0, 10])[1]);
     shadowCheck();

@@ -1961,6 +1961,7 @@ const hexRgb = h => { const s = String(h || "#000000").replace("#", ""); return 
 async function exportPrintPdf() {
   if (!pr) return;
   const tpl = pr.tpl, fmt = PRINT_FORMATS[tpl.format], { W, H, k } = pageDims();
+  const prevColorMode = window.prColorMode; window.prColorMode = tpl.colorMode || "color";   // Färgläge (lagesplan-printbw.js)
   $("prExport").disabled = true;
   try {
     setPrintStatus("Laddar PDF-verktyget…");
@@ -1972,6 +1973,7 @@ async function exportPrintPdf() {
     for (const e of tpl.elements) if (e.type === "title" && e.logo && !printImage(e.logo)) await printImgs.get(e.logo);
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H], compress: true });
+    if (typeof prCmDoc === "function") prCmDoc(doc);   // Färgläge: gråskala/svartvitt (lagesplan-printbw.js)
     doc.setProperties({ title: fillText("Lägesplan {plan}", tpl), creator: "4D-planering – Lägesplan" });
     const rasterEl = (el, dpi) => {
       const u = dpi / 25.4, c = newCanvas(Math.max(1, Math.ceil(Math.abs(el.w) * k * u)), Math.max(1, Math.ceil(Math.abs(el.h) * k * u)));
@@ -2191,6 +2193,7 @@ async function exportPrintPdf() {
     alert("Kunde inte skapa PDF: " + e.message);
     setPrintStatus("");
   } finally {
+    window.prColorMode = prevColorMode;
     $("prExport").disabled = false;
   }
 }
