@@ -172,6 +172,12 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   });
   console.log('3D fortsätt', JSON.stringify(ct)); if (!ct.started || ct.n1 !== ct.n0 + 2 || !ct.same || !ct.first) fail('Fortsätt linje lägger till punkter på samma linje: ' + JSON.stringify(ct));
   await page.evaluate(() => { l3Undo(); }); await page.waitForTimeout(200); { const n = await page.evaluate(() => l3d.ents.find(x => x.id === window.__rcId).pts.length); if (n !== 3) fail('Ångra fortsätt linje: ' + n); }
+  // + mitt på markerade linjer: tryck lägger till en hörnpunkt
+  await page.evaluate(() => { const e = l3d.ents.find(x => x.id === window.__rcId); l3d.sel = new Set([e.id]); l3.tool = 'select'; l3dRebuild(); l3Render(); });
+  await page.waitForFunction(() => document.querySelectorAll('.v3-mplus').length >= 1, null, { timeout: 4000 }).catch(() => fail('+ visas mitt på markerad DXF-linje'));
+  const pl = await page.evaluate(() => { const n0 = l3d.ents.find(x => x.id === window.__rcId).pts.length, k = document.querySelectorAll('.v3-mplus').length; document.querySelectorAll('.v3-mplus')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return { n0, k, n1: l3d.ents.find(x => x.id === window.__rcId).pts.length }; });
+  console.log('3D plus', JSON.stringify(pl)); if (pl.n1 !== pl.n0 + 1) fail('+ lägger till en hörnpunkt: ' + JSON.stringify(pl));
+  await page.evaluate(() => { l3Undo(); }); await page.waitForTimeout(200); { const n = await page.evaluate(() => l3d.ents.find(x => x.id === window.__rcId).pts.length); if (n !== 3) fail('Ångra + : ' + n); }
   // Lås 2D: planvy uppifrån, ingen rotation; läses upp igen
   const lk = await page.evaluate(() => { l3dLock2d(true); const a = { ortho: l3.camera.isOrthographicCamera, rot: l3.orbit.enableRotate, down: l3.camera.position.z > l3.orbit.target.z + 10 }; l3dLock2d(false); return { ...a, rotAfter: l3.orbit.enableRotate }; });
   console.log('lås 2D', JSON.stringify(lk)); if (!lk.ortho || lk.rot || !lk.down || !lk.rotAfter) fail('Lås 2D: ' + JSON.stringify(lk));

@@ -155,7 +155,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   console.log('OK: klick på lager markerar lagrets linjer');
   // Samma geometri på två lager: översta först, klick igen växlar
   await page.evaluate(() => { cde.sel = new Set(); const e0 = cde.ents.find(x => !x.del && x.pts.length >= 2); window.__e0 = e0.id; const other = e0.layer === 'AXLAR' ? 'MÅTT' : 'AXLAR'; window.__other = other; const dup = { id: cde.next++, layer: other, color: '#00ff00', pts: e0.pts.map(p => p.slice()) }; window.__dup = dup.id; cde.ents.push(dup); cde.ver++; cdeRefresh(); });
-  const [cx1, cy1] = await page.evaluate(() => { const e0 = cde.ents.find(x => x.id === window.__e0), m = [(e0.pts[0][0] + e0.pts[1][0]) / 2, (e0.pts[0][1] + e0.pts[1][1]) / 2]; return m; }).then(m => scr(m[0], m[1]));
+  const [cx1, cy1] = await page.evaluate(() => { const e0 = cde.ents.find(x => x.id === window.__e0), m = [e0.pts[0][0] + (e0.pts[1][0] - e0.pts[0][0]) * 0.3, e0.pts[0][1] + (e0.pts[1][1] - e0.pts[0][1]) * 0.3]; return m; }).then(m => scr(m[0], m[1]));
   const seqs = []; for (let i = 0; i < 6; i++) { await page.mouse.click(cx1, cy1); await page.waitForTimeout(80); seqs.push(await page.evaluate(() => ({ l: cdeSelEnts().map(x => x.id + ':' + x.layer).join(), n: cde.cyc ? cde.cyc.ids.length : 1 }))); }
   const N = seqs[0].n, o2 = await page.evaluate(() => window.__other), dupId = await page.evaluate(() => window.__dup);
   if (N < 2 || seqs[0].l !== dupId + ':' + o2 || new Set(seqs.slice(0, N).map(x => x.l)).size !== N || seqs[N].l !== seqs[0].l) fail('Klick på samma ställe växlar mellan linjerna (översta först, varv på ' + N + '): ' + JSON.stringify(seqs));
@@ -213,6 +213,12 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     const ct = await page.evaluate(() => ({ n: cde.ents.find(x => x.id === window.__e3).pts.length, ents: cde.ents.filter(x => !x.del).length })); if (ct.n !== 5) fail('Fortsätt lägger till två punkter på samma linje: ' + JSON.stringify(ct));
     await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.find(q => q.id === window.__e3).pts.length)) !== 3) fail('Ångra fortsätt (2D)');
     await page.keyboard.press('Escape'); console.log('OK: högerklick tar bort hörnpunkt, Fortsätt linje (2D)'); }
+  // + mitt på en sträcka (markerad linje): ny punkt som dras direkt
+  { await page.evaluate(() => { const e = cde.ents.find(x => !x.del && x.pts.length === 3); window.__e3 = e.id; cde.sel = new Set([e.id]); cdeRefresh(); });
+    const mid = await page.evaluate(() => { const e = cde.ents.find(x => x.id === window.__e3), a = e.pts[0], b = e.pts[1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }); const [px, py] = await scr(mid[0], mid[1]), [qx, qy] = await scr(mid[0] + 0.5, mid[1] + 1);
+    await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move((px + qx) / 2, (py + qy) / 2, { steps: 3 }); await page.mouse.move(qx, qy, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const e = cde.ents.find(x => x.id === window.__e3); return { n: e.pts.length, p1: e.pts[1].slice() }; }); if (r.n !== 4 || Math.hypot(r.p1[0] - (mid[0] + 0.5), r.p1[1] - (mid[1] + 1)) > 0.3) fail('+ lägger till en punkt som dras direkt: ' + JSON.stringify(r) + ' ' + JSON.stringify(mid));
+    await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.find(q => q.id === window.__e3).pts.length)) !== 3) fail('Ångra + (2D)'); console.log('OK: + på linjen lägger till punkt (2D)'); }
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);

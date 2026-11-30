@@ -743,3 +743,21 @@ document.addEventListener("contextmenu", e => {
   if (!l3d.rec || l3d.draw || !l3 || !l3.renderer || e.target !== l3.renderer.domElement || l3.noCtx || !l3d.sel.size) return;
   const v = l3dVertexAt(e); if (!v) return; e.preventDefault(); e.stopImmediatePropagation(); l3dRemoveVertex(v.en, v.i);
 }, true);
+
+/* + mitt på varje sträcka på markerade linjer: tryck för att lägga till en hörnpunkt där (Victor 2026-11-30: "kan också lägga till genom plustecken på linjen"). Ringarna
+   är knappar över 3D-vyn som placeras vid varje bild (renderkroken), som dragringarna på ritade linjer. */
+const l3dPl = { els: [], sig: "" };
+function l3dPlClear() { l3dPl.els.forEach(h => h.el.remove()); l3dPl.els = []; l3dPl.sig = ""; }
+function l3dPlusPlace() {
+  if (!l3 || !l3.renderer) return;
+  if (!l3d.rec || l3d.draw || l3.tool !== "select" || (l3d.grip && l3d.grip.moved)) { if (l3dPl.els.length) l3dPlClear(); return; }
+  const sel = l3dSelEnts(), sig = sel.length && sel.length <= 6 ? sel.map(e => e.id + ":" + e.pts.length).join("|") : "";
+  if (sig !== l3dPl.sig) {
+    l3dPlClear(); l3dPl.sig = sig; if (!sig) return; const host = l3.renderer.domElement.parentElement;
+    sel.forEach(en => { for (let i = 1; i < en.pts.length; i++) { const el = document.createElement("button"); el.type = "button"; el.className = "v3-mplus"; el.textContent = "+"; el.title = "Lägg till en hörnpunkt här"; el.onclick = ev => ev.stopPropagation();
+      el.onpointerdown = ev => { ev.stopPropagation(); ev.preventDefault(); const a = en.pts[i - 1], b = en.pts[i], mid = [0, 1, 2].filter(c => a[c] != null && b[c] != null).map(c => Math.round((a[c] + b[c]) / 2 * 1000) / 1000), old = en.pts.map(q2 => q2.slice());
+        l3dOp("ny hörnpunkt", () => { en.pts = old.slice(0, i).concat([mid], old.slice(i)).map(q2 => q2.slice()); }, () => { en.pts = old.map(q2 => q2.slice()); }); l3Status("Ny hörnpunkt – dra den dit den ska ligga (Ctrl+Z ångrar)."); };
+      host.appendChild(el); l3dPl.els.push({ el, en, i }); } });
+  }
+  const O = l3.O, z = l3dZ(); l3dPl.els.forEach(h => { const A = h.en.pts[h.i - 1], B = h.en.pts[h.i]; if (!A || !B) { h.el.style.display = "none"; return; } const sc = (x, y) => l3ToScreen(new THREE.Vector3(x - O[0], y - O[1], z)), q = sc((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), sa = sc(A[0], A[1]), sb = sc(B[0], B[1]); h.el.style.display = q.behind || Math.hypot(sb.x - sa.x, sb.y - sa.y) < 34 ? "none" : "block"; h.el.style.left = q.x + "px"; h.el.style.top = q.y + "px"; });
+}

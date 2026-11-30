@@ -755,6 +755,7 @@ function l3Render() {
     if (typeof l3volToePlace === "function") l3volToePlace(); // släntfotens dragringar (volymverktyget)
     if (typeof l3glowPlace === "function") l3glowPlace(); // stråkets dragringar
     if (typeof l3lhPlace === "function") l3lhPlace(); // ritade linjers dragringar
+    if (typeof l3dPlusPlace === "function") l3dPlusPlace(); // DXF-redigering: + mitt på markerade linjer
     if (typeof l3dLayerSync === "function") l3dLayerSync(); // DXF-redigering: lager som släckts/tänts
     if (typeof l3pmHandlesPlace === "function") l3pmHandlesPlace(); // handtag på områden som plattas ut (mesh från punktmoln)
     if (typeof l3bqPlace === "function") l3bqPlace(); // snitten när ett objekt delas (lagesplan-3dbpart.js)
