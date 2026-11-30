@@ -73,6 +73,16 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     return { w: bb.max.x - bb.min.x, h: bb.max.y - bb.min.y, page, n: g.children.length };
   });
   console.log('ortofoto', JSON.stringify(res)); if (res.err || res.w < 299 || res.h < 299 || res.w <= res.page[0] * 2) fail('Ortofotot ligger i hela sin utsträckning (300 m), inte klippt till bladet (100 m): ' + JSON.stringify(res));
+  // Höjd (z) på ortofotot: fältet flyttar fotot direkt, sparas på fotot och byggs om utan att tappa höjden
+  const zr = await page.evaluate(async () => {
+    const zOf = () => { const g = l3sGroup('ground2d'); const out = []; g.children.forEach(m => { if (m.userData.orthoZ) { const bb = new THREE.Box3().setFromObject(m); out.push(Math.round((bb.min.z + l3.O[2]) * 100) / 100); } }); return out; };
+    const base = zOf(); l3orthoZOpen('o1'); const inp = document.getElementById('v3OzVal'); inp.value = '12,5'; inp.dispatchEvent(new Event('change', { bubbles: true }));
+    const live = zOf(); await new Promise(r => setTimeout(r, 900)); const rebuilt = zOf(); const rec = siteItems.find(x => x.id === 'o1'); const savedZ = rec ? rec.zAbs : 'ingen post';
+    document.querySelector('[data-oz="reset"]').click(); await new Promise(r => setTimeout(r, 900)); const reset = zOf();
+    return { base, live, rebuilt, saved: savedZ, reset, resetRec: (siteItems.find(x => x.id === 'o1') || {}).zAbs === undefined ? 'borta' : 'kvar' };
+  });
+  console.log('ortofoto z', JSON.stringify(zr));
+  if (!zr.live.length || !zr.live.every(z => Math.abs(z - 12.502) < 0.02 || Math.abs(z - 12.5) < 0.02) || !zr.rebuilt.every(z => Math.abs(z - 12.5) < 0.02) || zr.saved !== 12.5 || zr.reset.some(z => Math.abs(z - 12.5) < 0.02) || zr.resetRec !== 'borta') fail('Ortofotots z-höjd: ' + JSON.stringify(zr));
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dortho');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });

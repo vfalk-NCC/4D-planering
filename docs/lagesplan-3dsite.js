@@ -209,12 +209,12 @@ async function l3sOrthoFull(grp, z, seq) {
     let src = im; const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
     if (iw > maxT || ih > maxT) { const k = maxT / Math.max(iw, ih), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.floor(iw * k)); cv.height = Math.max(1, Math.floor(ih * k)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); src = cv; }
     const pos = [], uv = [];
-    [[0, H, 0, 0], [W, H, 1, 0], [W, 0, 1, 1], [0, 0, 0, 1]].forEach(([px, py, u, v]) => { pos.push(w.C + w.A * px + w.B * py - l3.O[0], w.F + w.D * px + w.E * py - l3.O[1], z + 0.002); uv.push(u, v); });
+    [[0, H, 0, 0], [W, H, 1, 0], [W, 0, 1, 1], [0, 0, 0, 1]].forEach(([px, py, u, v]) => { pos.push(w.C + w.A * px + w.B * py - l3.O[0], w.F + w.D * px + w.E * py - l3.O[1], (Number.isFinite(o.zAbs) ? o.zAbs - l3.O[2] : z) + 0.002); uv.push(u, v); });
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const tex = new THREE.Texture(src); tex.needsUpdate = true; tex.anisotropy = 8; if ("encoding" in tex) tex.encoding = THREE.sRGBEncoding;
     const op = typeof layerOpacity === "function" ? layerOpacity("ortho:" + o.id) : 1;
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: op < 1, opacity: op, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }));
-    m.userData.noHit = true; m.userData.orthoFull = o.id; m.raycast = () => {}; m.renderOrder = 0.5 + order++ * 0.01; grp.add(m);
+    m.userData.noHit = true; m.userData.orthoFull = o.id; m.userData.orthoZ = true; m.userData.zBaked = Number.isFinite(o.zAbs) ? o.zAbs - l3.O[2] : z; m.raycast = () => {}; m.renderOrder = 0.5 + order++ * 0.01; grp.add(m);
   }
 }
 async function l3sBuildGround() {
@@ -234,13 +234,14 @@ async function l3sBuildGround() {
   const cvOver = over ? composeImage(4096, true, "over") : null;
   const cvOrtho = ortho ? composeImage(4096, true, "base") : null;
   const z = l3sZ();
-  const add = (cv, dz, order) => {
+  const okey = keys.find(k => k.startsWith("ortho:") && ls(k).visible), orec = okey ? siteItems.find(x => "ortho:" + x.id === okey) : null, zOrtho = orec && Number.isFinite(orec.zAbs) ? orec.zAbs - l3.O[2] : z;   // ortofotots egen höjd (z i 3D)
+  const add = (cv, dz, order, zb) => {
     if (!cv || !cv.width) return;
     const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: cv.width / v1.width });
     const pos = [], uv = [];
     [[0, cv.height], [cv.width, cv.height], [cv.width, 0], [0, 0]].forEach(([cx, cy]) => {
       const [px, py] = vp.convertToPdfPoint(cx, cy), [mx, my] = l3PdfToModel(px, py);
-      pos.push(mx - l3.O[0], my - l3.O[1], z + dz); uv.push(cx / cv.width, 1 - cy / cv.height);
+      pos.push(mx - l3.O[0], my - l3.O[1], (zb == null ? z : zb) + dz); uv.push(cx / cv.width, 1 - cy / cv.height);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -249,12 +250,12 @@ async function l3sBuildGround() {
     const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
     if ("encoding" in tex) tex.encoding = THREE.sRGBEncoding;
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 - order, polygonOffsetUnits: -1 - order }));
-    m.userData.noHit = true; m.raycast = () => {}; m.renderOrder = 1 + order;
+    m.userData.noHit = true; m.raycast = () => {}; m.renderOrder = 1 + order; if (zb != null) { m.userData.orthoZ = true; m.userData.zBaked = zb; m.userData.orthoCompId = orec ? orec.id : null; }
     grp.add(m);
   };
   if (ortho) await l3sOrthoFull(grp, z, seq);   // hela ortofotot (inte bara det som ryms på ritningens blad)
   if (seq !== l3s.seq) return;
-  add(cvOrtho, 0.005, 0);
+  add(cvOrtho, 0.005, 0, zOrtho);
   add(cvOver, 0.015, 1);
   l3Render();
 }
@@ -279,7 +280,7 @@ function l3sHtml(row, eye) {
   const keyRow = (k, depth) => {
     if (k === "pdf") return ""; // ritningen har egen rad (Underlag)
     const on = !!ls(k).visible, cad = k.startsWith("cad:") ? siteItems.find(x => "cad:" + x.id === k) : null, open = cad && l3s.open.has(k);
-    let h = `<div class="v3-lr ${depth ? "v3-lr-sub" : ""}"><button type="button" class="v3-eye ${on ? "on" : ""}" data-l3s="${esc(k)}" title="${on ? "Släck" : "Tänd"}">${eye(on)}</button><span class="v3-lr-n" title="${esc(l3sName(k))}">${esc(l3sName(k))}</span>${!cad ? `<button type="button" class="v3-lr-zoom" data-l3s-zoomany="1" title="Zooma till planens yta">${L3_ICO.focus}</button>` : ""}${cad ? `<button type="button" class="v3-lr-x" data-l3s-open="${esc(k)}" aria-expanded="${!!open}" title="CAD-lagren i ritningen">${cad.layers.length} lager ${open ? "▴" : "▾"}</button><button type="button" class="v3-lr-zoom" data-l3s-zoom="${esc(cad.id)}" title="Zooma till ritningen">${L3_ICO.focus}</button>${typeof l3dStart === "function" ? `<button type="button" class="v3-lr-zoom" data-l3s-edit="${esc(cad.id)}" title="Redigera DXF:en – välj, flytta, ta bort och rita linjer">${L3_ICO.edit}</button>` : ""}<button type="button" class="v3-lr-zoom v3-lr-del" data-l3s-del="${esc(cad.id)}" title="Ta bort den inlästa ritningen (DXF/DWG) från lägesplanen – originalfilen i Trimble Connect rörs inte">${L3_ICO.trash}</button>` : ""}</div>`;
+    let h = `<div class="v3-lr ${depth ? "v3-lr-sub" : ""}"><button type="button" class="v3-eye ${on ? "on" : ""}" data-l3s="${esc(k)}" title="${on ? "Släck" : "Tänd"}">${eye(on)}</button><span class="v3-lr-n" title="${esc(l3sName(k))}">${esc(l3sName(k))}</span>${!cad ? `<button type="button" class="v3-lr-zoom" data-l3s-zoomany="1" title="Zooma till planens yta">${L3_ICO.focus}</button>` : ""}${k.startsWith("ortho:") ? `<button type="button" class="v3-lr-zoom" data-l3s-oz="${esc(k.slice(6))}" title="Höjd (z) i 3D för ortofotot${(() => { const o = siteItems.find(x => "ortho:" + x.id === k); return o && Number.isFinite(o.zAbs) ? " – nu " + o.zAbs + " m ö.h." : ""; })()}">↕</button>` : ""}${cad ? `<button type="button" class="v3-lr-x" data-l3s-open="${esc(k)}" aria-expanded="${!!open}" title="CAD-lagren i ritningen">${cad.layers.length} lager ${open ? "▴" : "▾"}</button><button type="button" class="v3-lr-zoom" data-l3s-zoom="${esc(cad.id)}" title="Zooma till ritningen">${L3_ICO.focus}</button>${typeof l3dStart === "function" ? `<button type="button" class="v3-lr-zoom" data-l3s-edit="${esc(cad.id)}" title="Redigera DXF:en – välj, flytta, ta bort och rita linjer">${L3_ICO.edit}</button>` : ""}<button type="button" class="v3-lr-zoom v3-lr-del" data-l3s-del="${esc(cad.id)}" title="Ta bort den inlästa ritningen (DXF/DWG) från lägesplanen – originalfilen i Trimble Connect rörs inte">${L3_ICO.trash}</button>` : ""}</div>`;
     if (open) h += cad.layers.map(l => { const lk = `cadl:${cad.id}:${l.name}`, lon = !!ls(lk).visible; return `<div class="v3-lr v3-lr-sub2 v3-lr-pick ${typeof l3ly !== "undefined" && l3ly.sel === "2|" + cad.id + "|" + l.name ? "v3-lr-pcsel" : ""}${typeof l3d !== "undefined" && l3d.rec && l3d.rec.id === cad.id && l3d.hiLayers && l3d.hiLayers.has(l.name) ? " dxsel v3-lr-pcsel" : ""}" data-l3s-pick="${esc(cad.id + "|" + l.name)}" title="Klicka för att markera lagret i modellen"><button type="button" class="v3-eye ${lon ? "on" : ""}" data-l3s="${esc(lk)}">${eye(lon)}</button><label class="v3-lr-dot v3-lr-dotc" style="background:${esc(cadLayerColor(cad, l.name, l.color))}" title="Klicka för att byta färg på lagret (gäller alla DXF-ritningar med lagret)"><input type="color" value="${/^#[0-9a-f]{6}$/i.test(cadLayerColor(cad, l.name, l.color)) ? esc(cadLayerColor(cad, l.name, l.color)) : "#000000"}" data-l3s-col="${esc(l.name)}" /></label><span class="v3-lr-n" title="${esc(l.name)}">${esc(l.name)}</span><em class="v3-lr-k">${l.n || ""}</em></div>`; }).join("");
     return h;
   };
@@ -299,6 +300,7 @@ function l3sHtml(row, eye) {
 }
 function l3sBind(host) {
   host.querySelectorAll("[data-l3s]").forEach(b => { b.onclick = () => { const k = b.dataset.l3s; setLayersVisible([k], !ls(k).visible); l3sRefresh(0); l3LayersRender(); }; });
+  host.querySelectorAll("[data-l3s-oz]").forEach(b => { b.onclick = e => { e.stopPropagation(); if (typeof l3orthoZOpen === "function") l3orthoZOpen(b.dataset.l3sOz); }; });
   host.querySelectorAll("[data-l3s-col]").forEach(i => { let t = 0; const nm = i.dataset.l3sCol; i.oninput = () => { i.parentNode.style.background = i.value; clearTimeout(t); t = setTimeout(async () => { await setCadColor(nm, i.value); if (typeof l3d !== "undefined" && l3d.rec) l3dRebuild(); l3sRefresh(0); }, 150); }; ["click", "pointerdown"].forEach(ev => i.addEventListener(ev, e => e.stopPropagation())); });
   host.querySelectorAll("[data-l3s-pick]").forEach(r => { r.style.cursor = "pointer"; r.onclick = e => { if (e.target.closest("button,input")) return; if (typeof l3lySelectCad === "function") l3lySelectCad(r.dataset.l3sPick, false); }; });
   host.querySelectorAll("[data-l3s-folder]").forEach(b => { b.onclick = () => { const e = layerDisplayEntries().find(x => x.folder && x.folder.id === b.dataset.l3sFolder); if (!e) return; const kids = e.kids.filter(k => k !== "pdf"); setLayersVisible(kids, !kids.some(k => ls(k).visible)); l3sRefresh(0); l3LayersRender(); }; });
