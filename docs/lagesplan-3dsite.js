@@ -197,6 +197,26 @@ function l3sTextMeshes(list, z, opacity = 1) {
 }
 
 /* ---- Övriga 2D-lager som bild på marken ------------------------------------------------------- */
+/* Ortofotot i hela sin utsträckning (Victor 2026-11-30: "orthofotot klipps i 3D-vyn"): ritningssammansättningen nedan är begränsad till PDF-bladet, så fotot läggs även som en
+   egen georefererad yta (bildens världsfil) lite under den. Inom bladet syns samma foto med ritningen över. */
+async function l3sOrthoFull(grp, z, seq) {
+  if (typeof orthosByDate !== "function" || typeof ensureOrthoImage !== "function") return;
+  const maxT = (l3.renderer && l3.renderer.capabilities && l3.renderer.capabilities.maxTextureSize) || 4096;
+  let order = 0;
+  for (const o of orthosByDate().filter(x => ls("ortho:" + x.id).visible)) {
+    let im; try { im = await ensureOrthoImage(o); } catch (e) { continue; } if (seq !== l3s.seq) return; if (!im || !o.world) continue;
+    const w = o.world, W = o.width || im.naturalWidth || im.width, H = o.height || im.naturalHeight || im.height;
+    let src = im; const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    if (iw > maxT || ih > maxT) { const k = maxT / Math.max(iw, ih), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.floor(iw * k)); cv.height = Math.max(1, Math.floor(ih * k)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); src = cv; }
+    const pos = [], uv = [];
+    [[0, H, 0, 0], [W, H, 1, 0], [W, 0, 1, 1], [0, 0, 0, 1]].forEach(([px, py, u, v]) => { pos.push(w.C + w.A * px + w.B * py - l3.O[0], w.F + w.D * px + w.E * py - l3.O[1], z + 0.002); uv.push(u, v); });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const tex = new THREE.Texture(src); tex.needsUpdate = true; tex.anisotropy = 8; if ("encoding" in tex) tex.encoding = THREE.sRGBEncoding;
+    const op = typeof layerOpacity === "function" ? layerOpacity("ortho:" + o.id) : 1;
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: op < 1, opacity: op, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }));
+    m.userData.noHit = true; m.userData.orthoFull = o.id; m.raycast = () => {}; m.renderOrder = 0.5 + order++ * 0.01; grp.add(m);
+  }
+}
 async function l3sBuildGround() {
   if (!l3 || !page || !plan || !plan.calib || typeof composeImage !== "function") return;
   const seq = ++l3s.seq, grp = l3sGroup("ground2d");
@@ -232,6 +252,8 @@ async function l3sBuildGround() {
     m.userData.noHit = true; m.raycast = () => {}; m.renderOrder = 1 + order;
     grp.add(m);
   };
+  if (ortho) await l3sOrthoFull(grp, z, seq);   // hela ortofotot (inte bara det som ryms på ritningens blad)
+  if (seq !== l3s.seq) return;
   add(cvOrtho, 0.005, 0);
   add(cvOver, 0.015, 1);
   l3Render();
