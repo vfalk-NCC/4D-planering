@@ -197,6 +197,9 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     await page.keyboard.press('Control+z'); if (await page.evaluate(() => cde.texts.find(x => x.id === window.__tid).del)) fail('Ångra tar tillbaka texten');
     await page.evaluate(() => { const i = cde.texts.findIndex(x => x.id === window.__tid); cde.texts.splice(i, 1); cde.sel = new Set(); cde.undo = []; cde.redo = []; cde.ver++; cdeRefresh(); });
     console.log('OK: texter markeras (klick, ruta), flyttas, vrids, tas bort och ångras'); }
+  // Lagrets färg i listan byter färg på linjerna i redigeringsvyn direkt
+  { const r = await page.evaluate(async () => { const before = [...cdeBuildPaths().keys()]; await setCadColor('AXLAR', '#12ab34'); await new Promise(r => setTimeout(r, 300)); const after = [...cdeBuildPaths().keys()]; await setCadColor('AXLAR', null); return { before, after }; });
+    console.log('lagerfärg 2D', JSON.stringify(r)); if (!r.after.includes('#12ab34') || r.before.includes('#12ab34')) fail('Ny lagerfärg syns direkt i redigeringsvyn: ' + JSON.stringify(r)); }
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);

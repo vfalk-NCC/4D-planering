@@ -179,7 +179,7 @@ window.addEventListener("mouseup", e => {
 });
 /* ---- Ritning ---------------------------------------------------------------------------------------------------- */
 function cdeBuildPaths() {
-  const lsig = cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0)).join("") + [...cde.newLayers.keys()].join(",");   // släckta/tända lager bygger om banorna
+  const lsig = cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0) + cdeLayerColor(l.name, l.color)).join("") + [...cde.newLayers.keys()].join(",");   // lagrens synlighet och färg   // släckta/tända lager bygger om banorna
   if (cde.paths && cde.pathVer === cde.ver && cde.pathSig === lsig) return cde.paths;
   const by = new Map(), names = cde.rec.layers.map(l => l.name);
   cde.ents.forEach(e => { if (e.del || cde.sel.has(e.id) || !cde.layerOn(e.layer)) return; const col = cdeLayerColor(e.layer, e.color); let p = by.get(col); if (!p) by.set(col, p = new Path2D());
@@ -334,7 +334,7 @@ document.addEventListener("click", e => {
 }, true);
 
 /* Släckta/tända lager syns direkt när man klickar i bocken (Victor 2026-11-30): ritar om redigeringsbanorna utan att man behöver trycka i bilden. */
-const cdeLaySig = () => cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0)).join("") + "|" + ls("cad:" + cde.rec.id).visible;
+const cdeLaySig = () => cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0) + cdeLayerColor(l.name, l.color)).join("") + "|" + ls("cad:" + cde.rec.id).visible;
 function cdeLayerSync() {
   if (!cde.rec) return; const sig = cdeLaySig(); if (sig === cde.laySig) return; cde.laySig = sig;
   cde.ver++; if (typeof renderCad === "function") renderCad(); if (typeof renderZones === "function") renderZones();
