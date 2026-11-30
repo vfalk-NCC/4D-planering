@@ -72,6 +72,17 @@ const PORT = 9047;
     if (vec.items.join() !== 'S:#000000,F:#e5e5e5,T:#000000'.replace('S:', vec.items[0].slice(0, 2)) && !(vec.items[0].endsWith('#000000') && vec.items[2].endsWith('#000000') && /#e[0-9a-f]{5}/.test(vec.items[1]))) fail('Inspelaren i svartvitt: ' + JSON.stringify(vec.items));
     if (vec.calls[0].slice(1).join() !== '0,0,0' || vec.calls[2].slice(1).join() !== '0,0,0' || vec.calls[1][1] < 200) fail('jsPDF-anrop i svartvitt: ' + JSON.stringify(vec.calls));
     console.log('OK: PDF-vektorerna och jsPDF-anropen följer färgläget ' + JSON.stringify(vec.items));
+    // Snabbexporten (Bild/PDF A3 i Export-fliken) följer sitt eget färgläge
+    const ex = await page.evaluate(() => {
+      const seen = []; const orig = composeImage; composeImage = function () { seen.push(window.prColorMode || 'color'); return document.createElement('canvas'); };
+      const out = {};
+      document.querySelector('#expColorSeg [data-m="bw"]').click(); out.stored = prExportMode(); out.on = document.querySelector('#expColorSeg .on').dataset.m;
+      exportPng(); out.bw = seen.pop(); out.after = window.prColorMode || 'color';
+      document.querySelector('#expColorSeg [data-m="color"]').click(); exportPng(); out.color = seen.pop();
+      composeImage = orig; return out;
+    });
+    if (ex.stored !== 'bw' || ex.on !== 'bw' || ex.bw !== 'bw' || ex.after !== 'color' || ex.color !== 'color') fail('Färgläge för snabbexporten: ' + JSON.stringify(ex));
+    console.log('OK: Bild (PNG) i Export-fliken följer valt färgläge ' + JSON.stringify(ex));
     await page.evaluate(() => { pr.dirty = false; closePrint(); });
     if (errors.length) fail('Sidfel: ' + errors.join(' | '));
     console.log('ALLA TESTER OK');

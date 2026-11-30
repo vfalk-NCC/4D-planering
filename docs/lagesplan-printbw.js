@@ -137,7 +137,14 @@
     document.querySelectorAll("#prColorSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   }
 
+  /* Snabbexporten (Bild/PDF A3 i Export-fliken): eget val, kommer ihåg i webbläsaren */
+  const EXP_KEY = "lagesplan-export-color";
+  window.prExportMode = () => { try { const v = localStorage.getItem(EXP_KEY); return MODES.some(x => x[0] === v) ? v : "color"; } catch (e) { return "color"; } };
+  function expSync() { const m = window.prExportMode(); document.querySelectorAll("#expColorSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m)); }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#expColorSeg button"); if (!b) return; try { localStorage.setItem(EXP_KEY, b.dataset.m); } catch (er) {} expSync(); });
+
   window.addEventListener("load", () => {
+    expSync();
     const wrapSync = name => { const o = window[name]; if (typeof o !== "function") return; window[name] = function (...a) { return withModeSync(o, this, a); }; };
     const wrapAsync = name => { const o = window[name]; if (typeof o !== "function") return; window[name] = function (...a) { return withMode(o, this, a); }; };
     ["drawElement", "drawFrame"].forEach(wrapSync);

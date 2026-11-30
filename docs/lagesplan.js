@@ -1949,7 +1949,9 @@ function downloadBlob(blob, name) {
 }
 function exportPng() {
   if (!viewport) return;
-  composeImage().toBlob(blob => downloadBlob(blob, `Lägesplan ${plan.name} ${$("dateInput").value}.png`), "image/png");
+  const prevCm = window.prColorMode; window.prColorMode = typeof prExportMode === "function" ? prExportMode() : "color";   // Färgläge (lagesplan-printbw.js)
+  let cv; try { cv = composeImage(); } finally { window.prColorMode = prevCm; }
+  cv.toBlob(blob => downloadBlob(blob, `Lägesplan ${plan.name} ${$("dateInput").value}.png`), "image/png");
 }
 
 // ---------------------------------------------------------------------

@@ -587,10 +587,12 @@ async function recordZip() {
 async function exportPdfA3() {
   if (!viewport) return;
   setBusy("Skapar PDF…");
+  const prevCm = window.prColorMode; window.prColorMode = typeof prExportMode === "function" ? prExportMode() : "color";   // Färgläge för snabbexporten (lagesplan-printbw.js)
   try {
     await loadScript(JSPDF_URL);
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a3" });
+    if (typeof prCmDoc === "function") prCmDoc(doc);
     const W = 420, H = 297, M = 12;
     let vec = null;
     if (typeof vecBegin === "function" && pdfVectorWanted()) { try { vec = await vecBegin(doc); } catch (e) { vec = null; } }
@@ -632,6 +634,7 @@ async function exportPdfA3() {
   } catch (e) {
     alert("Kunde inte skapa PDF: " + e.message);
   } finally {
+    window.prColorMode = prevCm;
     setBusy("");
   }
 }
