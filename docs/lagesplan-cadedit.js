@@ -28,13 +28,13 @@ async function cdeStart(id) {
     (gr.texts || []).forEach(t => cde.texts.push({ layer, color: gr.c, x: g.origin[0] + t[0] / 1000, y: g.origin[1] + t[1] / 1000, h: t[2] / 1000, rot: t[3] || 0, s: String(t[4] || ""), al: t[5] || "lb" }));
   });
   cde.rec = rec; cde.ox = g.origin[0]; cde.oy = g.origin[1];
-  cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
+  document.body.classList.add("cde-on"); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
   setSaveStatus(`✎ Redigerar ${rec.name}: tryck på en linje för att markera, dra en ruta för flera. Originalet ändras inte förrän du sparar som ny DXF.`);
 }
 async function cdeEnd(force) {
   if (!cde.rec) return true;
   if (!force && cde.dirty && !(await uiConfirm(`Avsluta redigeringen av ${cde.rec.name} utan att spara? Ändringarna försvinner (originalet är orört).`, { ok: "Avsluta utan att spara" }))) return false;
-  cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
+  document.body.classList.remove("cde-on"); cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
   cde.rec = null; cde.ents = []; cde.texts = []; cde.sel = new Set(); cde.paths = null; cde.dirty = false; cde.drag = null; cde.box = null; cde.drawPts = null; cde.hiLayers = new Set(); cde.hiSig = ""; if (typeof renderLayerPanel === "function") try { renderLayerPanel(); } catch (e) { /* */ }
   if (cde.bar) { cde.bar.remove(); cde.bar = null; } if (cde.keyH) { window.removeEventListener("keydown", cde.keyH, true); cde.keyH = null; }
   renderCad(); if (typeof renderZones === "function") renderZones();

@@ -47,6 +47,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.evaluate(() => cdeStart('c1')); await page.waitForSelector('#cdeBar');
   const st0 = await page.evaluate(() => ({ n: cde.ents.length, hidden: cdeActive() === 'c1' }));
   if (st0.n !== 3 || !st0.hidden) fail('Redigeringen ska läsa in två linjer: ' + JSON.stringify(st0));
+  { const cu = await page.evaluate(() => getComputedStyle(document.getElementById('viewport')).cursor); if (cu !== 'default') fail('Pil (inte hand) i redigeringsläget: ' + cu); }
   // 1) Markera den korta linjen (mått, 2 m) med ett klick
   const [mx, my] = await scr(6512351, 150121);
   await page.mouse.click(mx, my); await page.waitForTimeout(100);
@@ -173,6 +174,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   if (!/AXLAR/.test(res.text) || !/POLYLINE|LWPOLYLINE/.test(res.text)) fail('DXF-texten ska innehålla linjerna');
   console.log('OK: sparad som ny DXF (nytt lager, originalet släckt)', JSON.stringify(res.up));
   if (errors.length) fail('Sidfel: ' + errors.join(' | '));
+  { const cu2 = await page.evaluate(() => getComputedStyle(document.getElementById('viewport')).cursor); if (cu2 !== 'grab') fail('Handen tillbaka efter redigeringen: ' + cu2); }
   console.log('OK test_lagesplan_cadedit');
   await browser.close(); server.close();
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });
