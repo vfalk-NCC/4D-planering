@@ -155,5 +155,8 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   // Släcka/tända lager under redigeringen: redigeringsnätet byggs om
   const tg = await page.evaluate(async () => { const cnt = () => l3d.mesh.geometry.attributes.position ? l3d.mesh.geometry.attributes.position.count : 0, wait = ms => new Promise(r => setTimeout(r, ms)); l3Render(); await wait(300); const n0 = cnt(); ls('cadl:c1:AXLAR').visible = false; l3Render(); await wait(400); const nOff = cnt(); ls('cadl:c1:AXLAR').visible = true; l3Render(); await wait(400); return { n0, nOff, nOn: cnt() }; });
   console.log('3D släck/tänd', JSON.stringify(tg)); if (!(tg.nOff < tg.n0) || tg.nOn !== tg.n0) fail('Släckt lager försvinner ur redigeringsnätet och kommer tillbaka: ' + JSON.stringify(tg));
+  // Färgrutan framför lagret i lagerlistan byter lagrets färg
+  const cc = await page.evaluate(async () => { l3s.open.add('cad:c1'); l3LayersRender(); const i = document.querySelector('[data-l3s-col="AXLAR"]') || document.querySelector('[data-lycadcol$="|AXLAR"]'); if (!i) return { err: 'ingen färgruta', n: document.querySelectorAll('.v3-lr-pick').length }; const kind = i.hasAttribute('data-l3s-col') ? 'dot' : 'mlay'; i.value = '#12ab34'; i.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 700)); const rec = cads().find(r => r.id === 'c1'); return { kind, col: cadLayerColor(rec, 'AXLAR', '#ff0000') }; });
+  console.log('lagerfärg', JSON.stringify(cc)); if (cc.err || cc.col.toLowerCase() !== '#12ab34') fail('Färgrutan byter lagrets färg: ' + JSON.stringify(cc));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3ddxfhi');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });
