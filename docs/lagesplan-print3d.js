@@ -304,6 +304,8 @@ function p3dLiveHtml(el) {
     ${L.chosen ? `<label class="check"><input type="checkbox" id="prV3Follow" checked /> Följ vyn (uppdateras när den sparas om i 3D)</label>` : ""}
     <div class="row" style="gap:6px;margin-top:8px;flex-wrap:nowrap;"><span id="p3dScale" class="hint" style="white-space:nowrap;"></span></div>
     ${ortho ? `<label style="margin-top:6px;">Skala 1 :</label><div class="row" style="flex-wrap:nowrap;gap:6px;"><input type="number" id="prV3Scale" min="1" step="1" value="${p3dScaleOfZoom(l3.camera.zoom, el) || ""}" style="width:90px;" /><select id="prV3ScaleSel"><option value="">Välj…</option>${(typeof PRINT_SCALES !== "undefined" ? PRINT_SCALES : [50, 100, 200, 500, 1000]).map(n => `<option value="${n}">1:${n}</option>`).join("")}</select></div>` : ""}
+    ${!ortho ? `<label style="margin-top:6px;">Skala 1 :</label><div class="row" style="flex-wrap:nowrap;gap:6px;"><select id="prV3ScaleSel" title="Gör om vyn till parallellprojektion (ortho) med vald skala"><option value="">Välj skala…</option>${(typeof PRINT_SCALES !== "undefined" ? PRINT_SCALES : [50, 100, 200, 500, 1000]).map(n => `<option value="${n}">1:${n}</option>`).join("")}</select></div>` : ""}
+    ${typeof p3dGridHtml === "function" ? p3dGridHtml() : ""}
     <div class="row" style="gap:6px;margin-top:8px;"><button type="button" id="prV3Proj">${ortho ? "Perspektiv" : "Parallell (ortho)"}</button><button type="button" id="prV3Face" title="Klicka på en yta i bilden – vyn riktas vinkelrätt mot den (parallellprojektion), t.ex. för en sektionsvy">⟂ Rikta mot yta</button></div>
     <label class="check"><input type="checkbox" id="prV3CutOn" checked /> Snitt i ytan vid Rikta mot yta</label>
     ${p3dCutHtml(el, null)}</div>`;
@@ -326,7 +328,7 @@ function p3dPropsHtmlMore(el, chk, views, v, ref) {
     ${ref ? `<label class="check"><input type="checkbox" id="prV3Follow" checked /> Följ vyn (uppdateras när den sparas om i 3D)</label>` : ""}
     ${v && v.ortho ? `<label style="margin-top:8px;">Skala</label><div class="row" style="flex-wrap:nowrap;gap:6px;"><span>1 :</span><input type="number" id="prV3Scale" min="1" step="1" value="${p3dScaleOf(el) || ""}" style="width:90px;"${el.locked ? " disabled" : ""} title="Skalan på det som syns i bilden (vid bladets format). Ändrar zoomen i vyn." /><select id="prV3ScaleSel" title="Vanliga skalor"><option value="">Välj…</option>${(typeof PRINT_SCALES !== "undefined" ? PRINT_SCALES : [50, 100, 200, 500, 1000]).map(n => `<option value="${n}">1:${n}</option>`).join("")}</select></div>
       ${chk("showScale", "Visa skalan på bilden")}`
-      : `<div class="hint" style="margin-top:8px;">Skala: perspektivvyer har ingen skala. Välj parallellprojektion (ortho) i 3D-editorn för att kunna ställa in och läsa skalan.</div>`}`}
+      : `<label style="margin-top:8px;">Skala</label><div class="row" style="flex-wrap:nowrap;gap:6px;"><select id="prV3ScaleSel"${el.locked ? " disabled" : ""} title="Perspektivvyn görs om till parallellprojektion (ortho) med samma riktning och mittpunkt"><option value="">Perspektiv – välj skala…</option>${(typeof PRINT_SCALES !== "undefined" ? PRINT_SCALES : [50, 100, 200, 500, 1000]).map(n => `<option value="${n}">1:${n}</option>`).join("")}</select></div>`}`}
     ${live ? chk("showScale", "Visa skalan på bilden") : ""}
     <label style="margin-top:8px;">Datum</label>
     <div class="row" style="flex-wrap:nowrap;gap:6px;"><select id="prV3DateMode"><option value=""${el.date ? "" : " selected"}>Som i lägesplanen</option><option value="own"${el.date ? " selected" : ""}>Eget datum</option></select>${el.date ? `<input type="date" id="prV3Date" value="${escHtml(el.date)}" />` : ""}</div>
@@ -368,11 +370,12 @@ function p3dPropsBind(el) {
   if (g("prV3Date")) g("prV3Date").onchange = e => { if (!e.target.value) return; pushUndo(); el.date = e.target.value; p3d.cache.delete(el.id); p3d.pend.delete(el.id); if (p3d.live) p3dLiveRefresh(); drawPrintPage(); };
   const setScale = n => {
     n = Math.round(Number(n)); if (!(n > 0)) return;
-    if (p3d.live && p3d.live.el === el) { if (l3.camera.isOrthographicCamera) { l3.camera.zoom = p3dZoomOfScale(n, el); l3.camera.updateProjectionMatrix(); l3.orbit.update(); l3Render(); p3d.live.sig = ""; } return; }
-    const v = p3dResolve(el); if (!v || !v.ortho) return;
-    pushUndo(); const c = JSON.parse(JSON.stringify(v)); c.zoom = p3dZoomOfScale(n, el); el.view = c; delete el.viewRef;
+    if (p3d.live && p3d.live.el === el) { if (!l3.camera.isOrthographicCamera) l3SetProjection(true); l3.camera.zoom = p3dZoomOfScale(n, el); l3.camera.updateProjectionMatrix(); l3.orbit.update(); l3Render(); p3d.live.sig = ""; renderPrintProps(); return; }
+    const v = p3dResolve(el); if (!v) return;
+    pushUndo(); const c = JSON.parse(JSON.stringify(v)); c.ortho = true; c.zoom = p3dZoomOfScale(n, el); el.view = c; delete el.viewRef;
     p3d.cache.delete(el.id); p3d.pend.delete(el.id); renderPrintProps(); drawPrintPage();
   };
+  if (typeof p3dGridBind === "function") p3dGridBind(el);
   if (g("prV3Scale")) g("prV3Scale").onchange = e => setScale(e.target.value);
   if (g("prV3ScaleSel")) g("prV3ScaleSel").onchange = e => setScale(e.target.value);
   if (g("prV3Follow") && !p3d.live) g("prV3Follow").onchange = e => { if (!e.target.checked) { pushUndo(); const v = p3dResolve(el); if (v) el.view = JSON.parse(JSON.stringify(v)); delete el.viewRef; renderPrintProps(); drawPrintPage(); } };
@@ -417,7 +420,7 @@ function p3dScaleLabel(ctx, lines, X, Ybottom, ku) {
 function p3dNorthAngle(el) {
   const v = p3dResolve(el); if (!v || typeof THREE === "undefined") return 0;
   const dir = new THREE.Vector3(v.t[0] - v.p[0], v.t[1] - v.p[1], v.t[2] - v.p[2]).normalize();
-  const up = Math.abs(dir.z) > 0.99 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+  const up = Math.abs(dir.z) > 0.99 && Math.hypot(dir.x, dir.y) < 1e-7 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);   // rakt uppifrån utan sidoförskjutning: norr uppåt; annars styr riktningen (rutnätsriktade planvyer)
   const right = new THREE.Vector3().crossVectors(dir, up).normalize(), upc = new THREE.Vector3().crossVectors(right, dir).normalize(), n = new THREE.Vector3(0, 1, 0);
   const sx = n.dot(right), sy = n.dot(upc);
   return Math.hypot(sx, sy) < 1e-3 ? 0 : Math.atan2(sx, sy);

@@ -74,6 +74,7 @@ function l3prPanel() {
     <div class="v3-gl-row"><span class="lbl">Storlek</span><div class="seg"><button type="button" data-prs="view" class="${l3pr.size === "view" ? "on" : ""}" title="Bilden får samma bildförhållande som 3D-vyn du ser nu">Som 3D-vyn</button><button type="button" data-prs="fill" class="${l3pr.size === "fill" ? "on" : ""}" title="Bilden fyller bladets ritningsyta – ramen visar vad som kommer med">Fyll bladet</button></div></div>
     <label class="v3-gl-sl"><span>Skala${cur.ortho && !l3pr.scale ? ` <b>≈ 1:${curScale}</b>` : ""}</span><select id="v3PrScale" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit"><option value="0" ${!l3pr.scale ? "selected" : ""}>${cur.ortho ? "Som i 3D-vyn" : "Som i 3D-vyn (perspektiv, ingen skala)"}</option>${L3PR_SCALES.map(n => `<option value="${n}" ${l3pr.scale === n ? "selected" : ""}>1:${n}</option>`).join("")}</select></label>
     ${l3pr.scale && !cur.ortho ? `<div class="v3-vq-note">Skala kräver parallellprojektion (ortho). Vyn läggs på bladet i ortho med samma riktning och mittpunkt.</div>` : ""}
+    <div class="v3-gl-sl" id="v3PrGridBox">${l3gridControlsHtml("v3Pr").replace('<label style="margin-top:8px;">Rikta efter rutnät</label>', '<span>Rikta efter rutnät</span>')}</div>
     <div class="v3-gl-row"><span>Vit bakgrund</span><button type="button" data-prsw="white" class="v3-gl-sw ${l3pr.white ? "on" : ""}" aria-pressed="${l3pr.white}"></button></div>
     ${l3pr.size === "fill" ? `<div class="v3-gl-row"><span>Visa ram i 3D</span><button type="button" data-prsw="frame" class="v3-gl-sw ${l3pr.frame ? "on" : ""}" aria-pressed="${l3pr.frame}"></button></div>` : ""}
     <div class="v3-vq-foot"><button type="button" class="primary" data-prb="go">${layoutOpen ? "Lägg till på öppet blad" : "Lägg på bladet"}</button><button type="button" data-prb="x" class="v3-gl-cancel">Avbryt</button></div>
@@ -81,6 +82,8 @@ function l3prPanel() {
   const q = a => el.querySelectorAll(a);
   el.querySelector("#v3PrTpl").onchange = e => { l3pr.tplId = e.target.value; l3prPanel(); l3prFrame(); };
   el.querySelector("#v3PrName").oninput = e => { l3pr.name = e.target.value; };
+  l3gridControlsBind("v3Pr", () => l3prPanel());
+  if (typeof l3gdLoad === "function" && !l3gd.loaded) l3gdLoad().then(() => { if (l3pr.open) l3prPanel(); });
   el.querySelector("#v3PrScale").onchange = e => { l3pr.scale = Number(e.target.value) || 0; l3prPanel(); };
   q("[data-prs]").forEach(b => { b.onclick = () => { l3pr.size = b.dataset.prs; l3prPanel(); l3prFrame(); }; });
   q("[data-prsw]").forEach(b => { b.onclick = () => { l3pr[b.dataset.prsw] = !l3pr[b.dataset.prsw]; l3prPanel(); l3prFrame(); }; });
@@ -113,3 +116,33 @@ async function l3prGo() {
 }
 
 window.addEventListener("load", () => { if (typeof closePrint !== "function") return; const orig = closePrint; closePrint = async function () { const r = await orig.apply(this, arguments); const m = document.getElementById("printModal"); if (m && m.classList.contains("hidden")) m.classList.remove("from3d"); try { if (typeof l3 !== "undefined" && l3 && l3.renderer && !document.getElementById("view3d").classList.contains("hidden")) { l3Resize(); l3Render(); } } catch (e) { /* */ } return r; }; });
+
+/* ---- Rikta vyn efter ett rutnät (Victor 2026-11-30: "rutnät", som i Tekla): planvy i parallellprojektion där rutnätets x-axel ligger vågrätt på bladet.
+   Rutnätets vridning (g.rot, grader moturs från x-axeln) ger riktningen; ↺/↻ vrider i steg om 90°. Kameran läggs rakt ovanför med en minimal förskjutning åt
+   rätt håll, så att "uppåt" i bilden blir rutnätets y-axel (samma sätt som standardvyn Uppifrån, där norr är uppåt). Norrpilen på bladet följer med. */
+const l3grid = { id: "", q: 0 };
+const l3gridList = () => (typeof l3gd !== "undefined" && l3gd.list ? l3gd.list : []);
+const l3gridName = (g, i) => g.name || `Rutnät ${i + 1}`;
+function l3AlignGrid(id, q) {
+  const g = l3gridList().find(x => x.id === id); if (!g || !l3 || !l3.camera) return false;
+  l3grid.id = id; l3grid.q = ((q % 4) + 4) % 4; const r = ((Number(g.rot) || 0) + 90 * l3grid.q) * Math.PI / 180;
+  l3StopFly(); if (!l3.camera.isOrthographicCamera) l3SetProjection(true);
+  const cam = l3.camera, tgt = l3.orbit.target.clone(), d = Math.max(50, cam.position.distanceTo(tgt)), dir = new THREE.Vector3(Math.sin(r) * 1e-4, -Math.cos(r) * 1e-4, 1).normalize();
+  cam.up.set(0, 0, 1); cam.position.copy(tgt).addScaledVector(dir, d); l3.orbit.update(); cam.updateProjectionMatrix(); l3Render();
+  l3Status(`Vyn är riktad efter rutnätet "${l3gridName(g, l3gridList().indexOf(g))}" (${Math.round(((Number(g.rot) || 0) + 90 * l3grid.q) % 360)}°).`);
+  return true;
+}
+function l3gridControlsHtml(idp) {
+  const L = l3gridList(), esc = typeof escHtml === "function" ? escHtml : x => String(x);
+  if (!L.length) return `<div class="hint" style="margin-top:8px;">Rikta efter rutnät: inga rutnät i projektet ännu. Skapa ett under <b>Rutnät</b> i 3D-editorn.</div>`;
+  return `<label style="margin-top:8px;">Rikta efter rutnät</label><div class="row" style="flex-wrap:nowrap;gap:6px;"><select id="${idp}Grid" style="flex:1;min-width:0;" title="Planvy där rutnätets x-axel ligger vågrätt på bladet"><option value="">Välj rutnät…</option>${L.map((g, i) => `<option value="${esc(g.id)}" ${l3grid.id === g.id ? "selected" : ""}>${esc(l3gridName(g, i))} (${Math.round(Number(g.rot) || 0)}°)</option>`).join("")}</select><button type="button" id="${idp}GridL" title="Vrid vyn 90° åt vänster" ${l3grid.id ? "" : "disabled"}>↺</button><button type="button" id="${idp}GridR" title="Vrid vyn 90° åt höger" ${l3grid.id ? "" : "disabled"}>↻</button></div>`;
+}
+function l3gridControlsBind(idp, after) {
+  const g = id => document.getElementById(id), done = () => { if (after) after(); };
+  if (g(idp + "Grid")) g(idp + "Grid").onchange = e => { if (e.target.value) { l3AlignGrid(e.target.value, 0); done(); } };
+  if (g(idp + "GridL")) g(idp + "GridL").onclick = () => { if (l3grid.id) { l3AlignGrid(l3grid.id, l3grid.q - 1); done(); } };
+  if (g(idp + "GridR")) g(idp + "GridR").onclick = () => { if (l3grid.id) { l3AlignGrid(l3grid.id, l3grid.q + 1); done(); } };
+}
+/* I layoutens "Ställ in vyn" (lagesplan-print3d.js). */
+function p3dGridHtml() { if (typeof l3gdLoad === "function" && !l3gd.loaded) l3gdLoad().then(() => { if (typeof renderPrintProps === "function" && typeof p3d !== "undefined" && p3d.live) { p3d.live.sig = ""; renderPrintProps(); } }); return l3gridControlsHtml("prV3"); }
+function p3dGridBind() { l3gridControlsBind("prV3", () => { if (p3d.live) { p3d.live.sig = ""; renderPrintProps(); } }); }

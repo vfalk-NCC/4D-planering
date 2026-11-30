@@ -75,8 +75,36 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const rr = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'), sv = l3SavedViews().find(v => v.name === 'Test-vy'); return { n: pr.tpl.elements.length, hasMap: pr.tpl.elements.some(x => x.type === 'map'), el: e && { w: Math.round(e.w), h: Math.round(e.h), viewRef: e.viewRef, bg: e.bg3d, hasView: !!e.view, p: e.view && e.view.p.length }, saved: !!sv, sel: pr.sels.length, panel: !!document.getElementById('v3PrintPanel'), frame: !!document.getElementById('v3PrFrame') }; });
   console.log('till utskrift', JSON.stringify(rr));
   if (!rr.el || rr.el.viewRef !== 'Test-vy' || rr.el.bg !== 'white' || !rr.el.hasView || !rr.saved || rr.hasMap || rr.panel || rr.frame) fail('3D-vy-elementet ligger på bladet och vyn är sparad: ' + JSON.stringify(rr));
+  /*GRID*/
   { const sc = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'), sv = l3SavedViews().find(v => v.name === 'Test-vy'); return { ortho: e.view.ortho, scale: e.view.ortho ? Math.round(L3_ORTHO_H / e.view.zoom * 1000 / e.h) : null, saved: sv && sv.ortho, shown: p3dScaleOf(e) }; }); console.log('skala', JSON.stringify(sc)); if (!sc.ortho || !sc.saved || sc.scale !== 200 || sc.shown !== 200) fail('Vald skala 1:200 ger ortho med rätt zoom (även i den sparade vyn): ' + JSON.stringify(sc)); }
   const asp = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d'); return e.w / e.h; }); if (asp < 1 || asp > 3) fail('Bildförhållande från 3D-vyn: ' + asp);
+  await page.evaluate(async () => { pr.dirty = false; await closePrint(); }); await page.waitForTimeout(300);
+  // Rikta efter rutnät: planvy (ortho) där rutnätets x-axel ligger vågrätt på skärmen; ↻ vrider 90°
+  await page.evaluate(() => { l3gd.loaded = true; l3gd.list = [{ ...l3gdDef(), id: 'g1', name: 'Axlar', rot: 30, x: window.__lo[0], y: window.__lo[1] }]; if (l3pr.open) l3prPanel(); });
+  await page.evaluate(() => { l3prOpen(); }); await page.waitForSelector('#v3PrGrid');
+  await page.selectOption('#v3PrGrid', 'g1'); await page.waitForTimeout(200);
+  const gr = await page.evaluate(() => { const lo = window.__lo, O = l3.O, rr = 30 * Math.PI / 180, a = new THREE.Vector3(lo[0] - O[0], lo[1] - O[1], lo[2] - O[2]), b = a.clone().add(new THREE.Vector3(Math.cos(rr) * 10, Math.sin(rr) * 10, 0)); l3.camera.updateMatrixWorld(); const sa = l3ToScreen(a), sb = l3ToScreen(b); return { ortho: l3.camera.isOrthographicCamera, dy: sb.y - sa.y, dx: sb.x - sa.x, down: l3.camera.position.z > 100 }; });
+  console.log('rutnät', JSON.stringify(gr)); if (!gr.ortho || Math.abs(gr.dy) > 0.5 || Math.abs(gr.dx) < 5) fail('Rutnätets x-axel ligger vågrätt i vyn: ' + JSON.stringify(gr));
+  await page.click('#v3PrGridR'); await page.waitForTimeout(200);
+  const gr2 = await page.evaluate(() => { const lo = window.__lo, O = l3.O, rr = 120 * Math.PI / 180, a = new THREE.Vector3(lo[0] - O[0], lo[1] - O[1], lo[2] - O[2]), b = a.clone().add(new THREE.Vector3(Math.cos(rr) * 10, Math.sin(rr) * 10, 0)); const sa = l3ToScreen(a), sb = l3ToScreen(b); return { dy: sb.y - sa.y, dx: sb.x - sa.x }; });
+  if (Math.abs(gr2.dy) > 0.5) fail('↻ vrider vyn 90° (rutnätets y-axel vågrät): ' + JSON.stringify(gr2));
+  await page.click('#v3PrGridL'); await page.waitForTimeout(100); await page.evaluate(() => l3prClose());
+  // När vyn läggs på bladet följer norrpilen med riktningen
+  await page.evaluate(() => { l3prOpen(); }); await page.waitForSelector('#v3PrName'); await page.fill('#v3PrName', 'Rutnätsvy'); await page.click('[data-prb="go"]'); await page.waitForFunction(() => typeof pr !== 'undefined' && pr && pr.tpl.elements.some(e => e.type === 'view3d' && e.viewRef === 'Rutnätsvy'), null, { timeout: 15000 });
+  const na = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.viewRef === 'Rutnätsvy'); return { a: p3dNorthAngle(e) * 180 / Math.PI }; });
+  console.log('norrpil', JSON.stringify(na)); if (Math.abs(Math.abs(na.a) - 30) > 1.5) fail('Norrpilen följer rutnätsriktningen (≈30°): ' + JSON.stringify(na));
+  // Skala efteråt på en perspektivvy i layouten: görs om till ortho med vald skala
+  await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.viewRef === 'Rutnätsvy'); const v = JSON.parse(JSON.stringify(p3dResolve(e))); v.ortho = false; e.view = v; delete e.viewRef; setSel([e.id]); renderPrintProps(); });
+  await page.waitForSelector('#prV3ScaleSel'); await page.selectOption('#prV3ScaleSel', '200'); await page.waitForTimeout(200);
+  const ps = await page.evaluate(() => { const e = pr.tpl.elements.find(x => x.type === 'view3d' && !x.viewRef); return { ortho: e.view.ortho, shown: p3dScaleOf(e) }; });
+  console.log('skala efteråt', JSON.stringify(ps)); if (!ps.ortho || ps.shown !== 200) fail('Skala efteråt på perspektivvy: ' + JSON.stringify(ps));
+  // Samma rutnätsval i layoutens "Ställ in vyn" (live): kamerans vy riktas, vyn sparas på elementet vid Klar
+  await page.evaluate(async () => { const e = pr.tpl.elements.find(x => x.type === 'view3d' && !x.viewRef); setSel([e.id]); await p3dPick(e); });
+  await page.waitForSelector('#prV3Grid', { timeout: 8000 }); await page.selectOption('#prV3Grid', 'g1'); await page.waitForTimeout(300);
+  const lv = await page.evaluate(() => { const lo = window.__lo, O = l3.O, rr = 30 * Math.PI / 180, a = new THREE.Vector3(lo[0] - O[0], lo[1] - O[1], lo[2] - O[2]), b = a.clone().add(new THREE.Vector3(Math.cos(rr) * 10, Math.sin(rr) * 10, 0)); const sa = l3ToScreen(a), sb = l3ToScreen(b); return { dy: sb.y - sa.y, dx: sb.x - sa.x }; });
+  if (Math.abs(lv.dy) > 0.5 || Math.abs(lv.dx) < 5) fail('Rikta efter rutnät i Ställ in vyn: ' + JSON.stringify(lv));
+  await page.click('#prV3Done'); await page.waitForTimeout(500);
+  console.log('OK: rutnät i Ställ in vyn');
   await page.waitForTimeout(1500); await page.screenshot({ path: S + 'till_utskrift.png' });
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dtoprint');
