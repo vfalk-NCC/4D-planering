@@ -1,4 +1,4 @@
-/* 3D-vyn – höjd (z) för ortofotot (Victor 2026-11-30: "jag vill kunna sätta z-höjd på ortofotot").
+/* 3D-vyn – höjd (z), ljusstyrka, kontrast, mättnad och opacitet för ortofotot (Victor 2026-11-30: "jag vill kunna sätta z-höjd på ortofotot").
    Raden för ortofotot i Lager har en knapp ↕. Den öppnar en liten ruta: skriv höjden i m ö.h. eller dra reglaget – fotot flyttas upp och ned direkt i 3D.
    Höjden gäller bara 3D och sparas på ortofotot i projektet (rec.zAbs). Utan egen höjd ligger fotot på arbetsytans höjd som förut. */
 
@@ -18,9 +18,12 @@ function l3orthoZOpen(id) {
   const esc = typeof escHtml === "function" ? escHtml : s => String(s), f = v => String(Math.round(v * 100) / 100).replace(".", ",");
   const draw = () => {
     const base = l3ozBase(), cur = Number.isFinite(o.zAbs) ? o.zAbs : base, lo = Math.round((base - 30) * 10) / 10, hi = Math.round((base + 30) * 10) / 10;
-    el.innerHTML = `<div class="v3-vp-h"><b>Ortofoto – höjd</b><span>${esc(o.name || "Ortofoto")}</span><button type="button" data-oz="x" title="Stäng">✕</button></div>
+    el.innerHTML = `<div class="v3-vp-h"><b>Ortofoto</b><span>${esc(o.name || "Ortofoto")}</span><button type="button" data-oz="x" title="Stäng">✕</button></div>
       <label class="v3-gl-sl"><span>Höjd (z) <b>${f(cur)} m ö.h.</b></span><input type="text" inputmode="decimal" id="v3OzVal" value="${f(cur)}" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit" /></label>
       <label class="v3-gl-sl"><span>Reglage <b>${f(lo)} – ${f(hi)}</b></span><input type="range" id="v3OzRange" min="${lo}" max="${hi}" step="0.1" value="${Math.max(lo, Math.min(hi, cur))}" /></label>
+      ${[["b", "Ljusstyrka", 0, 200], ["c", "Kontrast", 50, 200], ["s", "Mättnad", 0, 200]].map(([k, t, mn, mx]) => `<label class="v3-gl-sl"><span>${t}<b>${Math.round(((o.adj || {})[k] ?? 1) * 100)} %</b></span><input type="range" min="${mn}" max="${mx}" step="1" value="${Math.round(((o.adj || {})[k] ?? 1) * 100)}" data-ozadj="${k}" /></label>`).join("")}
+      <label class="v3-gl-sl"><span>Opacitet<b>${ls("ortho:" + o.id).opacity} %</b></span><input type="range" min="5" max="100" step="1" value="${ls("ortho:" + o.id).opacity}" data-ozop="1" /></label>
+      <div class="v3-vq-foot"><button type="button" data-oz="resetimg" ${o.adj || ls("ortho:" + o.id).opacity < 100 ? "" : "disabled"}>Återställ bild</button></div>
       <div class="v3-vq-foot"><button type="button" data-oz="reset" ${Number.isFinite(o.zAbs) ? "" : "disabled"}>Som arbetsytan (${f(base)} m)</button><button type="button" data-oz="x" class="primary">Klar</button></div>
       <div class="v3-vq-note">Höjden gäller bara 3D. Ligger fotot i samma höjd som en yta flimrar det – lägg det ett par centimeter under eller över.</div>`;
     const num = s => { const n = Number(String(s).replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
@@ -31,7 +34,11 @@ function l3orthoZOpen(id) {
     rg.onchange = () => { commit(); draw(); };
     val.onchange = () => { const v = num(val.value); if (v == null) { l3Status("Skriv höjden som ett tal, t.ex. 12,5.", true); draw(); return; } live(v); commit(); draw(); };
     val.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") val.blur(); };
-    el.querySelectorAll("[data-oz]").forEach(b => { b.onclick = () => { if (b.dataset.oz === "reset") { delete o.zAbs; l3ozLive(o); commit(); draw(); } else l3orthoZClose(); }; });
+    const adjLive = () => { l3.groups.ground2d && l3.groups.ground2d.children.forEach(m => { const u = m.material && m.material.userData && m.material.userData.ozU; if (u && m.material.userData.ozRec === o.id) { const a = o.adj || {}; u.b.value = a.b ?? 1; u.c.value = a.c ?? 1; u.s.value = a.s ?? 1; } }); l3Render(); };
+    const adjSave = () => { clearTimeout(l3oz.tm2); l3oz.tm2 = setTimeout(() => { if (typeof saveSiteItem === "function") saveSiteItem(o, false, { record: false }).catch(e => l3Status("Kunde inte spara ortofotots inställningar: " + e.message, true)); }, 300); };
+    el.querySelectorAll("[data-ozadj]").forEach(r => { r.oninput = () => { o.adj = { ...(o.adj || {}), [r.dataset.ozadj]: Number(r.value) / 100 }; r.parentNode.querySelector("b").textContent = r.value + " %"; adjLive(); }; r.onchange = () => { adjSave(); draw(); }; });
+    el.querySelectorAll("[data-ozop]").forEach(r => { r.oninput = () => { ls("ortho:" + o.id).opacity = Number(r.value); r.parentNode.querySelector("b").textContent = r.value + " %"; l3.groups.ground2d && l3.groups.ground2d.children.forEach(m => { if (m.userData.orthoFull === o.id) { m.material.transparent = r.value < 100; m.material.opacity = r.value / 100; } }); l3Render(); }; r.onchange = () => { if (typeof saveLayerState === "function") saveLayerState(); if (typeof renderOrtho === "function") renderOrtho(); l3sRefresh(0); draw(); }; });
+    el.querySelectorAll("[data-oz]").forEach(b => { b.onclick = () => { if (b.dataset.oz === "resetimg") { delete o.adj; ls("ortho:" + o.id).opacity = 100; if (typeof saveLayerState === "function") saveLayerState(); adjLive(); adjSave(); if (typeof renderOrtho === "function") renderOrtho(); l3sRefresh(0); draw(); } else if (b.dataset.oz === "reset") { delete o.zAbs; l3ozLive(o); commit(); draw(); } else l3orthoZClose(); }; });
   };
   draw();
 }

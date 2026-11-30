@@ -60,6 +60,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     return { lo: window.__lo };
   });
   const lo = r.lo;
+  const glErr = []; page.on('console', m => { if (m.type() === 'error') glErr.push(m.text()); });
   await page.evaluate(() => { window.l3pcPick = () => null; });
   // Ortofoto som är mycket större än ritningens blad (PDF:en är 100 × 50 m): ska ligga som egen yta i hela sin utsträckning
   const res = await page.evaluate(async () => {
@@ -83,6 +84,23 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   });
   console.log('ortofoto z', JSON.stringify(zr));
   if (!zr.live.length || !zr.live.every(z => Math.abs(z - 12.502) < 0.02 || Math.abs(z - 12.5) < 0.02) || !zr.rebuilt.every(z => Math.abs(z - 12.5) < 0.02) || zr.saved !== 12.5 || zr.reset.some(z => Math.abs(z - 12.5) < 0.02) || zr.resetRec !== 'borta') fail('Ortofotots z-höjd: ' + JSON.stringify(zr));
+  // Ljusstyrka, kontrast, mättnad och opacitet
+  const ad = await page.evaluate(async () => {
+    const mats = () => { const out = []; l3sGroup('ground2d').children.forEach(m => { if (m.material && m.material.userData && m.material.userData.ozU) out.push(m.material); }); return out; };
+    l3orthoZClose(); l3orthoZOpen('o1'); await new Promise(r => setTimeout(r, 50));
+    const set = (k, v) => { const r = document.querySelector('[data-ozadj="' + k + '"]'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('b', 150); set('c', 120); set('s', 40); await new Promise(r => setTimeout(r, 200));
+    const u = mats().map(m => [m.userData.ozU.b.value, m.userData.ozU.c.value, m.userData.ozU.s.value]);
+    l3Render(); await new Promise(r => setTimeout(r, 200)); l3.renderer.compile(l3.scene, l3.camera); l3.renderer.render(l3.scene, l3.camera); window.__pk = mats().map(m => { const pr = l3.renderer.properties.get(m); return pr && pr.currentProgram ? String(pr.currentProgram.cacheKey).slice(-60) : 'inget program'; }); const prog = mats().length > 0 && mats().every(m => { const pr = l3.renderer.properties.get(m); return !!(pr && pr.currentProgram && pr.currentProgram.cacheKey && /ozadj/.test(pr.currentProgram.cacheKey)); });
+    const op = document.querySelector('[data-ozop]'); op.value = 60; op.dispatchEvent(new Event('input', { bubbles: true })); const full = l3sGroup('ground2d').children.find(m => m.userData.orthoFull === 'o1'); const opLive = full.material.opacity; op.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 900)); const rec = siteItems.find(x => x.id === 'o1'), saved = { ...rec.adj }, op2 = ls('ortho:o1').opacity;
+    const rebuilt = mats().map(m => m.userData.ozU.b.value);
+    document.querySelector('[data-oz="resetimg"]').click(); await new Promise(r => setTimeout(r, 900));
+    return { pk: window.__pk, u, prog, opLive, saved, op2, rebuilt, after: { adj: rec.adj === undefined, op: ls('ortho:o1').opacity }, uAfter: mats().map(m => m.userData.ozU.b.value) };
+  });
+  console.log('ortofoto ljus', JSON.stringify(ad));
+  if (!ad.u.length || !ad.u.every(x => Math.abs(x[0] - 1.5) < 1e-6 && Math.abs(x[1] - 1.2) < 1e-6 && Math.abs(x[2] - 0.4) < 1e-6) || !ad.prog || Math.abs(ad.opLive - 0.6) > 1e-6 || ad.saved.b !== 1.5 || ad.op2 !== 60 || !ad.rebuilt.every(b => b === 1.5) || !ad.after.adj || ad.after.op !== 100 || !ad.uAfter.every(b => b === 1)) fail('Ortofotots ljus och inställningar: ' + JSON.stringify(ad));
+  const gle = glErr.filter(e => /shader|program|GLSL|WebGL/i.test(e)); if (gle.length) fail('Shaderfel: ' + gle.join(' | ').slice(0, 400));
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dortho');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });
