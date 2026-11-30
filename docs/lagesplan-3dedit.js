@@ -109,6 +109,7 @@ function l3edSideHtml(p) {
   const gl = p && p.glowSrc ? `<button type="button" class="v3-wide v3-primary" data-gedit title="Öppna stråket igen: ändra stil, färg, bredd, glow och pilar">✎ Redigera stråket…</button><button type="button" class="v3-wide" data-gtog title="Slå av eller på ljusskenet (glow) runt stråket – formen och IFC-exporten påverkas inte">${p.glowSrc.glowOn === false ? "✦ Slå på glow" : "✧ Slå av glow"}</button>` : "";
   const rl = p && p.rsrc && p.rset ? `<button type="button" class="v3-wide v3-primary" data-redit title="Öppna hela byggvägen igen: ändra punkter, bredd, lutning och uppbyggnad">✎ Redigera byggvägen…</button>` : "";
   const wl = p && p.wsrc && p.set ? `<button type="button" class="v3-wide v3-primary" data-swedit title="Öppna hela stödmuren/pålningen i verktyget igen: ändra typ, mått, punkter och pålarnas tabell">✎ Redigera stödmur/pålar…</button>` : "";
-  return tx || ed || wl || rl || rb || gl ? `<div class="v3-sec">Redigera</div>${gl}${rl}${wl}${tx}${ed}${rb}` : "";
+  const ln = typeof l3lhSideHtml === "function" ? l3lhSideHtml(p) : "";
+  return (tx || ed || wl || rl || rb || gl ? `<div class="v3-sec">Redigera</div>${gl}${rl}${wl}${tx}${ed}${rb}` : "") + ln;
 }
 function l3edSideBind(side, p) { const b = side.querySelector('[data-ed="start"]'); if (b) b.onclick = () => l3edStart(p); }

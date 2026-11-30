@@ -78,6 +78,26 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.evaluate(() => document.querySelectorAll('.v3-mhandle')[2].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))); await page.waitForTimeout(400);
   const n4 = await page.evaluate(id => placements.find(q => q.id === id).m.pts.length, id); if (n4 !== 4) fail('Dubbelklick tar bort punkten: ' + n4);
   await page.evaluate(() => l3Undo()); await page.waitForTimeout(300); const n5b = await page.evaluate(id => placements.find(q => q.id === id).m.pts.length, id); if (n5b !== 5) fail('Ångra ger tillbaka punkten: ' + n5b);
+  // Följ vägen: en mörk S-formad väg på plattan; linjen har bara start, en dålig mellanpunkt och slut -> linjen ska hamna på vägen
+  await page.evaluate(() => { placements.length = 0; l3BuildPlacements(); });
+  const setup = await page.evaluate(() => {
+    const lo = window.__lo, O = l3.O, z0 = lo[2] + 2 - O[2] + 0.02, C = [[4, 15], [10, 9], [17, 11], [24, 16]], pts = [];
+    for (let i = 0; i < 80; i++) { const t = i / 79, k = t * 3, j = Math.min(2, Math.floor(k)), u = k - j, a = C[j], b = C[j + 1]; pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }
+    const pos = [], idx = []; pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(79, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L; for (const s of [-1.4, 1.4]) pos.push(lo[0] + q[0] + nx * s - O[0], lo[1] + q[1] + ny * s - O[1], z0); if (i) { const b0 = (i - 1) * 2; idx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const road = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x151515, side: THREE.DoubleSide })); road.userData.noHit = true; road.raycast = () => {}; l3.scene.add(road); window.__road = pts;
+    const mkp = (q, z) => [lo[0] + q[0], lo[1] + q[1], lo[2] + 2];
+    const p = modCreate({ k: 'curve', pts: [[0, 0, 0], [6, -4, 0], [20, 1, 0]].map(q => q.slice()), closed: false }, [lo[0] + 4, lo[1] + 15, lo[2] + 2], { name: 'Linje', color: '#f59e0b' });
+    // kamera: rakt uppifrån, parallell, hela plattan i bild
+    if (!l3.camera.isOrthographicCamera) l3SetProjection(true); const c = l3.camera, t = new THREE.Vector3(lo[0] + 15 - O[0], lo[1] + 12 - O[1], lo[2] + 2 - O[2]); l3.orbit.target.copy(t); c.position.set(t.x, t.y - 0.0001 * 100, t.z + 100); c.zoom = L3_ORTHO_H / 36; c.updateProjectionMatrix(); c.lookAt(t); l3.orbit.update(); l3Render();
+    l3SelectIds([p.id]); l3RenderSide(); return p.id;
+  });
+  await page.waitForFunction(() => document.querySelector('[data-lhact="trace"]'), null, { timeout: 5000 }).catch(() => fail('Knappen Följ vägen i panelen'));
+  await page.waitForTimeout(300); await page.click('[data-lhact="trace"]'); await page.waitForFunction(() => { const p = placements.find(q => q.m && q.m.k === 'curve'); return p && p.m.pts.length > 4; }, null, { timeout: 20000 }).catch(() => fail('Linjen fick fler punkter av Följ vägen'));
+  const tr = await page.evaluate(() => { const lo = window.__lo, p = placements.find(q => q.m && q.m.k === 'curve'), road = window.__road, W = p.m.pts.map(q => [p.x + q[0], p.y + q[1]]); const d = q => Math.min(...road.map(r => Math.hypot(lo[0] + r[0] - q[0], lo[1] + r[1] - q[1]))); const ds = W.map(d); return { n: W.length, max: Math.max(...ds), mean: ds.reduce((a, b) => a + b, 0) / ds.length, first: ds[0], last: ds[ds.length - 1] }; });
+  console.log('följ vägen', JSON.stringify(tr)); if (tr.max > 2.2 || tr.mean > 1.0) fail('Linjen följer vägen (≤ 2 m från mittlinjen): ' + JSON.stringify(tr));
+  // förenkla och lägg på marken
+  const n0 = tr.n; await page.fill('#v3LhTol', '1'); await page.click('[data-lhact="simplify"]'); await page.waitForTimeout(400); const n1 = await page.evaluate(() => placements.find(q => q.m && q.m.k === 'curve').m.pts.length); if (!(n1 < n0) || n1 < 2) fail('Förenkla tar bort punkter: ' + n0 + ' -> ' + n1);
+  await page.click('[data-lhact="drape"]').catch(() => {}); await page.waitForTimeout(600);
   // inget markerat = inga ringar
   await page.evaluate(() => l3SelectIds([])); await page.waitForTimeout(300); if ((await page.evaluate(() => document.querySelectorAll('.v3-mhandle').length)) !== 0) fail('Inga ringar utan markering');
   const err = errors.filter(e => !/updateWorldMatrix|reading 'visible'/.test(e)); if (err.length) fail('Fel i sidan: ' + err.join(' | '));
