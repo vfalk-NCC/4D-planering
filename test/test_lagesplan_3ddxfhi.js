@@ -142,5 +142,15 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   const hi = await page.evaluate(() => { const e = l3d.ents.find(x => l3d.sel.has(x.id)); l3LayersRender(); return { layer: e.layer, hi: [...l3d.hiLayers], rows: [...document.querySelectorAll('.v3-ly-r.dxsel, .v3-lr-pick.dxsel')].map(r => r.textContent.trim().slice(0, 40)) }; });
   console.log('3D lagermarkering', JSON.stringify(hi)); if (hi.hi.join() !== hi.layer || hi.rows.length !== 1 || !hi.rows[0].includes(hi.layer)) fail('Markerad linjes lager lyfts fram: ' + JSON.stringify(hi));
   await page.evaluate(() => { l3d.sel = new Set(); l3dRebuild(); }); const none = await page.evaluate(() => document.querySelectorAll('.v3-ly-r.dxsel, .v3-lr-pick.dxsel').length); if (none !== 0) fail('Ingen markering = ingen lyft rad: ' + none);
+  const lyr = await page.evaluate(() => { l3d.sel = new Set(); l3dRebuild(); const n = l3d.ents.filter(e => !e.del && e.layer === 'MÅTT').length; l3lySelectCad('c1|MÅTT', false); const a = l3d.sel.size; l3lySelectCad('c1|MÅTT', false); return { n, a, b: l3d.sel.size, layers: 0 }; });
+  console.log('3D klick på lager', JSON.stringify(lyr)); if (lyr.a !== lyr.n || lyr.n < 1 || lyr.b !== 0) fail('Klick på lagret markerar dess linjer och klick igen släpper: ' + JSON.stringify(lyr));
+  // Samma geometri på två lager: översta först, upprepat tryck växlar mellan lagren
+  const cy = await page.evaluate(() => {
+    const e0 = l3d.ents.find(x => x.pts.length === 3), other = e0.layer === 'AXLAR' ? 'MÅTT' : 'AXLAR'; const dup = { id: l3d.next++, layer: other, color: '#00ff00', pts: e0.pts.map(p => p.slice()), added: true }; l3d.ents.push(dup); l3dRebuild();
+    const { r, proj } = l3dScreen(), a = proj(e0.pts[0]), b = proj(e0.pts[1]), ev = { clientX: r.left + (a[0] + b[0]) / 2, clientY: r.top + (a[1] + b[1]) / 2, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {}, stopPropagation() {} };
+    l3d.sel = new Set(); const seq = []; for (let i = 0; i < 3; i++) { l3dTap(ev); seq.push(l3dSelEnts().map(x => x.layer).join()); }
+    return { seq, cands: l3dHitCands(ev).length, first: e0.layer, other };
+  });
+  console.log('3D samma ställe', JSON.stringify(cy)); if (cy.cands !== 2 || cy.seq[0] !== cy.other || cy.seq[1] !== cy.first || cy.seq[2] !== cy.other) fail('Upprepat tryck växlar mellan lagren (översta/senaste först): ' + JSON.stringify(cy));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3ddxfhi');
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });

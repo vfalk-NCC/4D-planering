@@ -139,6 +139,17 @@ function l3dInPoly(q, poly) {
   return ins;
 }
 /* Linjen (inom 8 px) eller texten under markören. Linjer går före (de är smala). */
+/* Linjer som ligger på samma ställe (inom 2 px från den närmaste): översta först. Flera lager med samma geometri gör annars att "fel" lager markeras. */
+function l3dHitCands(e) {
+  const { r, proj } = l3dScreen(), mx = e.clientX - r.left, my = e.clientY - r.top, out = [];
+  l3d.ents.forEach((en, idx) => {
+    if (en.del || !l3dLayerOn(en.layer)) return; let a = proj(en.pts[0]), md = 1e9;
+    for (let j = 1; j < en.pts.length; j++) { const b = proj(en.pts[j]); if (a && b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((mx - a[0]) * dx + (my - a[1]) * dy) / L)) : 0, d = Math.hypot(a[0] + t * dx - mx, a[1] + t * dy - my); if (d < md) md = d; } a = b; }
+    if (md < 8) out.push({ en, d: md, idx });
+  });
+  if (!out.length) return []; const m0 = Math.min(...out.map(o => o.d));
+  return out.filter(o => o.d <= m0 + 2).sort((p, q) => (p.d - q.d > 0.5 ? 1 : q.d - p.d > 0.5 ? -1 : q.idx - p.idx)).map(o => o.en);
+}
 function l3dHit(e) {
   const { r, proj } = l3dScreen(), mx = e.clientX - r.left, my = e.clientY - r.top;
   let best = null, bd = 8;
@@ -254,13 +265,24 @@ function l3dTap(e) {
   }
   if (l3d.extend) { const en1 = l3dHit(e); if (!en1 || l3dIsText(en1)) { l3Status("Tryck på en linje nära den ände som ska förlängas."); return true; } const g1 = l3dGround(e, null); if (g1) l3dExtend(en1, g1.p); return true; }
   if (l3d.trim) { const en0 = l3dHit(e); if (!en0 || l3dIsText(en0)) { l3Status("Tryck på den del av en linje som ska bort."); return true; } const g0 = l3dGround(e, null); if (g0) l3dTrim(en0, g0.p); return true; }
-  const en = l3dHit(e);
+  let en = l3dHit(e);
+  // Flera linjer på samma ställe (t.ex. samma geometri på flera lager): upprepade tryck på samma ställe växlar mellan dem.
+  let cycNote = "";
+  if (en && !l3dIsText(en) && !e.altKey) {
+    const cands = l3dHitCands(e);
+    if (cands.length > 1) {
+      const same = l3d.cyc && Math.hypot(e.clientX - l3d.cyc.x, e.clientY - l3d.cyc.y) < 5 && l3d.cyc.ids.join() === cands.map(c => c.id).join(), i = same ? (l3d.cyc.i + 1) % cands.length : 0;
+      l3d.cyc = { x: e.clientX, y: e.clientY, ids: cands.map(c => c.id), i }; en = cands[i];
+      cycNote = ` – ${cands.length} linjer ligger här (lager: ${[...new Set(cands.map(c => c.layer))].join(", ")}). Tryck igen för att växla.`;
+    } else l3d.cyc = null;
+  }
   // Alt + tryck på en markerad linje: ny hörnpunkt där.
   if (e.altKey && en && !l3dIsText(en) && l3d.sel.has(en.id)) { l3dInsertVertex(en, e); return true; }
   const add = e.shiftKey || e.ctrlKey || e.metaKey || !!l3.multi;
   if (!add) l3d.sel = new Set();
   if (en) { if (add && l3d.sel.has(en.id)) l3d.sel.delete(en.id); else l3d.sel.add(en.id); }
   l3dRebuild(); l3RenderSide();
+  if (en && !l3dIsText(en) && l3d.sel.has(en.id)) l3Status(`Markerade linje på lagret ${en.layer}${cycNote}`);
   return true;
 }
 function l3dRect(a) {
@@ -656,3 +678,16 @@ function l3dHiSync() {
   if (S.size) setTimeout(() => { const r = document.querySelector(".v3-ly-r.dxsel, .v3-lr-pick.dxsel"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" }); }, 30);
 }
 { const rb = l3dRebuild; l3dRebuild = function () { const r = rb.apply(this, arguments); try { l3dHiSync(); } catch (e) { /* */ } return r; }; }
+
+/* Klick på ett lager i lagerlistan under DXF-redigering markerar alla linjer (och texter) på lagret (Victor 2026-11-30). Skift/Ctrl lägger till eller tar bort; klick igen släpper. */
+function l3dSelectLayer(name, add) {
+  if (!l3d.rec) return false;
+  const ids = [...l3d.ents.filter(e => !e.del && e.layer === name && l3dLayerOn(e.layer)).map(e => e.id), ...l3d.texts.filter(t => !t.del && t.layer === name && l3dLayerOn(t.layer)).map(t => t.id)];
+  if (!ids.length) { l3Status(`Lagret ${name} har inga synliga linjer att markera.`, true); return true; }
+  const all = ids.every(id => l3d.sel.has(id));
+  if (add) ids.forEach(id => all ? l3d.sel.delete(id) : l3d.sel.add(id));
+  else l3d.sel = all && l3d.sel.size === ids.length ? new Set() : new Set(ids);
+  l3dRebuild(); l3RenderSide();
+  l3Status(l3d.sel.size ? `${ids.length} ${ids.length === 1 ? "linje/text" : "linjer/texter"} på lagret ${name} ${all && !add && !l3d.sel.size ? "avmarkerade" : "markerade"} (${l3d.sel.size} markerade totalt).` : `Lagret ${name} avmarkerades.`);
+  return true;
+}

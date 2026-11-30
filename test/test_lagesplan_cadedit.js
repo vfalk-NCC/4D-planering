@@ -140,6 +140,26 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.click('#cdeUndo'); if ((await page.evaluate(() => cde.ents.filter(x => !x.del).length)) !== nC) fail('Ångra ritad linje');
   await page.keyboard.press('Escape'); if (await page.evaluate(() => cde.tool)) fail('Esc avslutar ritverktyget');
   console.log('OK: lagermarkering, byt lager, kopiera och rita linje');
+  // Klick på lagret i listan markerar lagrets linjer (och klick igen släpper)
+  await page.evaluate(() => { cde.sel = new Set(); layerState['cadopen:c1'] = true; renderLayerPanel(); cdeRefresh(); });
+  await page.click('.layer-row[data-layer="cadl:c1:AXLAR"] .ln'); await page.waitForTimeout(80);
+  const ls1 = await page.evaluate(() => ({ n: cde.sel.size, layers: [...new Set(cdeSelEnts().map(e => e.layer))].join(), all: cde.ents.filter(e => !e.del && e.layer === 'AXLAR').length }));
+  if (ls1.n !== ls1.all || ls1.layers !== 'AXLAR' || ls1.n < 1) fail('Klick på lagret markerar dess linjer: ' + JSON.stringify(ls1));
+  await page.click('.layer-row[data-layer="cadl:c1:MÅTT"] .ln', { modifiers: ['Shift'] }); await page.waitForTimeout(80);
+  const ls2 = await page.evaluate(() => [...new Set(cdeSelEnts().map(e => e.layer))].sort().join()); if (ls2 !== 'AXLAR,MÅTT') fail('Skift lägger till lagret: ' + ls2);
+  await page.click('.layer-row[data-layer="cadl:c1:AXLAR"] .ln', { modifiers: ['Shift'] }); await page.waitForTimeout(80);
+  const ls3 = await page.evaluate(() => [...new Set(cdeSelEnts().map(e => e.layer))].join()); if (ls3 !== 'MÅTT') fail('Skift + klick igen tar bort lagret: ' + ls3);
+  await page.click('.layer-row[data-layer="cadl:c1:MÅTT"] .ln'); await page.waitForTimeout(80);
+  if ((await page.evaluate(() => cde.sel.size)) !== 0) fail('Klick igen på ensamt markerat lager släpper det');
+  console.log('OK: klick på lager markerar lagrets linjer');
+  // Samma geometri på två lager: översta först, klick igen växlar
+  await page.evaluate(() => { cde.sel = new Set(); const e0 = cde.ents.find(x => !x.del && x.pts.length >= 2); window.__e0 = e0.id; const other = e0.layer === 'AXLAR' ? 'MÅTT' : 'AXLAR'; window.__other = other; const dup = { id: cde.next++, layer: other, color: '#00ff00', pts: e0.pts.map(p => p.slice()) }; window.__dup = dup.id; cde.ents.push(dup); cde.ver++; cdeRefresh(); });
+  const [cx1, cy1] = await page.evaluate(() => { const e0 = cde.ents.find(x => x.id === window.__e0), m = [(e0.pts[0][0] + e0.pts[1][0]) / 2, (e0.pts[0][1] + e0.pts[1][1]) / 2]; return m; }).then(m => scr(m[0], m[1]));
+  const seqs = []; for (let i = 0; i < 6; i++) { await page.mouse.click(cx1, cy1); await page.waitForTimeout(80); seqs.push(await page.evaluate(() => ({ l: cdeSelEnts().map(x => x.id + ':' + x.layer).join(), n: cde.cyc ? cde.cyc.ids.length : 1 }))); }
+  const N = seqs[0].n, o2 = await page.evaluate(() => window.__other), dupId = await page.evaluate(() => window.__dup);
+  if (N < 2 || seqs[0].l !== dupId + ':' + o2 || new Set(seqs.slice(0, N).map(x => x.l)).size !== N || seqs[N].l !== seqs[0].l) fail('Klick på samma ställe växlar mellan linjerna (översta först, varv på ' + N + '): ' + JSON.stringify(seqs));
+  await page.evaluate(() => { cde.ents = cde.ents.filter(x => x.id !== window.__dup); cde.sel = new Set(); cde.ver++; cdeRefresh(); });
+  console.log('OK: flera lager på samma ställe växlas', N);
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);

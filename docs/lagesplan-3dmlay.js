@@ -134,6 +134,7 @@ function l3lyHiApply() {
 }
 function l3lySelectCad(ref, zoom) {
   const i = ref.indexOf("|"), id = ref.slice(0, i), nm = ref.slice(i + 1), key = "2|" + id + "|" + nm;
+  if (!zoom && typeof l3d !== "undefined" && l3d.rec && l3d.rec.id === id && typeof l3dSelectLayer === "function") { const ev = window.event; if (l3dSelectLayer(nm, !!(ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)))) return; }   // DXF-redigering: markera lagrets linjer
   if (l3ly.sel === key && !zoom) { l3ly.sel = ""; l3lyHiCad(null); l3LayersRender(); return; }
   if (typeof l3bsClear === "function") l3bsClear();
   l3ly.sel = key; l3lyHiCad({ id, layer: nm });

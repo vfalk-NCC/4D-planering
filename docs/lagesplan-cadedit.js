@@ -51,6 +51,13 @@ function cdeHit(m) {
     for (let i = 1; i < P.length; i++) { const d = cdeSegDist(m[0], m[1], P[i - 1], P[i]); if (d < bd) { bd = d; best = e; } } });
   return best;
 }
+/* Linjer på samma ställe (inom en tredjedels träffyta från den närmaste): översta först – för att växla mellan lager med samma geometri. */
+function cdeHitCands(m) {
+  const tol = cdeTolM(), out = [];
+  cdeEnts().forEach((e, idx) => { const P = e.pts; let md = 1e9; for (let i = 1; i < P.length; i++) { const d = cdeSegDist(m[0], m[1], P[i - 1], P[i]); if (d < md) md = d; } if (md < tol) out.push({ e, d: md, idx }); });
+  if (!out.length) return []; const m0 = Math.min(...out.map(o => o.d));
+  return out.filter(o => o.d <= m0 + tol * 0.3).sort((p, q) => (p.d - q.d > tol * 0.05 ? 1 : q.d - p.d > tol * 0.05 ? -1 : q.idx - p.idx)).map(o => o.e);
+}
 function cdeBoxSel(a, b, cross) {
   const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]), inR = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
   const segX = (p, q) => { let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1]; const clip = (pp, qq) => { if (pp === 0) return qq >= 0; const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } return true; }; return clip(-dx, p[0] - x0) && clip(dx, x1 - p[0]) && clip(-dy, p[1] - y0) && clip(dy, y1 - p[1]); };
@@ -116,7 +123,12 @@ function cdePointerDown(e) {
   if (cde.tool === "trim") { const h = cdeHit(m); if (h) cdeTrim(h, m); else setSaveStatus("✂ Tryck på den del av en linje som ska bort."); cde.trimPrev = null; return true; }
   // hörnpunkt på en markerad linje
   if (sel.length && sel.length <= 6) for (const en of sel) for (let i = 0; i < en.pts.length; i++) { if (Math.hypot(en.pts[i][0] - m[0], en.pts[i][1] - m[1]) < tol * 1.2) { cde.drag = { kind: "grip", en, i, before: cdeSnap([en]), moved: false }; return true; } }
-  const hit = cdeHit(m);
+  let hit = cdeHit(m), cycNote = "";
+  if (hit && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    const cands = cdeHitCands(m);
+    if (cands.length > 1) { const same = cde.cyc && Math.hypot(e.clientX - cde.cyc.x, e.clientY - cde.cyc.y) < 5 && cde.cyc.ids.join() === cands.map(x => x.id).join(), i = same ? (cde.cyc.i + 1) % cands.length : 0; cde.cyc = { x: e.clientX, y: e.clientY, ids: cands.map(x => x.id), i }; hit = cands[i]; cycNote = ` – ${cands.length} linjer ligger här (lager: ${[...new Set(cands.map(x => x.layer))].join(", ")}). Klicka igen för att växla.`; if (same || !cde.sel.has(hit.id)) { cde.sel = new Set([hit.id]); cdeRefresh(); setSaveStatus(`✎ Markerade linje på lagret ${hit.layer}${cycNote}`); return true; } }
+    else cde.cyc = null;
+  }
   if (hit && cde.sel.has(hit.id) && !e.shiftKey && !e.ctrlKey && !e.metaKey) { cde.drag = { kind: "move", m0: m, before: cdeSnap(sel), moved: false, list: sel, sx: e.clientX, sy: e.clientY }; return true; }
   if (hit) { if (e.shiftKey || e.ctrlKey || e.metaKey) { if (cde.sel.has(hit.id)) cde.sel.delete(hit.id); else cde.sel.add(hit.id); } else cde.sel = new Set([hit.id]); cdeRefresh(); return true; }
   cde.drag = { kind: "box", a: sp, m0: m, add: e.shiftKey || e.ctrlKey || e.metaKey, moved: false, sx: e.clientX, sy: e.clientY }; return true;
@@ -289,3 +301,17 @@ async function cdeSave() {
     return { name, id: added.id };
   } catch (e) { busyProgress(key, "", null); throw e; }
 }
+
+/* Klick på ett lager i lagerlistan under DXF-redigering markerar alla linjer på lagret (Victor 2026-11-30). Skift/Ctrl lägger till eller tar bort; klick igen släpper. */
+function cdeSelectLayer(name, add) {
+  if (!cde.rec) return; const ids = cdeEnts().filter(e => e.layer === name).map(e => e.id);
+  if (!ids.length) { setSaveStatus(`Lagret ${name} har inga synliga linjer att markera.`); return; }
+  const all = ids.every(id => cde.sel.has(id));
+  if (add) ids.forEach(id => all ? cde.sel.delete(id) : cde.sel.add(id)); else cde.sel = all && cde.sel.size === ids.length ? new Set() : new Set(ids);
+  cdeRefresh(); setSaveStatus(cde.sel.size ? `✎ ${ids.length} linjer på lagret ${name} markerade (${cde.sel.size} markerade totalt).` : `✎ Lagret ${name} avmarkerades.`);
+}
+document.addEventListener("click", e => {
+  if (!cde.rec || !e.target.closest) return; const row = e.target.closest(".layer-row[data-layer^='cadl:']"); if (!row) return;
+  if (e.target.closest("input,button,label,select")) return; const k = row.dataset.layer, pre = `cadl:${cde.rec.id}:`; if (!k.startsWith(pre)) return;
+  e.stopImmediatePropagation(); e.preventDefault(); cdeSelectLayer(k.slice(pre.length), e.shiftKey || e.ctrlKey || e.metaKey);
+}, true);
