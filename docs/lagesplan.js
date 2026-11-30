@@ -1290,7 +1290,7 @@ function renderZones() {
     if (zid) zoneLabelBoxes.push({ x: pt[0], y: pt[1], ...r, zid, li });
   });
   drawToolOverlays(tctx, fontPx);
-  if (typeof cdeDraw === "function") cdeDraw(tctx, fontPx);   // DXF-redigering (lagesplan-cadedit.js)
+  if (typeof cdeRenderCanvas === "function") cdeRenderCanvas();   // DXF-redigering (lagesplan-cadedit.js): egen duk över hela synliga ytan
   if (typeof drawZoneOverlay === "function") drawZoneOverlay(tctx, fontPx);
   drawCalibMarks(tctx, fontPx);
   afterRenderTools();

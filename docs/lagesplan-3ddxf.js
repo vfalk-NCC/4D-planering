@@ -698,6 +698,9 @@ l3d.laySig = "";
 function l3dLayerSync() {
   if (!l3d.rec) { l3d.laySig = ""; return; }
   const sig = l3d.rec.id + "|" + l3d.rec.layers.map(l => (l3dLayerOn(l.name) ? 1 : 0)).join("") + [...l3d.newLayers.keys()].join(",") + "|" + (cadLayerOn ? ls("cad:" + l3d.rec.id).visible : 1);
-  if (sig === l3d.laySig) return; const first = !l3d.laySig; l3d.laySig = sig; if (first) return;
+  if (sig === l3d.laySig) return; l3d.laySig = sig;
   setTimeout(() => { if (!l3d.rec) return; l3d.tver++; l3dRebuild(); if (typeof l3RenderSide === "function") l3RenderSide(); }, 0);
 }
+
+/* Direkt när man klickar i en bock/ögonknapp (inte först vid nästa tryck i bilden). */
+["click", "change"].forEach(t => document.addEventListener(t, () => { if (l3d.rec) { setTimeout(l3dLayerSync, 0); setTimeout(l3dLayerSync, 120); } }, true));

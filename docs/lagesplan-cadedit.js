@@ -28,7 +28,7 @@ async function cdeStart(id) {
     (gr.texts || []).forEach(t => cde.texts.push({ layer, color: gr.c, x: g.origin[0] + t[0] / 1000, y: g.origin[1] + t[1] / 1000, h: t[2] / 1000, rot: t[3] || 0, s: String(t[4] || ""), al: t[5] || "lb" }));
   });
   cde.rec = rec; cde.ox = g.origin[0]; cde.oy = g.origin[1];
-  document.body.classList.add("cde-on"); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
+  document.body.classList.add("cde-on"); cde.laySig = cdeLaySig(); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
   setSaveStatus(`✎ Redigerar ${rec.name}: tryck på en linje för att markera, dra en ruta för flera. Originalet ändras inte förrän du sparar som ny DXF.`);
 }
 async function cdeEnd(force) {
@@ -316,3 +316,29 @@ document.addEventListener("click", e => {
   if (e.target.closest("input,button,label,select")) return; const k = row.dataset.layer, pre = `cadl:${cde.rec.id}:`; if (!k.startsWith(pre)) return;
   e.stopImmediatePropagation(); e.preventDefault(); cdeSelectLayer(k.slice(pre.length), e.shiftKey || e.ctrlKey || e.metaKey);
 }, true);
+
+/* Släckta/tända lager syns direkt när man klickar i bocken (Victor 2026-11-30): ritar om redigeringsbanorna utan att man behöver trycka i bilden. */
+const cdeLaySig = () => cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0)).join("") + "|" + ls("cad:" + cde.rec.id).visible;
+function cdeLayerSync() {
+  if (!cde.rec) return; const sig = cdeLaySig(); if (sig === cde.laySig) return; cde.laySig = sig;
+  cde.ver++; if (typeof renderCad === "function") renderCad(); if (typeof renderZones === "function") renderZones();
+}
+["click", "change", "input"].forEach(t => document.addEventListener(t, () => { if (cde.rec) { setTimeout(cdeLayerSync, 0); setTimeout(cdeLayerSync, 120); } }, true));
+
+/* Redigeringsritningen får en egen duk över hela synliga ytan (Victor 2026-11-30: "dwgen ska inte skäras av"): zondukarna är begränsade till PDF-sidan, så linjer utanför
+   ritningsytan klipptes. Här ritas de som de vanliga CAD-dukarna, över hela det synliga området. */
+function cdeCanvasEl(create) {
+  let c = document.getElementById("cdeCanvas");
+  if (!c && create) { c = document.createElement("canvas"); c.id = "cdeCanvas"; c.style.cssText = "position:absolute;pointer-events:none;z-index:99990"; const st = document.getElementById("stage"); if (!st) return null; st.appendChild(c); }
+  return c;
+}
+function cdeRenderCanvas() {
+  const c = cdeCanvasEl(!!cde.rec); if (!cde.rec) { if (c) c.remove(); return; }
+  if (!c || !plan || !plan.calib || !viewport) return;
+  const [x0, y0, x1, y1] = visibleStageBox(), dpr = window.devicePixelRatio || 1, s = view.scale * dpr, w = Math.max(1, Math.ceil((x1 - x0) * s)), h = Math.max(1, Math.ceil((y1 - y0) * s));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  Object.assign(c.style, { left: x0 + "px", top: y0 + "px", width: (x1 - x0) + "px", height: (y1 - y0) + "px" });
+  const ctx = c.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+  cdeDraw(ctx, planFontPx());
+}
+window.addEventListener("load", () => { if (typeof renderCad !== "function") return; const orig = renderCad; renderCad = async function () { const r = await orig.apply(this, arguments); try { cdeRenderCanvas(); } catch (e) { /* */ } return r; }; });

@@ -164,6 +164,22 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // Släcka/tända lager under redigeringen: banorna byggs om
   { const r = await page.evaluate(() => { const n0 = [...cdeBuildPaths().keys()].length; ls('cadl:c1:AXLAR').visible = false; const off = [...cdeBuildPaths().keys()]; ls('cadl:c1:AXLAR').visible = true; const on = [...cdeBuildPaths().keys()].length; return { n0, off: off.length, on }; });
     console.log('släck/tänd', JSON.stringify(r)); if (r.off >= r.n0 || r.on !== r.n0) fail('Släckt lager ritas inte, tänt ritas igen: ' + JSON.stringify(r)); }
+  // Direkt vid klick i bocken (ingen extra tryckning i bilden)
+  { await page.evaluate(() => { layerState['cadopen:c1'] = true; renderLayerPanel(); cde.paths = null; cdeBuildPaths(); window.__k0 = cdeBuildPaths().size; });
+    await page.click('.layer-row[data-layer="cadl:c1:AXLAR"] input.lr-vis'); await page.waitForTimeout(250);
+    const r = await page.evaluate(() => ({ k0: window.__k0, k1: [...cdeBuildPaths().keys()].length, pv: cde.pathSig })); if (r.k1 >= r.k0) fail('Släckt lager ritas bort direkt vid klick i bocken: ' + JSON.stringify(r));
+    await page.click('.layer-row[data-layer="cadl:c1:AXLAR"] input.lr-vis'); await page.waitForTimeout(250);
+    const r2 = await page.evaluate(() => [...cdeBuildPaths().keys()].length); if (r2 !== r.k0) fail('Tänt lager ritas direkt vid klick: ' + r2 + ' vs ' + r.k0); }
+  // Linjer utanför PDF-sidan klipps inte: redigeringsritningen har en egen duk över hela synliga ytan
+  { const r = await page.evaluate(async () => {
+      const st = [[-300, 200], [-200, 200]].map(p => cdeToModel(p)); cde.ents.push({ id: cde.next++, layer: 'AXLAR', color: '#ff0000', pts: st }); cde.ver++; window.__outId = cde.ents[cde.ents.length - 1].id;
+      window.__vt = [view.tx, view.ty]; view.scale = 1; view.tx = 473 + 250; view.ty = 425 - 200; applyView(); await new Promise(r => setTimeout(r, 200)); cdeRenderCanvas(); await new Promise(r => setTimeout(r, 100));
+      const c = document.getElementById('cdeCanvas'); if (!c) return { err: 'ingen duk' };
+      const [x0, y0] = visibleStageBox(), s = view.scale * (window.devicePixelRatio || 1), px = Math.round((-250 - x0) * s), py = Math.round((200 - y0) * s), d = c.getContext('2d').getImageData(Math.max(0, px - 2), Math.max(0, py - 3), 5, 7).data; let a = 0; for (let i = 3; i < d.length; i += 4) a = Math.max(a, d[i]);
+      const pc = document.getElementById('pdfCanvas'); return { alpha: a, outsidePdf: -250 < 0, cw: c.width, pdfW: pc.width, px, py };
+    });
+    console.log('utanför PDF-sidan', JSON.stringify(r)); if (r.err || !(r.alpha > 0)) fail('Linjer utanför PDF-sidan ritas (inte klippta): ' + JSON.stringify(r));
+    await page.evaluate(() => { cde.ents = cde.ents.filter(e => e.id !== window.__outId); cde.ver++; view.tx = window.__vt[0]; view.ty = window.__vt[1]; applyView(); cdeRefresh(); }); }
   // 6) Hörnpunkt: dra
   await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeRefresh(); });
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);
