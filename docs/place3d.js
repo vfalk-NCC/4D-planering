@@ -447,6 +447,20 @@ function placeTrisMesh(doc, tr, o) {
   const pl = doc.E(`IFCCARTESIANPOINTLIST3D((${tr.pts.map(q => ifcPt([q[0] - o[0], q[1] - o[1], q[2] - o[2]])).join(",")}))`);
   return doc.E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${tr.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
 }
+/* Ring (yttre och inre cirkel, höjd z0–z1). caps = false: ett rör utan lock och botten (en burk utan lock och botten) – räckviddscylindern i IFC (Victor 2026-12-01: "en cylinder fast en ring utan något i mitten"): en solid cylinder skymmer maskinen i läsare som inte visar genomskinlighet, ett tunt rör gör det inte. */
+function placeRingMesh(doc, outer, inner, z0, z1, o, caps = true) {
+  const n = outer.length, pts = [];
+  [outer, inner].forEach(poly => [z0, z1].forEach(z => poly.forEach(q => pts.push([q[0] - o[0], q[1] - o[1], z - o[2]]))));
+  const O0 = i => i + 1, O1 = i => n + i + 1, I0 = i => 2 * n + i + 1, I1 = i => 3 * n + i + 1, faces = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    if (caps) { faces.push([O1(i), O1(j), I1(j)], [O1(i), I1(j), I1(i)]); faces.push([O0(i), I0(j), O0(j)], [O0(i), I0(i), I0(j)]); }   // ovan- och undersida (bara för ringen, inte för cylindern)
+    faces.push([O0(i), O0(j), O1(j)], [O0(i), O1(j), O1(i)]);       // yttre kant
+    faces.push([I0(i), I1(j), I0(j)], [I0(i), I1(i), I1(j)]);       // inre kant
+  }
+  const pl = doc.E(`IFCCARTESIANPOINTLIST3D((${pts.map(ifcPt).join(",")}))`);
+  return doc.E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
+}
 function placeItemOf(p) { return p.itemId && typeof items !== "undefined" ? items.find(x => x.id === p.itemId) || null : null; }
 function buildPlacementsIfc(projName, only) {
   // Egna IFC-modeller blir egna filer (se placeModelIfcFiles); GLB-modeller följer med här.
@@ -466,10 +480,11 @@ function buildPlacementsIfc(projName, only) {
     const it = placeItemOf(p);
     const start = p.start || (it && it.startDate) || "", end = p.end || (it && it.endDate) || "";
     const mk = (role, name, salt) => {
-      // Animerade maskiner: exakt som i 3D-editorn – maskinens delar i den ställning de har nu, en yta per färg (inte en låda); lagesplan-3dmachpose.js
+      // Animerade maskiner: exakt som i 3D-editorn – maskinens delar i den ställning de har nu, en yta per färg (inte en låda); lagesplan-3dmachpose.js.
+      // Ytorna är öppna (inte slutna kroppar): .F. som i det låsta fordonets export – med .T. ritar läsarna baksidorna svarta.
       const mg = lib.mach && role === "body" && typeof l3machIfcGroups === "function" ? l3machIfcGroups(p) : null;
       const meshes = mg && mg.length ? mg.map(G => {
-        const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(q => ifcPt([q[0] - o[0], q[1] - o[1], q[2] - o[2]])).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
+        const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(q => ifcPt([q[0] - o[0], q[1] - o[1], q[2] - o[2]])).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
         E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.hex}:${G.tr}`, G.hex, lib.label, G.tr)}),$)`); return m; })
         : lib.isModel ? (role === "body" ? placeModelMeshes(doc, p, o) : []) : (lib.crew || lib.smart) && typeof crewMergeGroups === "function" ? (role === "body" ? crewMergeGroups(parts, o).map(G => {
         const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(ifcPt).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
@@ -506,9 +521,10 @@ function buildPlacementsIfc(projName, only) {
     // Räckvidd som cylinder (valt i 3D-editorn): följer alltid med, med vald höjd, färg och opacitet (utan toningseffekten).
     if (p.reachMode === "cyl" && Number(p.R) > 0 && !lib.isModel) {
       const h = Number(p.reachH) > 0 ? Number(p.reachH) : Number(p.H) || Number(lib.H) || 10, col = /^#[0-9a-f]{6}$/i.test(p.reachCol || "") ? p.reachCol : (p.color || lib.color || "#38bdf8"), op = Number.isFinite(Number(p.reachOp)) && p.reachOp !== undefined && p.reachOp !== "" ? Math.max(3, Math.min(100, Number(p.reachOp))) : 22, tr = Math.round((1 - op / 100) * 100) / 100;
-      const m = placePrismMesh(doc, placeCircle(p, Number(p.R), 96), o[2], o[2] + h, o); E(`IFCSTYLEDITEM(${m},(${doc.style(`${col}:${tr}`, col, lib.label, tr)}),$)`);
+      // Räckvidden skrivs som ett tunt rör (cylinder utan lock och botten, vägg 0,15–0,5 m) – inte som solid cylinder: många läsare (bl.a. Trimble Connect) visar genomskinliga volymer solida och de döljer då maskinen.
+      const R0 = Number(p.R), w = Math.max(0.15, Math.min(0.5, R0 * 0.01)), m = placeRingMesh(doc, placeCircle(p, R0, 128), placeCircle(p, Math.max(0.1, R0 - w), 128), o[2], o[2] + h, o, false); E(`IFCSTYLEDITEM(${m},(${doc.style(`${col}:${tr}`, col, lib.label, tr)}),$)`);
       const cy = E(`IFCBUILDINGELEMENTPROXY('${placeGuid(p.id, "reachcyl")}',$,${ifcStr(`${p.name || lib.label} – räckviddscylinder`)},${ifcStr("Placerad i 4D-planering")},${ifcStr(lib.label)},${doc.place(o)},${doc.shape(m, "Tessellation")},${ifcStr(p.id)},.NOTDEFINED.)`);
-      elems.push(cy); doc.props(cy, [["Typ", `${lib.label} räckviddscylinder`], ["Radie m", placeR3(Number(p.R))], ["Höjd m", placeR3(h)], ["Start", start], ["Slut", end], ["Placerings-ID", p.id]]);
+      elems.push(cy); doc.props(cy, [["Typ", `${lib.label} räckviddscylinder`], ["Radie m", placeR3(Number(p.R))], ["Höjd m", placeR3(h)], ["Väggtjocklek m", placeR3(w)], ["Start", start], ["Slut", end], ["Placerings-ID", p.id]]);
     }
   });
   return { text: doc.finish(elems, `Etablering ${projName || ""}.ifc`), n: list.length };

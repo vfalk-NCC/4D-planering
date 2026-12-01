@@ -121,10 +121,14 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     const r = buildPlacementsIfc('Test'), t = r ? r.text : '', body = (t.match(/IFCTRIANGULATEDFACESET/g) || []).length;
     const rend = (t.match(/IFCSURFACESTYLERENDERING\(#\d+,([0-9.]+),/g) || []).map(x => parseFloat(x.split(',')[1]));
     const groups = l3machIfcGroups(p), tris = groups.reduce((n, g) => n + g.faces.length, 0), cols = new Set(groups.map(g => g.hex)).size;
-    return { sets: body, tris, cols, trans: rend.filter(v => v > 0.7 && v < 0.85).length, hasCylName: /räckviddscylinder/.test(t) };
+    const closedT = (t.match(/IFCTRIANGULATEDFACESET\(#\d+,\$,\.T\./g) || []).length, openF = (t.match(/IFCTRIANGULATEDFACESET\(#\d+,\$,\.F\./g) || []).length;
+    const ring = (t.match(/ckviddsring/g) || []).length, cyl = (t.match(/ckviddscylinder/g) || []).length;
+    // röret: ytterväggens och innerväggens trianglar (2 × 2 × 128 = 512), inga lock eller botten (då vore det 1024)
+    const fsets = [...t.matchAll(/IFCTRIANGULATEDFACESET\(#\d+,\$,\.F\.,\(([^;]*)\),\$\)/g)], last = fsets[fsets.length - 1], tube = last ? (last[1].match(/\(/g) || []).length === 512 : false;
+    return { tube, ring, cyl, closedT, openF, sets: body, tris, cols, trans: rend.filter(v => v > 0.7 && v < 0.85).length, hasCylName: /räckviddscylinder/.test(t) };
   });
   console.log('maskinen till IFC', JSON.stringify(mi));
-  if (mi.sets < 4 || mi.tris < 2000 || mi.cols < 4 || mi.trans < 1) fail('Animerad kran till IFC: riktiga delar med färg och genomskinlig cylinder: ' + JSON.stringify(mi));
+  if (mi.openF < 10 || mi.sets < 4 || mi.tris < 2000 || mi.cols < 4 || mi.trans < 1 || mi.cyl !== 2 || mi.ring !== 0 || !mi.tube) fail('Animerad kran till IFC: riktiga delar med färg och genomskinlig cylinder: ' + JSON.stringify(mi));
   console.log('OK: IFC av den animerade kranen = kranens riktiga delar i sin ställning (inte en låda), cylindern genomskinlig');
   // Spara som IFC utan Trimble Connect: laddas ner till datorn i stället (både när 4D-planering inte är öppen på förhand och när uppladdningen avvisas)
   const ifc = await page.evaluate(async () => {
