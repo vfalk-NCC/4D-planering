@@ -485,13 +485,13 @@ function buildPlacementsIfc(projName, only) {
       const mg = lib.mach && role === "body" && typeof l3machIfcGroups === "function" ? l3machIfcGroups(p) : null;
       const meshes = mg && mg.length ? mg.map(G => {
         const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(q => ifcPt([q[0] - o[0], q[1] - o[1], q[2] - o[2]])).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
-        E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.hex}:${G.tr}`, G.hex, lib.label, G.tr)}),$)`); return m; })
+        E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.hex}:${G.tr}`, G.hex, `${lib.label} ${G.hex}`, G.tr)}),$)`); return m; })   // varje färg egen stilnamn: Trimble Connect slår ihop stilar med samma namn (alla delar blev då den första färgen, mörkgrå)
         : lib.isModel ? (role === "body" ? placeModelMeshes(doc, p, o) : []) : (lib.crew || lib.smart) && typeof crewMergeGroups === "function" ? (role === "body" ? crewMergeGroups(parts, o).map(G => {
         const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(ifcPt).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
-        E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.color}:${G.transp}`, G.color, lib.label, G.transp)}),$)`); return m; }) : []) : parts.filter(pt => pt.role === role).map(pt => {
+        E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.color}:${G.transp}`, G.color, `${lib.label} ${G.color}`, G.transp)}),$)`); return m; }) : []) : parts.filter(pt => pt.role === role).map(pt => {
         const m = pt.tris ? placeTrisMesh(doc, pt.tris, o) : placePrismMesh(doc, pt.poly, pt.z0, pt.z1, o);
         const col = pt.color || p.color || lib.color || "#888888";
-        E(`IFCSTYLEDITEM(${m},(${doc.style(`${col}:${pt.transp}`, col, lib.label, pt.transp)}),$)`);
+        E(`IFCSTYLEDITEM(${m},(${doc.style(`${col}:${pt.transp}`, col, `${lib.label} ${col}`, pt.transp)}),$)`);
         return m;
       });
       if (!meshes.length) return null;

@@ -125,12 +125,26 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     const ring = (t.match(/ckviddsring/g) || []).length, cyl = (t.match(/ckviddscylinder/g) || []).length;
     // röret: ytterväggens och innerväggens trianglar (2 × 2 × 128 = 512), inga lock eller botten (då vore det 1024)
     const fsets = [...t.matchAll(/IFCTRIANGULATEDFACESET\(#\d+,\$,\.F\.,\(([^;]*)\),\$\)/g)], last = fsets[fsets.length - 1], tube = last ? (last[1].match(/\(/g) || []).length === 512 : false;
+    const names = [...t.matchAll(/IFCSURFACESTYLE\('([^']*)',/g)].map(m => m[1]), uniq = new Set(names.filter(n => /Mobilkran/.test(n))).size, nm = names.filter(n => /Mobilkran/.test(n)).length;
     const ext = groups.map(g => { let x0 = 1e9, x1 = -1e9; g.pts.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); }); return x1 - x0; }), maxExt = Math.max(...ext), hasGrey = groups.some(g => g.hex === '#999999'), sel = l3SelList().some(q => q.id === 'mc9');
-    return { tube, ring, cyl, closedT, maxExt: Math.round(maxExt), hasGrey, sel, openF, sets: body, tris, cols, trans: rend.filter(v => v > 0.7 && v < 0.85).length, hasCylName: /räckviddscylinder/.test(t) };
+    return { uniq, nm, tube, ring, cyl, closedT, maxExt: Math.round(maxExt), hasGrey, sel, openF, sets: body, tris, cols, trans: rend.filter(v => v > 0.7 && v < 0.85).length, hasCylName: /räckviddscylinder/.test(t) };
   });
   console.log('maskinen till IFC', JSON.stringify(mi));
-  if (mi.maxExt > 40 || mi.hasGrey || !mi.sel || mi.tris > 25000 || mi.openF < 10 || mi.sets < 4 || mi.tris < 2000 || mi.cols < 4 || mi.trans < 1 || mi.cyl !== 2 || mi.ring !== 0 || !mi.tube) fail('Animerad kran till IFC: riktiga delar med färg och genomskinlig cylinder: ' + JSON.stringify(mi));
+  if (mi.uniq !== mi.nm || mi.uniq < 10 || mi.maxExt > 40 || mi.hasGrey || !mi.sel || mi.tris > 25000 || mi.openF < 10 || mi.sets < 4 || mi.tris < 2000 || mi.cols < 4 || mi.trans < 1 || mi.cyl !== 2 || mi.ring !== 0 || !mi.tube) fail('Animerad kran till IFC: riktiga delar med färg och genomskinlig cylinder: ' + JSON.stringify(mi));
   console.log('OK: IFC av den animerade kranen = kranens riktiga delar i sin ställning (inte en låda), cylindern genomskinlig');
+  // Importen i 3D-editorn: den exporterade kranen (ett IFC-objekt, många färger) behåller sina färger efter färgningen (förut blev hela objektet första delens färg = svart)
+  const imp = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const t = buildPlacementsIfc('Test').text, m = await l3bParse(new TextEncoder().encode(t), null, 1e7);
+    m.name = 'Kran-test'; m.id = 'kt1'; m.visible = true; l3b.models.push(m); m.meshes.forEach(x => l3.groups.bldg.add(x));
+    l3bRecolor(); await wait(200); l3bRecolor();
+    const distinct = ri => { const mesh = m.meshes.find(x => x.userData.l3b.ranges.some(r => r === m.ranges[ri])), r = m.ranges[ri], c = mesh.geometry.getAttribute('color'), set = new Set(); for (let i = r.start; i < r.start + r.count; i++) set.add([c.getX(i), c.getY(i), c.getZ(i)].map(v => Math.round(v * 255)).join(',')); return set.size; };
+    const out = { ranges: m.ranges.length, crane: distinct(0), cyl: distinct(1), mc: m.ranges.map(r => !!r.mc) };
+    l3b.models.pop(); m.meshes.forEach(x => l3.groups.bldg.remove(x)); return out;
+  });
+  console.log('import', JSON.stringify(imp));
+  if (imp.crane < 10 || imp.cyl !== 1 || imp.mc[0] !== true) fail('Flerfärgat objekt behåller sina färger vid färgning: ' + JSON.stringify(imp));
+  console.log('OK: den exporterade kranen behåller alla sina färger när den läses in i 3D-editorn', JSON.stringify(imp));
   // Spara som IFC utan Trimble Connect: laddas ner till datorn i stället (både när 4D-planering inte är öppen på förhand och när uppladdningen avvisas)
   const ifc = await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, dl = [];
