@@ -76,6 +76,16 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // ring-läge: ingen cylinder, radie ändå satt
   const r2 = await page.evaluate(() => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial({ color: 0xff0000 }))); l3SetPref('walkReach', { mode: 'ring' }); const p = l3wPlaceFromGroup(g, { kind: 'excavator', info: [['Räckvidd (skopspets)', '8,2 m']], title: 'Grävmaskin' }); return { R: p.R, mode: p.reachMode }; });
   if (r2.R !== 8.2 || r2.mode !== 'ring') fail('Grävmaskin i ringläge: ' + JSON.stringify(r2));
+  // Räckviddspanelen har ett Radie-fält för objekt utan egen räckvidd (nät): ändrar cylinderns radie direkt
+  const rf = await page.evaluate(async () => {
+    const p = placements.find(x => x.name === 'Mobilkran 1'); l3SelectIds([p.id]); l3RenderSide(); await new Promise(r => setTimeout(r, 300));
+    const inp = document.querySelector('[data-reach="R"]'); if (!inp) return { has: false };
+    const before = inp.value; inp.value = '31,5'; inp.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 400));
+    let rad = 0; l3.placeMeshes.get(p.id).traverse(o => { if (o.userData.reach && o.geometry && o.geometry.boundingSphere !== undefined) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; rad = Math.max(rad, b.max.x); } });
+    return { has: true, before, R: p.R, rad: Math.round(rad * 10) / 10 };
+  });
+  if (!rf.has || rf.before !== '23,5' || rf.R !== 31.5 || Math.abs(rf.rad - 31.5) > 0.2) fail('Radie-fält i räckviddspanelen: ' + JSON.stringify(rf));
+  console.log('OK: Radie-fältet i Räckvidd ändrar cylinderns radie', JSON.stringify(rf));
   console.log('OK: fordonet placeras som vanligt objekt (nät med färg per yta, radie och cylinder/ring följer med, hjälpringen utan)');
   if (errors.length) fail('Sidfel: ' + errors.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dvehplace');

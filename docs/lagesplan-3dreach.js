@@ -64,7 +64,7 @@ function l3reachHtml(p) {
   const m = l3reachMode(p), esc = s => String(s).replace(/"/g, "&quot;");
   return `<div class="v3-sec">Räckvidd</div>
     <label class="v3-field"><span>Visa som</span><select data-reach="mode">${L3REACH_MODES.map(([v, t]) => `<option value="${v}"${m === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-    ${m === "off" ? "" : `<div class="v3-grid">${m === "cyl" ? `<label><span>Höjd</span><div class="v3-in"><input type="text" inputmode="decimal" data-reach="h" value="${String(l3reachH(p)).replace(".", ",")}" /><em>m</em></div></label>` : ""}
+    ${m === "off" ? "" : `<div class="v3-grid">${Number(lib.R) > 0 ? "" : `<label title="Räckviddens radie (cylinderns/ringens radie) i meter"><span>Radie</span><div class="v3-in"><input type="text" inputmode="decimal" data-reach="R" value="${String(Math.round((Number(p.R) || 0) * 100) / 100).replace(".", ",")}" /><em>m</em></div></label>`}${m === "cyl" ? `<label><span>Höjd</span><div class="v3-in"><input type="text" inputmode="decimal" data-reach="h" value="${String(l3reachH(p)).replace(".", ",")}" /><em>m</em></div></label>` : ""}
 </div>
       <div class="v3-look"><label class="v3-look-c"><span>Färg</span><input type="color" data-reach="col" value="${esc(/^#[0-9a-f]{6}$/i.test(l3reachCol(p)) ? l3reachCol(p) : "#38bdf8")}" /></label>
       <label class="v3-look-o"><span>Opacitet <b data-reach-ov>${Math.round(l3reachOp(p))} %</b></span><input type="range" min="3" max="100" step="1" data-reach="op" value="${Math.round(l3reachOp(p))}" /></label></div>
