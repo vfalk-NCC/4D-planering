@@ -115,6 +115,31 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   console.log('ställning', JSON.stringify(mp));
   if (!mp.noPose || mp.panel !== 'slew,ang,ext,hook' || !mp.solve || mp.ctl.ang !== 60 || mp.ctl.ext !== 50 || mp.ctl.slew !== 30 || mp.ctl.out !== 1 || Math.abs(mp.R - mp.exp) > 0.6 || Math.abs(mp.pR - mp.R) > 0.2 || Math.abs(mp.R25 - 25) > 0.4 || Math.abs(mp.cylR - mp.R25) > 0.3 || !mp.stable || mp.fixedR !== 40) fail('Manuell ställning: ' + JSON.stringify(mp));
   console.log('OK: manuell ställning – reglage, inskriven radie, räckvidden följer (och kan låsas), tidslinjen rör den inte');
+  // Spara som IFC utan Trimble Connect: laddas ner till datorn i stället (både när 4D-planering inte är öppen på förhand och när uppladdningen avvisas)
+  const ifc = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, dl = [];
+    const dbo = window.downloadBlob; window.downloadBlob = (b, n) => { dl.push(n); }; const bw0 = window.bridgeWin, ao0 = window.askOpener, up0 = window.uiPrompt;
+    placements = [{ id: 'ifc1', type: 'tornkran', name: 'Kran 1', x: 6512320, y: 150110, z: 0, L: 1.6, B: 1.6, H: 40, R: 50, rot: 0, dz: 0, color: '#facc15' }]; l3BuildPlacements();
+    uiPrompt = async () => 'Utan TC'; bridgeWin = () => null; await l3SaveIfc(); out.noOpener = dl.slice(); dl.length = 0;
+    bridgeWin = () => ({}); askOpener = async () => { throw new Error('4D-planering är inte öppen. Öppna lägesplanen via 🗺️-knappen'); }; uiPrompt = async () => 'Min kran';
+    await l3SaveIfc(); out.rejected = dl.slice();
+    window.downloadBlob = dbo; bridgeWin = bw0; askOpener = ao0; uiPrompt = up0; return out;
+  });
+  if (ifc.noOpener.length !== 1 || !/^Utan TC .*\.ifc$/.test(ifc.noOpener[0]) || ifc.rejected.length !== 1 || !/^Min kran .*\.ifc$/.test(ifc.rejected[0])) fail('IFC till hårddisken när Trimble Connect saknas: ' + JSON.stringify(ifc));
+  console.log('OK: Spara som IFC utan 4D-planering/Trimble Connect laddar ner filen till datorn', JSON.stringify(ifc));
+  // Skylten: välj vilka rader som visas
+  const sg = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), O = l3.O, p = placeNew('sm:grav', [O[0] + 30, O[1] + 30, 0]); l3BuildPlacements(); placeParts(p); l3SelectIds([p.id]); document.getElementById('v3Side').dataset.id = ''; l3RenderSide(); await wait(400);
+    const F = SM_SIGN_FIELDS.get(p.id), host = document.createElement('div'); host.innerHTML = smSignHtml(p); smSignBind(host, p, () => {});
+    const boxes = [...host.querySelectorAll('[data-sgf]')].map(i => i.dataset.sgf), first = F && F.rows[0], i0 = first ? host.querySelector('[data-sgf="' + first + '"]') : null;
+    if (i0) { i0.checked = false; i0.dispatchEvent(new Event('change')); }
+    await wait(300);
+    const spec = smSignSpec(p, { title: 'T', rows: [['A', '1'], ['B', '2'], ['C', '3']], left: ['x', '9'], bar: 0.5 }), hidden = p.signHide ? p.signHide.slice() : [];
+    p.signHide = ['B', '§left', '§bar']; const s2 = smSignSpec(p, { title: 'T', rows: [['A', '1'], ['B', '2'], ['C', '3']], left: ['x', '9'], bar: 0.5 });
+    return { rows: F && F.rows, boxes, first, hidden, specRows: spec.rows.length, s2rows: s2.rows.map(r => r[0]).join(), s2left: !!s2.left, s2bar: !!s2.bar };
+  });
+  if (!sg.rows || !sg.rows.length || sg.boxes.length < sg.rows.length || sg.hidden.join() !== sg.first || sg.s2rows !== 'A,C' || sg.s2left || sg.s2bar) fail('Välj vad som visas på skylten: ' + JSON.stringify(sg));
+  console.log('OK: skylten – raderna går att välja (ikryssning i panelen, bortvalda rader/stor siffra/stapel ritas inte)', JSON.stringify(sg));
   console.log('OK: fordonet placeras som vanligt objekt (nät med färg per yta, radie och cylinder/ring följer med, hjälpringen utan)');
   if (errors.length) fail('Sidfel: ' + errors.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dvehplace');

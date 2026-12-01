@@ -1860,7 +1860,7 @@ function l3UndoBtns() {
 }
 async function l3NotifyOpener() { try { await askOpener("placementsChanged", {}, 15000); } catch (e) { /* 4D-planering är inte öppen – filen är ändå sparad */ } }
 /* IFC direkt till datorn (Victor 2026-11-11): samma innehåll som "Spara som IFC i TC" men ingen uppladdning – filen laddas ner. Markerade objekt, annars hela etableringen. Egna IFC-modeller blir egna filer. */
-async function l3DownloadIfc() {
+async function l3DownloadIfc(opts = {}) {
   const b = document.getElementById("v3DlIfc"); if (b) b.disabled = true;
   try {
     const ids = [...l3.sel].filter(id => placements.some(p => p.id === id)), only = ids.length ? new Set(ids) : null, proj = typeof projectName !== "undefined" && projectName ? projectName : "";
@@ -1869,7 +1869,7 @@ async function l3DownloadIfc() {
     let extra = []; if (typeof placeModelIfcFiles === "function") { try { extra = await placeModelIfcFiles(stamp, only); } catch (e) { console.warn("Egna IFC-modeller kunde inte tas med", e); } }
     if (!r && !extra.length) { l3Status("Det finns inga objekt att exportera – markera något eller placera objekt först.", true); return; }
     const safe = s => String(s).replace(/[\\/:*?"<>|]/g, "-"), dflt = ids.length === 1 ? (placements.find(p => p.id === ids[0]).name || "Objekt") : ids.length ? `Etablering urval ${ids.length} objekt` : `Etablering ${proj || "4D-planering"}`;
-    const given = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till):", dflt, { ok: "Ladda ner" });
+    const given = opts.name != null ? opts.name : await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till):", dflt, { ok: "Ladda ner" });
     if (given == null) { l3Status("Nedladdningen avbröts."); return; }
     const base = String(given).replace(/\.ifc$/i, "").trim() || dflt;
     const files = [...(r ? [new File([new TextEncoder().encode(r.text)], safe(`${base} ${stamp}.ifc`), { type: "application/x-step" })] : []), ...extra];
@@ -1878,20 +1878,31 @@ async function l3DownloadIfc() {
   } catch (e) { l3Status("Kunde inte skapa IFC-filen: " + e.message, true); }
   if (b) b.disabled = false;
 }
+/* Går det inte att spara i Trimble Connect (4D-planering inte öppen, fristående läge) laddas filen ner till datorn i stället (Victor 2026-12-01: "om det inte går ska den sparas till hårddisken"). */
+const l3NoOpener = e => /inte öppen|kräver Trimble Connect|fristående/i.test(String(e && e.message || e));
 async function l3SaveIfc() {
   const b = document.getElementById("v3SaveIfc");
   b.disabled = true;
+  let fileName = null;
+  if (typeof bridgeWin === "function" && !bridgeWin()) {   // ingen Trimble Connect att spara i: direkt till hårddisken
+    l3Status("4D-planering är inte öppen – IFC-filen laddas ner till datorn i stället.");
+    try { await placeSaveNow(); } catch (e) { /* lokalt sparad ändå */ }
+    await l3DownloadIfc(); b.disabled = false; return;
+  }
   l3Status("Sparar etableringen och skapar IFC i Trimble Connect…");
   try {
     await placeSaveNow();
     const ids = [...l3.sel].filter(id => placements.some(p => p.id === id)), one = ids.length === 1 ? placements.find(p => p.id === ids[0]) : null;
     const dflt = one ? one.name : ids.length ? `Etablering urval ${ids.length} objekt` : "Etablering " + (typeof projectName !== "undefined" && projectName ? projectName : "");
-    const fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect" });
+    fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect" });
     if (fileName == null) { l3Status("Sparandet avbröts."); b.disabled = false; return; }
     const r = await askOpener("placeSaveIfc", ids.length ? { ids, fileName: String(fileName).trim(), placementData: ids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))) } : { fileName: String(fileName).trim() }, 0);
     const msg = r && r.n ? `✓ ${r.n} objekt sparade som IFC i Trimble Connect${r.files ? ` (${r.files.join(", ")})` : ""}.` : "Inget att spara." + (r && r.why ? ` (${r.why})` : r && r.n === undefined ? " (4D-planering svarade inte som väntat – ladda om tillägget i Trimble Connect så att det får den senaste versionen)" : "");
     l3Status(msg); l3Toast(msg);
-  } catch (e) { l3Status("Kunde inte spara som IFC: " + e.message, true); }
+  } catch (e) {
+    if (l3NoOpener(e)) { l3Status("Det gick inte att spara i Trimble Connect (" + e.message.split(".")[0] + ") – IFC-filen laddas ner till datorn i stället."); try { await l3DownloadIfc(fileName != null ? { name: fileName } : {}); } catch (e2) { l3Status("Kunde inte skapa IFC-filen: " + e2.message, true); } }
+    else l3Status("Kunde inte spara som IFC: " + e.message, true);
+  }
   b.disabled = false;
 }
 

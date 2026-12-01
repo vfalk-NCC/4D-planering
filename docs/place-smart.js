@@ -165,7 +165,17 @@ const SM_SIGN_B0 = new Map(); // skyltens egen utgångsplats (b), för fri place
 const SM_SIGN_AUTO = new Map(); // objektets egen skylthöjd, för reglagets utgångsläge
 const smSignPos = p => (Array.isArray(p.signPos) && isFinite(p.signPos[0]) && isFinite(p.signPos[1]) ? [Number(p.signPos[0]), Number(p.signPos[1])] : null);
 const smSignZ = p => (p.signZ != null && p.signZ !== "" && isFinite(Number(p.signZ)) ? Number(p.signZ) : null);
-function smSignSpec(p, s) { const z0 = s.zb == null ? 2.45 : s.zb; SM_SIGN_AUTO.set(p.id, z0); SM_SIGN_B0.set(p.id, s.b0 == null ? -1.2 : s.b0); const sz = smSignZ(p); return { ...s, zb: sz == null ? z0 : sz, yaw: (typeof crewSignYaw === "function" ? crewSignYaw(p) : Number(p.signYaw) || 0), at: smSignPos(p) || s.at || null }; }
+/* Vad som visas på skylten (Victor 2026-12-01: "jag ska få välja vad jag vill ska visas på skylten"): p.signHide = raderna (etiketterna) och delarna ("§left" = stora siffran, "§bar" =
+   framdriftsstapeln) som är bortvalda. De tillgängliga raderna sparas per objekt i SM_SIGN_FIELDS när skylten byggs, så panelen kan lista dem. */
+const SM_SIGN_FIELDS = new Map();
+function smSignFilter(p, s) {
+  SM_SIGN_FIELDS.set(p.id, { rows: (s.rows || []).filter(r => r && r[1] !== undefined).map(r => String(r[0])), left: !!s.left, bar: !!s.bar });
+  const hide = new Set((p.signHide || []).map(String)); if (!hide.size) return s;
+  const o = { ...s, rows: (s.rows || []).filter(r => !(r && hide.has(String(r[0])))) };
+  if (hide.has("§left")) delete o.left; if (hide.has("§bar")) delete o.bar;
+  return o;
+}
+function smSignSpec(p, s) { s = smSignFilter(p, s); const z0 = s.zb == null ? 2.45 : s.zb; SM_SIGN_AUTO.set(p.id, z0); SM_SIGN_B0.set(p.id, s.b0 == null ? -1.2 : s.b0); const sz = smSignZ(p); return { ...s, zb: sz == null ? z0 : sz, yaw: (typeof crewSignYaw === "function" ? crewSignYaw(p) : Number(p.signYaw) || 0), at: smSignPos(p) || s.at || null }; }
 /* Dra skylten fritt (alla smarta objekt utom bemanning, som har egen dragning): släpp = p.signPos sparas. */
 const smSignDrag = { on: false, id: null, active: false, installed: false, raf: 0 };
 function smSignDragSet(on, p) {
@@ -204,6 +214,7 @@ function smSignHtml(p) {
     <div class="v3-gj-btns"><button type="button" class="v3-wide" data-sg="def" title="Alla skyltar utan egen vridning får samma riktning">★ Standard</button><button type="button" class="v3-wide" data-sg="reset" title="Skylten tillbaka: standardvridning och objektets egen höjd">Återställ</button></div>
     <label class="v3-lay-sw-row" title="Släck skylten på det här objektet (påverkar inte IFC-exporten av själva objektet)"><span>Visa skylt</span><span class="v3-lay-sw"><input type="checkbox" role="switch" data-sg="show" ${p.signOff === true ? "" : "checked"} /><i></i></span></label>
     <div class="v3-gj-btns"><button type="button" class="v3-wide ${smSignDrag.on && smSignDrag.id === p.id ? "on" : ""}" data-sg="drag" title="Dra skylten fritt på marken med musen (Esc avslutar)">${smSignDrag.on && smSignDrag.id === p.id ? "Klar – sluta dra" : "Flytta skylten fritt (dra)"}</button></div>
+    ${(() => { const F = SM_SIGN_FIELDS.get(p.id); if (!F) return ""; const hid = new Set((p.signHide || []).map(String)), items = [...(F.left ? [["§left", "Stor siffra"]] : []), ...F.rows.map(r => [r, r.charAt(0) + r.slice(1).toLowerCase()]), ...(F.bar ? [["§bar", "Framdriftsstapel"]] : [])]; return items.length ? `<div class="v3-sec" style="margin-top:6px;">Visa på skylten</div><div class="v3-sm-fields">${items.map(([k, t]) => `<label class="chk"><input type="checkbox" data-sgf="${esc(k)}" ${hid.has(k) ? "" : "checked"}> ${esc(t)}</label>`).join("")}</div>` : ""; })()}
     <label class="chk"><input type="checkbox" data-sg="plan" ${p.signPlan ? "checked" : ""}> Extra skylt i planvy (liggande)</label>
     ${p.signPlan ? `<label class="v3-field v3-sm-range"><span>Planvyskyltens vridning <b data-sgv="pyaw">${Math.round(Number(p.planYaw) || 0)}°</b></span><input type="range" min="-180" max="180" step="5" data-sg="pyaw" value="${Math.round(Number(p.planYaw) || 0)}" /></label>` : ""}</div>`;
 }
@@ -211,6 +222,7 @@ function smSignBind(side, p, redraw) {
   const live = (() => { let t = 0; return () => { clearTimeout(t); t = setTimeout(() => { placeTouch(p); if (typeof l3RebuildOne === "function") { l3RebuildOne(p); if (typeof l3Changed === "function") l3Changed(); } }, 60); }; })();
   const badge = (k, txt) => { const b = side.querySelector(`[data-sgv="${k}"]`); if (b) b.textContent = txt; };
   const apply = fn => { placeSnapshot(); fn(); placeTouch(p); redraw(); if (typeof l3RebuildOne === "function") l3RebuildOne(p); if (typeof l3Changed === "function") l3Changed(); };
+  side.querySelectorAll("[data-sgf]").forEach(el => { el.onchange = () => apply(() => { const h = new Set((p.signHide || []).map(String)); if (el.checked) h.delete(el.dataset.sgf); else h.add(el.dataset.sgf); if (h.size) p.signHide = [...h]; else delete p.signHide; }); });
   side.querySelectorAll("[data-sg]").forEach(el => { const k = el.dataset.sg;
     if (k === "yaw") { el.oninput = () => { p.signYaw = Number(el.value); badge("yaw", Math.round(p.signYaw) + "°"); live(); }; el.onchange = () => { redraw(); }; }
     else if (k === "z") { el.oninput = () => { p.signZ = Number(el.value); badge("z", smFmt(p.signZ, 1) + " m"); live(); }; el.onchange = () => { redraw(); }; }
