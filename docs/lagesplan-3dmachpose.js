@@ -87,3 +87,12 @@ function l3poseBind(side, p) {
   const fr = side.querySelector('[data-pose="followR"]'); if (fr) fr.onchange = () => { start(); p.pose.followR = fr.checked; snap = false; live(false); };
   refresh();
 }
+
+/* IFC: maskinens delar i den ställning de har nu (alla färgade ytor i projektets koordinater, hjälpgrafik utan), eller null när 3D-editorn inte är inläst. */
+function l3machIfcGroups(p) {
+  try {
+    const grp = l3mpGrp(p), m = grp && grp.userData.mach; if (!m || !m.av || !m.av.g || typeof l3vIfcMeshes !== "function") return null;
+    if (l3mpOn(p)) l3mpApply(p, grp);
+    return l3vIfcMeshes(m.av.g, (l3 && l3.O) || [0, 0, 0]);
+  } catch (e) { console.warn("Maskinen till IFC", e); return null; }
+}

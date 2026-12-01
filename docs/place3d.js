@@ -466,7 +466,12 @@ function buildPlacementsIfc(projName, only) {
     const it = placeItemOf(p);
     const start = p.start || (it && it.startDate) || "", end = p.end || (it && it.endDate) || "";
     const mk = (role, name, salt) => {
-      const meshes = lib.isModel ? (role === "body" ? placeModelMeshes(doc, p, o) : []) : (lib.crew || lib.smart) && typeof crewMergeGroups === "function" ? (role === "body" ? crewMergeGroups(parts, o).map(G => {
+      // Animerade maskiner: exakt som i 3D-editorn – maskinens delar i den ställning de har nu, en yta per färg (inte en låda); lagesplan-3dmachpose.js
+      const mg = lib.mach && role === "body" && typeof l3machIfcGroups === "function" ? l3machIfcGroups(p) : null;
+      const meshes = mg && mg.length ? mg.map(G => {
+        const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(q => ifcPt([q[0] - o[0], q[1] - o[1], q[2] - o[2]])).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
+        E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.hex}:${G.tr}`, G.hex, lib.label, G.tr)}),$)`); return m; })
+        : lib.isModel ? (role === "body" ? placeModelMeshes(doc, p, o) : []) : (lib.crew || lib.smart) && typeof crewMergeGroups === "function" ? (role === "body" ? crewMergeGroups(parts, o).map(G => {
         const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(ifcPt).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
         E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.color}:${G.transp}`, G.color, lib.label, G.transp)}),$)`); return m; }) : []) : parts.filter(pt => pt.role === role).map(pt => {
         const m = pt.tris ? placeTrisMesh(doc, pt.tris, o) : placePrismMesh(doc, pt.poly, pt.z0, pt.z1, o);

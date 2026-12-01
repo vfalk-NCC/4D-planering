@@ -115,6 +115,17 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   console.log('ställning', JSON.stringify(mp));
   if (!mp.noPose || mp.panel !== 'slew,ang,ext,hook' || !mp.solve || mp.ctl.ang !== 60 || mp.ctl.ext !== 50 || mp.ctl.slew !== 30 || mp.ctl.out !== 1 || Math.abs(mp.R - mp.exp) > 0.6 || Math.abs(mp.pR - mp.R) > 0.2 || Math.abs(mp.R25 - 25) > 0.4 || Math.abs(mp.cylR - mp.R25) > 0.3 || !mp.stable || mp.fixedR !== 40) fail('Manuell ställning: ' + JSON.stringify(mp));
   console.log('OK: manuell ställning – reglage, inskriven radie, räckvidden följer (och kan låsas), tidslinjen rör den inte');
+  // IFC-exporten av en placerad animerad kran: kranens riktiga delar (färg per yta, i ställningen) och en genomskinlig cylinder
+  const mi = await page.evaluate(async () => {
+    const p = placements.find(x => x.id === 'mc9'); p.reachMode = 'cyl'; p.reachH = 20; p.reachOp = 22; p.reachCol = '#38bdf8'; p.followDummy = 1; l3RebuildOne(p); await new Promise(r => setTimeout(r, 300));
+    const r = buildPlacementsIfc('Test'), t = r ? r.text : '', body = (t.match(/IFCTRIANGULATEDFACESET/g) || []).length;
+    const rend = (t.match(/IFCSURFACESTYLERENDERING\(#\d+,([0-9.]+),/g) || []).map(x => parseFloat(x.split(',')[1]));
+    const groups = l3machIfcGroups(p), tris = groups.reduce((n, g) => n + g.faces.length, 0), cols = new Set(groups.map(g => g.hex)).size;
+    return { sets: body, tris, cols, trans: rend.filter(v => v > 0.7 && v < 0.85).length, hasCylName: /räckviddscylinder/.test(t) };
+  });
+  console.log('maskinen till IFC', JSON.stringify(mi));
+  if (mi.sets < 4 || mi.tris < 2000 || mi.cols < 4 || mi.trans < 1) fail('Animerad kran till IFC: riktiga delar med färg och genomskinlig cylinder: ' + JSON.stringify(mi));
+  console.log('OK: IFC av den animerade kranen = kranens riktiga delar i sin ställning (inte en låda), cylindern genomskinlig');
   // Spara som IFC utan Trimble Connect: laddas ner till datorn i stället (både när 4D-planering inte är öppen på förhand och när uppladdningen avvisas)
   const ifc = await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, dl = [];

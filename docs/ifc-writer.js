@@ -132,7 +132,8 @@ function ifcDoc(projName, desc, appName = "4D-planering Lägesplan") {
       if (styles[key]) return styles[key];
       const n = parseInt(String(hex).slice(1), 16);
       const rgb = E(`IFCCOLOURRGB($,${ifcNum((n >> 16 & 255) / 255)},${ifcNum((n >> 8 & 255) / 255)},${ifcNum((n & 255) / 255)})`);
-      const sh = E(`IFCSURFACESTYLESHADING(${rgb},${ifcNum(transp)})`);
+      // Genomskinliga ytor skrivs som IFCSURFACESTYLERENDERING (underklass till Shading): Trimble Connect och andra läsare tar genomskinligheten därifrån; täta ytor som förut.
+      const sh = transp > 0 ? E(`IFCSURFACESTYLERENDERING(${rgb},${ifcNum(transp)},$,$,$,$,$,$,.NOTDEFINED.)`) : E(`IFCSURFACESTYLESHADING(${rgb},${ifcNum(transp)})`);
       return (styles[key] = E(`IFCSURFACESTYLE(${ifcStr(label)},.BOTH.,(${sh}))`));
     },
     place: p => E(`IFCLOCALPLACEMENT(${sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(p)})`)},$,$)`)})`),
