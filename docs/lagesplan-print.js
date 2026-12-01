@@ -503,6 +503,7 @@ async function renderMapCanvasNow(el, wMm, hMm, pxW, pxH, opts = {}) {
     prog("Ritar zoner, objekt och DXF…");
     // Det som ritas direkt ur lagerläget (DXF-plan, PDF-lager, zoner, objekt, etablering) – synkront,
     // på en egen kopia eftersom PDF-lagren tänder och släcker tillfälligt.
+    window.prLabelSolid = !!el.labelSolid;   // namnens ram: heldragen i stället för streckad (lagesplan.js)
     withLayerState(JSON.parse(JSON.stringify(st)), () => prWithMoves(el, () => {
       // PDF-export: CAD ritas som vektorer i PDF:en (skarpa linjer), så här
       // bara zoner/etablering i ett eget genomskinligt lager ovanpå.
@@ -543,7 +544,7 @@ async function renderMapCanvasNow(el, wMm, hMm, pxW, pxH, opts = {}) {
       renderFilmOverlay(P, { cad: !opts.vectorCad && !cadCanvas, zones: true, site: true, vec: P.overlayVec, vecUnder: P.overlayVecUnder });
     }));
     if (!opts.vectorCad) { if (cadCanvas) ctx.drawImage(cadCanvas, 0, 0); if (typeof prMdlDraw === "function") { try { prMdlDraw(ctx, P, el, pxW / wMm); } catch (e) { console.warn("3D-modell i ritningen", e); } } ctx.drawImage(P.overlay, 0, 0); }
-  } finally { cadPrintOpts = null; }
+  } finally { cadPrintOpts = null; window.prLabelSolid = false; }
   return opts.vectorCad ? { base: out, overlay: P.overlay, cad: P.cadPlan || [], P } : out;
 }
 const mapCad = new Map(); // el.id -> { key, canvas }: förhandsvisningens DXF-lager
@@ -578,7 +579,7 @@ function mapProgressSet(id, f, label) {
   if (!mapProgressRaf) mapProgressRaf = requestAnimationFrame(() => { mapProgressRaf = 0; if (pr) drawPrintPage(); });
 }
 function mapPreview(el, wPx, hPx) {
-  const key = JSON.stringify([el.scale, el.center, el.w, el.h, Math.round(wPx), $("dateInput").value, pr && pr.tpl.format, vpLayersKey(el), el.cadLw || 1, el.cadTextMin ?? 1, el.moves || null, el.mdl || null]);
+  const key = JSON.stringify([el.scale, el.center, el.w, el.h, Math.round(wPx), $("dateInput").value, pr && pr.tpl.format, vpLayersKey(el), el.cadLw || 1, el.cadTextMin ?? 1, el.moves || null, el.mdl || null, !!el.labelSolid]);
   const hit = mapPreviews.get(el.id);
   if ((!hit || hit.key !== key) && mapPending.get(el.id) !== key) {
     mapPending.set(el.id, key);
@@ -1200,7 +1201,7 @@ function prCmdPos(e) {
 function localStorageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 const selEls = () => pr ? pr.tpl.elements.filter(e => pr.sels.includes(e.id)) : [];
 const primary = () => pr && pr.sels.length === 1 ? pr.tpl.elements.find(e => e.id === pr.sels[0]) : null;
-function setSel(ids) { pr.sels = ids; if (!primary() || primary().type !== "map") { pr.panMode = false; pr.objMode = false; } }
+function setSel(ids) { pr.sels = ids; if (!primary() || primary().type !== "map") { pr.panMode = false; pr.objMode = false; pr.mdlPick = false; } }
 
 let prSpace = false; // Mellanslag nedtryckt: dra flyttar vyn i layouten
 async function openPrint() {
@@ -1289,12 +1290,12 @@ function drawPrintPage() {
   const sels = selEls(), one = primary();
   sels.forEach(sel => {
     const b = elBox(sel);
-    ctx.strokeStyle = (pr.panMode || pr.objMode) && sel.type === "map" ? "#16a34a" : "#0b5fff"; ctx.lineWidth = 1.5 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]);
+    ctx.strokeStyle = (pr.panMode || pr.objMode || pr.mdlPick) && sel.type === "map" ? "#16a34a" : "#0b5fff"; ctx.lineWidth = 1.5 * dpr; ctx.setLineDash([5 * dpr, 3 * dpr]);
     ctx.strokeRect(b.x * k * u, b.y * k * u, b.w * k * u, b.h * k * u); ctx.setLineDash([]);
   });
   // Låst: ett litet lås i hörnet i stället för handtag.
   if (one && one.locked) { const b = elBox(one); ctx.font = `${12 * dpr}px Arial`; ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.fillText("🔒", (b.x + b.w) * k * u - 2 * dpr, b.y * k * u + 2 * dpr); }
-  else if (one && !((pr.panMode || pr.objMode) && one.type === "map")) handlePts(one, k, u).forEach(([hx, hy]) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#0b5fff"; ctx.lineWidth = 1.5 * dpr; ctx.fillRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr); ctx.strokeRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr); });
+  else if (one && !((pr.panMode || pr.objMode || pr.mdlPick) && one.type === "map")) handlePts(one, k, u).forEach(([hx, hy]) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#0b5fff"; ctx.lineWidth = 1.5 * dpr; ctx.fillRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr); ctx.strokeRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr); });
   // Markeringsruta
   if (pr.drag && pr.drag.kind === "band") {
     const d = pr.drag, x0 = Math.min(d.start[0], d.cur[0]), y0 = Math.min(d.start[1], d.cur[1]);
@@ -1356,6 +1357,10 @@ function prMouseDown(e) {
     pushUndo();
     pr.drag = { kind: "pan", el: one, start: [mx, my], center: one.center.slice() };
     return;
+  }
+  // Klicka på ett modellobjekt för att dölja det (lagesplan-printmdl.js)
+  if (one && one.type === "map" && pr.mdlPick && !one.locked && mx >= one.x && mx <= one.x + one.w && my >= one.y && my <= one.y + one.h) {
+    if (typeof prMdlPickDown === "function" && prMdlPickDown(one, mx, my, e)) return;
   }
   // Flytta objekt i ritningen (lagesplan-printobj.js): bara i den här layouten, planen rörs inte
   if (one && one.type === "map" && pr.objMode && !one.locked && mx >= one.x && mx <= one.x + one.w && my >= one.y && my <= one.y + one.h) {
@@ -1519,7 +1524,7 @@ function prKey(e) {
   if (mod && k === "v") { stop(); pasteClip(); return; }
   if (mod && k === "a") { stop(); setSel(pr.tpl.elements.map(x => x.id)); renderPrintPanel(); drawPrintPage(); return; }
   if (mod && k === "d" && pr.sels.length) { stop(); duplicateSel(); return; }
-  if (e.key === "Escape") { e.stopPropagation(); if (pr.fmtAsk) { pr.fmtAsk = null; renderPrintPanel(); } else if (pr.sels.length) { setSel([]); renderPrintPanel(); drawPrintPage(); } else closePrint(); return; }
+  if (e.key === "Escape") { e.stopPropagation(); if (pr.mdlPick) { pr.mdlPick = false; renderPrintProps(); drawPrintPage(); } else if (pr.fmtAsk) { pr.fmtAsk = null; renderPrintPanel(); } else if (pr.sels.length) { setSel([]); renderPrintPanel(); drawPrintPage(); } else closePrint(); return; }
   if (mod && (k === "+" || k === "=")) { stop(); const c = $("prCanvas"); prZoomAt(1.25, c.width / 2, c.height / 2); return; }
   if (mod && k === "-") { stop(); const c = $("prCanvas"); prZoomAt(1 / 1.25, c.width / 2, c.height / 2); return; }
   if (mod && k === "0") { stop(); pr.zoom = 1; pr.vx = pr.vy = 0; drawPrintPage(); updatePrZoomUi(); return; }
@@ -1719,6 +1724,7 @@ function renderPrintProps(onlyPos) {
       <div class="row split" style="margin-top:8px;"><button id="prPan" class="${pr.panMode ? "active" : ""}" title="${el.locked ? "Låst – lås upp för att flytta utsnittet" : "Dra i ritningen för att flytta utsnittet, scrolla för att byta skala"}"${el.locked ? " disabled" : ""}>✋ Panorera</button><button id="prFromView" title="Samma utsnitt som på skärmen"${el.locked ? " disabled" : ""}>⤢ Skärmens utsnitt</button></div>
       <div class="row split" style="margin-top:6px;"><button id="prObjMove" class="${pr.objMode ? "active" : ""}" title="${el.locked ? "Låst – lås upp för att flytta objekt" : "Dra i objekten i ritningen (textrutor, skyltar, etablering …) för att placera dem som du vill ha dem på det här bladet. Planen och andra blad påverkas inte."}"${el.locked ? " disabled" : ""}>✥ Flytta objekt</button>${el.moves && Object.keys(el.moves).length ? `<button id="prObjReset" title="Lägg tillbaka alla objekt som flyttats i den här ritningen">↺ Återställ ${Object.keys(el.moves).length} flyttade</button>` : ""}</div>
       ${chk("border", "Ram runt ritningen")}
+      ${chk("labelSolid", "Heldragen ram runt namnen (annars streckad för namn från Excel)")}
       <label class="check"><input type="checkbox" id="prLblShow"${lb.show ? " checked" : ""} /> <b>Visa namn &amp; skala</b></label>
       <div class="pr-grid4"><div style="grid-column:span 4;"><label>Vyns namn</label><input type="text" id="prLblName" value="${escHtml(lb.name || "")}" placeholder="t.ex. Översikt etablering" /></div>
         <div><label>Storlek (pt)</label><input type="number" step="0.5" id="prLblSize" value="${lb.size || 9}" /></div>

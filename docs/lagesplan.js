@@ -670,7 +670,7 @@ function drawObjectLabels(ctx, objects, fontPx, scr) {
     ctx.fillStyle = "rgba(255,255,255,0.93)";
     ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, fs / 10);
     // Namn från Excel-planeringen (ringarna i PP-lägesplanen): streckad ram.
-    const xlsOnly = shown.length && shown.every(x => x.xls);
+    const xlsOnly = shown.length && shown.every(x => x.xls) && !window.prLabelSolid;
     if (xlsOnly) ctx.setLineDash([fs * 0.35, fs * 0.22]);
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(box.x, box.y, box.w, box.h, h / 3); else ctx.rect(box.x, box.y, box.w, box.h);
