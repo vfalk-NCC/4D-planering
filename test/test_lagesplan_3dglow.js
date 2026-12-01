@@ -92,7 +92,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await open(); await page.click('[data-gst="band"]'); await page.click('[data-gb="make"]'); await page.waitForTimeout(300);
   await page.evaluate(() => { const p = placements.find(q => q.glowSrc); l3SelectIds([p.id]); l3Render(); window.__gid = p.id; window.__gpts = JSON.stringify(p.glowSrc.pts); });
   await page.waitForFunction(() => document.querySelectorAll('.v3-mhandle').length === 4, null, { timeout: 5000 });
-  const nPlus = await page.evaluate(() => document.querySelectorAll('.v3-mplus').length); if (nPlus !== 3) fail('Plus mellan punkterna: ' + nPlus);
+  const nPlus = await page.evaluate(() => document.querySelectorAll('.v3-mplus').length); if (nPlus !== 5) fail('Plus mellan punkterna (3) och förlängning vid ändarna (2): ' + nPlus);
   const bb = await page.evaluate(() => { const r = document.querySelectorAll('.v3-mhandle')[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await page.mouse.move(bb[0], bb[1]); await page.mouse.down(); await page.mouse.move(bb[0] + 30, bb[1] + 20, { steps: 4 }); await page.mouse.move(bb[0] + 60, bb[1] + 40, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(500);
   const dr = await page.evaluate(() => { const ps = placements.filter(q => q.glowSrc); return { n: ps.length, changed: ps[0] && JSON.stringify(ps[0].glowSrc.pts) !== window.__gpts, idNew: ps[0] && ps[0].id !== window.__gid, pts: ps[0] && ps[0].glowSrc.pts.length, handles: document.querySelectorAll('.v3-mhandle').length }; });
@@ -100,6 +100,17 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // plus lägger till punkt
   await page.evaluate(() => document.querySelectorAll('.v3-mplus')[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await page.waitForTimeout(500);
   const pl = await page.evaluate(() => placements.filter(q => q.glowSrc)[0].glowSrc.pts.length); if (pl !== 5) fail('Plus lägger till en punkt: ' + pl);
+  // Plus vid ändarna förlänger stråket (sist och först i listan)
+  const ex0 = await page.evaluate(() => JSON.stringify(placements.filter(q => q.glowSrc)[0].glowSrc.pts));
+  await page.evaluate(() => { const b = document.querySelectorAll('.v3-mplus'); b[b.length - 2].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); await page.waitForTimeout(500);
+  const ex1 = await page.evaluate(() => placements.filter(q => q.glowSrc)[0].glowSrc.pts);
+  await page.evaluate(() => { const b = document.querySelectorAll('.v3-mplus'); b[b.length - 1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); await page.waitForTimeout(500);
+  const ex2 = await page.evaluate(() => placements.filter(q => q.glowSrc)[0].glowSrc.pts), old = JSON.parse(ex0);
+  const dEnd = Math.hypot(ex1[ex1.length - 1][0] - old[old.length - 1][0], ex1[ex1.length - 1][1] - old[old.length - 1][1]), dStart = Math.hypot(ex2[0][0] - old[0][0], ex2[0][1] - old[0][1]);
+  const sp = await page.evaluate(() => { const p = placements.filter(q => q.glowSrc)[0]; l3SelectIds([p.id]); const sd = document.getElementById('v3Side'); if (sd) sd.dataset.id = ''; l3RenderSide(); return { btn: !!document.querySelector('[data-gsd="edit"]'), hint: /utanför ändarna/.test(document.getElementById('v3Side').textContent) }; });
+  if (!sp.btn || !sp.hint) fail('Panelen för ett placerat stråk har hjälptext och redigeraknapp: ' + JSON.stringify(sp));
+  console.log('förläng', JSON.stringify({ n0: old.length, n1: ex1.length, n2: ex2.length, dEnd: +dEnd.toFixed(2), dStart: +dStart.toFixed(2) }));
+  if (ex1.length !== old.length + 1 || ex2.length !== old.length + 2 || dEnd < 1.9 || dStart < 1.9 || JSON.stringify(ex2.slice(1, old.length + 1)) !== ex0) fail('Plus vid ändarna förlänger stråket');
   // Slå av glow: switch i panelen och snabbknapp på markerat stråk; formen är kvar
   await page.evaluate(() => { placements.length = 0; l3BuildPlacements(); });
   await open(); await page.click('[data-gsw="glowOn"]'); await page.waitForTimeout(150);

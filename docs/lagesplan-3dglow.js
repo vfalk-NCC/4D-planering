@@ -294,6 +294,12 @@ function l3gwHBuild(T) {
     const mv = ev => { const s2 = l3Snap(ev); if (s2) { pts[vi] = [r3g(s2.point.x + l3.O[0]), r3g(s2.point.y + l3.O[1]), r3g(s2.point.z + l3.O[2])]; preview(); l3glowPlace(); } }, up = () => { el.classList.remove("drag"); el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); l3gwH.drag = false; done(); };
     el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); }, () => { if (pts.length > 2) { pts.splice(vi, 1); preview(); done(); } }));
   for (let vi = 0; vi + 1 < pts.length; vi++) mk("v3-mplus", "+", "Lägg till en punkt här", () => { const a = pts[vi], b = pts[vi + 1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; }, () => { const a = pts[vi], b = pts[vi + 1]; pts.splice(vi + 1, 0, [r3g((a[0] + b[0]) / 2), r3g((a[1] + b[1]) / 2), r3g((a[2] + b[2]) / 2)]); preview(); done(); });
+  // Plus utanför ändarna: förläng stråket (en ny punkt en bit bortom änden i samma riktning, som sedan dras dit man vill) – Victor 2026-12-01: "plustecken och insättningspunkter som vanligt"
+  if (pts.length >= 2) {
+    const ext = (i0, i1) => { const a = pts[i0], b = pts[i1], d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], L = Math.hypot(d[0], d[1], d[2]) || 1, s = Math.max(2, Math.min(8, L * 0.2)); return [r3g(a[0] + d[0] / L * s), r3g(a[1] + d[1] / L * s), r3g(a[2] + d[2] / L * s)]; };
+    mk("v3-mplus", "+", "Förläng stråket här", () => ext(pts.length - 1, pts.length - 2), () => { pts.push(ext(pts.length - 1, pts.length - 2)); preview(); done(); });
+    mk("v3-mplus", "+", "Förläng stråket här", () => ext(0, 1), () => { pts.unshift(ext(0, 1)); preview(); done(); });
+  }
   l3glowPlace();
 }
 /* Anropas vid varje bild (renderkroken): bygger om ringarna när målet ändrats och placerar dem på skärmen. */
@@ -302,3 +308,10 @@ function l3glowPlace() {
   if (!l3gwH.drag) { const T = l3gwHTarget(), sig = T ? T.key + "|" + T.spec.pts.length : ""; if (sig !== l3gwH.sig) { if (T) { l3gwHBuild(T); return; } l3gwHClear(); return; } }
   const O = l3.O; l3gwH.els.forEach(h => { const p = h.pos(); if (!p) { h.el.style.display = "none"; return; } const q = l3ToScreen(new THREE.Vector3(p[0] - O[0], p[1] - O[1], p[2] - O[2] + 0.15)); h.el.style.display = q.behind ? "none" : "block"; h.el.style.left = q.x + "px"; h.el.style.top = q.y + "px"; });
 }
+
+/* Panelen för ett placerat stråk: hur punkterna redigeras och en knapp för stil, tjocklek och glow */
+function l3glowSideHtml(p) {
+  if (!p || !p.glowSrc) return "";
+  return `<div class="v3-sec">Stråk</div><div class="v3-sub">Dra punkterna i vyn · + mellan punkterna eller utanför ändarna lägger till en punkt · dubbelklick (eller högerklick) på en punkt tar bort den.</div><button type="button" class="v3-wide" data-gsd="edit" title="Öppna stråkverktyget på det här stråket: stil, tjocklek och glow">✎ Redigera stråket (stil, tjocklek, glow)</button>`;
+}
+function l3glowSideBind(side, p) { const b = side.querySelector('[data-gsd="edit"]'); if (b && p && p.glowSrc) b.onclick = () => l3glowEdit(p); }
