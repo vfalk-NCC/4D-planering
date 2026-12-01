@@ -86,6 +86,35 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   });
   if (!rf.has || rf.before !== '23,5' || rf.R !== 31.5 || Math.abs(rf.rad - 31.5) > 0.2) fail('Radie-fält i räckviddspanelen: ' + JSON.stringify(rf));
   console.log('OK: Radie-fältet i Räckvidd ändrar cylinderns radie', JSON.stringify(rf));
+  // Manuell ställning för en placerad animerad maskin: reglage i panelen, radie räknas ut, räckvidden följer
+  const mp = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    placements = [{ id: 'mc9', type: 'mach:crane', name: 'Mobilkran A', x: 6512340, y: 150105, z: 0, L: 12, B: 3, H: 3.6, R: 30, rot: 0, dz: 0, color: '#dc2626', reachMode: 'cyl', reachH: 20, reachOp: 35, reachCol: '#22c55e' }]; l3BuildPlacements(); l3Render();
+    const p = placements[0]; l3SelectIds([p.id]); l3RenderSide(); await wait(300);
+    out.noPose = !!document.querySelector('[data-pose="on"]') && !document.querySelector('[data-pose-c]');
+    const sw = document.querySelector('[data-pose="on"]'); sw.checked = true; sw.dispatchEvent(new Event('change')); await wait(500);
+    out.panel = [...document.querySelectorAll('[data-pose-c]')].map(i => i.dataset.poseC).join();
+    out.solve = !!document.querySelector('[data-pose-s="rad"]');
+    // Bomvinkel 60° och utskjut 50 %, sväng 30°
+    const set = (k, v) => { const i = document.querySelector('[data-pose-n="' + k + '"]'); i.value = String(v); i.dispatchEvent(new Event('change')); };
+    set('ext', 50); await wait(400); set('ang', 60); await wait(400); set('slew', 30); await wait(400);
+    out.ctl = { ang: Math.round(p.pose.ctl.ang * 180 / Math.PI), ext: Math.round(p.pose.ctl.ext * 100), slew: Math.round(p.pose.ctl.slew * 180 / Math.PI), out: p.pose.ctl.out };
+    const info = l3mpApply(p), R = parseFloat(String(info.find(x => x[0] === 'Radie')[1]).replace(',', '.'));
+    out.R = R; out.pR = p.R; out.exp = Math.round(((19.4 + 41.4 * 0.5) * Math.cos(60 * Math.PI / 180) - 0.8) * 10) / 10;
+    // skriv in radie 25 m: bomvinkel räknas ut, räckvidden följer
+    const ri = document.querySelector('[data-pose-s="rad"]'); ri.value = '25'; ri.dispatchEvent(new Event('change')); await wait(500);
+    out.R25 = p.R; out.cylR = (() => { let r = 0; l3.placeMeshes.get(p.id).traverse(o => { if (o.userData.reach && o.geometry) { o.geometry.computeBoundingBox(); r = Math.max(r, o.geometry.boundingBox.max.x); } }); return Math.round(r * 10) / 10; })();
+    // tidslinjens anrop ändrar inte den manuella ställningen
+    const g = l3.placeMeshes.get(p.id), before = JSON.stringify(p.pose.ctl); l3machApply(p, g, { w: 1 }, [{ date: '2026-01-01', x: 0, y: 0 }, { date: '2026-01-10', x: 10, y: 0 }], Date.now(), false); l3machRest(g);
+    out.stable = JSON.stringify(p.pose.ctl) === before && Math.abs(parseFloat(String(l3mpApply(p).find(x => x[0] === 'Radie')[1]).replace(',', '.')) - 25) < 0.3;
+    // fast räckvidd (följer inte): eget mått
+    const fr = document.querySelector('[data-pose="followR"]'); fr.checked = false; fr.dispatchEvent(new Event('change')); await wait(300);
+    p.R = 40; set('ang', 30); await wait(300); out.fixedR = p.R;
+    return out;
+  });
+  console.log('ställning', JSON.stringify(mp));
+  if (!mp.noPose || mp.panel !== 'slew,ang,ext,hook' || !mp.solve || mp.ctl.ang !== 60 || mp.ctl.ext !== 50 || mp.ctl.slew !== 30 || mp.ctl.out !== 1 || Math.abs(mp.R - mp.exp) > 0.6 || Math.abs(mp.pR - mp.R) > 0.2 || Math.abs(mp.R25 - 25) > 0.4 || Math.abs(mp.cylR - mp.R25) > 0.3 || !mp.stable || mp.fixedR !== 40) fail('Manuell ställning: ' + JSON.stringify(mp));
+  console.log('OK: manuell ställning – reglage, inskriven radie, räckvidden följer (och kan låsas), tidslinjen rör den inte');
   console.log('OK: fordonet placeras som vanligt objekt (nät med färg per yta, radie och cylinder/ring följer med, hjälpringen utan)');
   if (errors.length) fail('Sidfel: ' + errors.join(' | '));
   await browser.close(); server.close(); console.log('OK test_lagesplan_3dvehplace');
