@@ -108,6 +108,18 @@ const PORT = 9073;
       const { k } = pageDims(); el.labelSolid = true; await renderMapCanvas(el, el.w * k, el.h * k, 300, 200, {}); el.labelSolid = false; await renderMapCanvas(el, el.w * k, el.h * k, 300, 200, {}); renderFilmOverlay = o; return { seen, after: !!window.prLabelSolid }; });
     if (solid.seen.join() !== 'true,false' || solid.after) fail('Heldragen ram når etikettritningen: ' + JSON.stringify(solid));
     console.log('OK: dölj genom klick (F1 döljs, ångra och Visa dolda tar tillbaka), tunn linje golv 0,3 px', JSON.stringify(lwT));
+    // 4d) DXF-exporten (ritningslayout och koordinatriktig) tar med modell-lagren som slutna polylinjer i eget lager
+    const dx = await page.evaluate(async () => {
+      const el = pr.tpl.elements[0], c = el.mdl[0], sc0 = el.scale; el.scale = 300; c.on = true; c.src = 'cls'; c.cls = 'IFCFOOTING'; c.name = 'Fundament'; c.hide = []; c.color = '#0000ff'; delete el.pens;
+      const { k } = pageDims(), r = await printDxfMapEnts(el, pr.tpl, k, null), ents = r.ents.filter(e => e.mdl);
+      const files = await buildPrintDxf(pr.tpl, () => {}, 'model4d'), sheet = await buildPrintDxf(pr.tpl, () => {}, 'sheet');
+      const has = (f, re) => f.length && re.test(f[0].text);
+      // dolt objekt följer inte med
+      c.hide = ['F1']; const r2 = await printDxfMapEnts(el, pr.tpl, k, null); c.hide = []; el.scale = sc0;
+      return { n: ents.length, layers: [...new Set(ents.map(e => e.layer))].join(), closed: ents.every(e => e.closed), aci: [...new Set(ents.map(e => e.aci))].join(), coordFile: has(files, /3D_Fundament/), sheetFile: has(sheet, /3D_Fundament/), n2: r2.ents.filter(e => e.mdl).length };
+    });
+    if (dx.n !== 3 || dx.layers !== '3D_Fundament' || !dx.closed || !dx.coordFile || !dx.sheetFile || dx.n2 !== 2) fail('3D-objekt i DXF-exporten: ' + JSON.stringify(dx));
+    console.log('OK: DXF-exporten tar med 3D-objekten (3 konturer i lagret 3D_Fundament, slutna; koordinatriktig + ritningslayout; dolda följer inte med)', JSON.stringify(dx));
     // 5) Svartvitt: färgen blir grå, PDF-vektorer innehåller konturer
     await page.evaluate(() => { const s = document.querySelector('.pr-mdl select[data-k="cls"]'); s.value = 'IFCFOOTING'; s.dispatchEvent(new Event('change')); prSetColorMode('bw'); }); await page.waitForTimeout(200);
     const bw = await px(52, 52); if (Math.abs(bw[0] - bw[1]) > 3 || Math.abs(bw[1] - bw[2]) > 3 || bw[0] > 250) fail('Svartvitt: ljusgrå yta: ' + JSON.stringify(bw));

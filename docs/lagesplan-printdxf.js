@@ -303,7 +303,10 @@ async function printDxfMapEnts(el, tpl, k, progress, tolMm = DXF_SIMPLIFY_MM) {
   const M = [ex[0] - o0[0], ex[1] - o0[1], ey[0] - o0[0], ey[1] - o0[1], o0[0], o0[1]]; // modell (m) -> stage-px
   const ents = [];
   const tm = el.cadTextMin == null ? 1 : Number(el.cadTextMin);
-  cadPrintOpts = { lw: Number(el.cadLw) || 1, minTextMm: tm > 0 ? tm : null, hideText: tm < 0, pxPerMm: 1 };
+  cadPrintOpts = { lw: Number(el.cadLw) || 1, minTextMm: tm > 0 ? tm : null, hideText: tm < 0, pxPerMm: 1, pens: el.pens && Object.keys(el.pens).length ? el.pens : null };   // färger som är dolda i penntabellen följer inte med
+  // 3D-modellens objekt (modell-lagren i ritningen, lagesplan-printmdl.js): konturerna räknas ut i förväg
+  const mdlOn = (el.mdl || []).filter(c => c.on);
+  if (mdlOn.length && typeof prMdlPrepare === "function") { try { await prMdlPrepare(el); } catch (e) { console.warn("DXF: 3D-modellen", e); } }
   try {
     withLayerState(JSON.parse(JSON.stringify(st)), () => {
       // DXF-underlagen: deras egna lager och färger.
@@ -337,6 +340,21 @@ async function printDxfMapEnts(el, tpl, k, progress, tolMm = DXF_SIMPLIFY_MM) {
       let badges = [];
       if (layerVisible("zones")) { rec.layer = "ZONER"; rec.save(); badges = drawZoneShapes(rec, fontPx, objects, true) || []; rec.restore(); }
       if (objects) { rec.layer = "4D-OBJEKT"; rec.save(); drawObjects(rec, objects, fontPx); rec.layer = "4D-OBJEKT-NAMN"; drawObjectLabels(rec, objects, fontPx); rec.restore(); }
+      // 3D-modellens objekt: en sluten polylinje per kontur (hål följer med), eget lager per modell-lager ("3D_<namn>") i lagrets färg.
+      if (mdlOn.length && typeof prMdlEnts === "function") {
+        const pm = m => { const q = mToPx(m); return applyAffine(T, q); };
+        mdlOn.forEach(c => {
+          const layer = dxfLayerName("3D_" + (c.name || "modell")), aci = typeof dxfAci === "function" ? dxfAci(c.color || "#e11d48") : 1;
+          prMdlEnts(c).forEach(e => prMdlLoopsOf(e).forEach(L => {
+            let pts = L.map(pm), bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+            pts.forEach(p => { if (p[0] < bx0) bx0 = p[0]; if (p[0] > bx1) bx1 = p[0]; if (p[1] < by0) by0 = p[1]; if (p[1] > by1) by1 = p[1]; });
+            if (bx1 < x || bx0 > x + w || by1 < y || by0 > y + h) return;                       // helt utanför ramen
+            if (bx1 - bx0 < tolMm && by1 - by0 < tolMm) return;                                 // osynligt litet
+            pts = dxfSimplify(pts, tolMm * 0.5); if (pts.length < 3) return;
+            ents.push({ t: "PL", layer, pts, closed: true, aci, mdl: true });
+          }));
+        });
+      }
       rec.layer = "ETABLERING"; drawSiteLayers(rec, fontPx);
       rec.layer = "ZONER-TEXT"; badges.forEach(([pt, text, color, hollow, zs]) => drawBadge(rec, pt, text, color, fontPx, hollow, zs));
       ents.push(...rec.finish());
