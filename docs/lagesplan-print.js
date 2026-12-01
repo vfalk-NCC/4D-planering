@@ -454,7 +454,7 @@ async function renderMapCanvasNow(el, wMm, hMm, pxW, pxH, opts = {}) {
   P.noTiles = !!opts.preview;
   // DXF i den här ritningen: linjetjocklek och minsta texthöjd på papperet (Victors önskemål 2026-10-06).
   const tm = el.cadTextMin == null ? 1 : Number(el.cadTextMin);
-  cadPrintOpts = { lw: Number(el.cadLw) || 1, minTextMm: tm > 0 ? tm : null, hideText: tm < 0, pxPerMm: pxW / wMm };
+  cadPrintOpts = { lw: Number(el.cadLw) || 1, minTextMm: tm > 0 ? tm : null, hideText: tm < 0, pxPerMm: pxW / wMm, pens: el.pens && Object.keys(el.pens).length ? el.pens : null };
   // Förhandsvisningen sparar bottenlagret (ortofoto, PDF, PDF-lager) – tänd/släck av prickar, zoner och DXF ritar bara om
   // det som ligger ovanpå, så det går snabbt (Victor 2026-10-26).
   const baseKey = opts.preview && !opts.vectorPdf && !opts.vectorCad ? JSON.stringify([plan.id, P.W, P.H, P.S, P.x0, P.y0, L.orthos.map(x => [x.o.id, x.op]), L.pdfVis, L.pdfOp, L.pdfMultiply,
@@ -579,7 +579,7 @@ function mapProgressSet(id, f, label) {
   if (!mapProgressRaf) mapProgressRaf = requestAnimationFrame(() => { mapProgressRaf = 0; if (pr) drawPrintPage(); });
 }
 function mapPreview(el, wPx, hPx) {
-  const key = JSON.stringify([el.scale, el.center, el.w, el.h, Math.round(wPx), $("dateInput").value, pr && pr.tpl.format, vpLayersKey(el), el.cadLw || 1, el.cadTextMin ?? 1, el.moves || null, el.mdl || null, !!el.labelSolid]);
+  const key = JSON.stringify([el.scale, el.center, el.w, el.h, Math.round(wPx), $("dateInput").value, pr && pr.tpl.format, vpLayersKey(el), el.cadLw || 1, el.cadTextMin ?? 1, el.moves || null, el.mdl || null, !!el.labelSolid, el.pens || null]);
   const hit = mapPreviews.get(el.id);
   if ((!hit || hit.key !== key) && mapPending.get(el.id) !== key) {
     mapPending.set(el.id, key);

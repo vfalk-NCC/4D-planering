@@ -557,6 +557,10 @@ async function setCadColor(name, color) {
    ritningen ritas: lw = linjetjocklek (×), minTextMm = minsta texthöjd på papperet (null = som
    på skärmen), hideText = inga texter, pxPerMm = canvas-px per mm på papperet. */
 let cadPrintOpts = null;
+/* Penntabell för utskriftslayouten (Victor 2026-12-01: "linjens färg ska styra tjockleken … tabell på alla färger"): el.pens = { "#rrggbb": mm på papperet }
+   (0 = dölj färgen). Ritas via cadPrintOpts.pens; färgnyckeln är färgen som lagret faktiskt ritas i. */
+const cadPenKey = c => String(c || "").trim().toLowerCase();
+const cadPenOf = col => { const p = cadPrintOpts && cadPrintOpts.pens; if (!p) return null; const v = p[cadPenKey(col)]; return v == null || v === "" ? null : Number(v); };
 const CAD_PRINT_TEXT_SKIP_MM = 0.3; // mindre än så blir bara en prick även i utskrift
 /* Ritar alla tända CAD-ritningar. stageToCanvas = [a,b,c,d,e,f] från stage-px till ctx. */
 function drawCad(ctx, stageToCanvas, pxScale = 1, only = null) {
@@ -575,8 +579,11 @@ function drawCad(ctx, stageToCanvas, pxScale = 1, only = null) {
     const names = r.layers.map(l => l.name);
     g.groups.forEach(gr => {
       if (!cadLayerOn(r, names[gr.l])) return;
-      ctx.strokeStyle = cadLayerColor(r, names[gr.l], gr.c);
-      ctx.stroke(gr.path);
+      const col = cadLayerColor(r, names[gr.l], gr.c), pen = cadPenOf(col);
+      if (pen === 0) return;                                              // färgen är dold i penntabellen
+      ctx.strokeStyle = col;
+      if (pen != null && cadPrintOpts.pxPerMm) { const w0 = ctx.lineWidth; ctx.lineWidth = pen * cadPrintOpts.pxPerMm / s; ctx.stroke(gr.path); ctx.lineWidth = w0; }   // tjocklek i mm på papperet
+      else ctx.stroke(gr.path);
     });
     // Texter (hoppar över de som blir oläsligt små). I utskriften: på papperets mått, med minsta höjd.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -616,7 +623,7 @@ function cadVectorPlan() {
     const g = cadGeom.get(r.id), names = r.layers.map(l => l.name);
     return { rec: r, g, opacity: layerOpacity("cad:" + r.id), weight: Number(r.weight) || 1, lwMul: cadPrintOpts ? cadPrintOpts.lw || 1 : 1,
       minTextMm: cadPrintOpts ? cadPrintOpts.minTextMm : null, hideText: !!(cadPrintOpts && cadPrintOpts.hideText),
-      groups: g.groups.filter(gr => cadLayerOn(r, names[gr.l])).map(gr => ({ gr, color: cadLayerColor(r, names[gr.l], gr.c) })) };
+      groups: g.groups.filter(gr => cadLayerOn(r, names[gr.l])).map(gr => { const color = cadLayerColor(r, names[gr.l], gr.c); return { gr, color, pen: cadPenOf(color) }; }).filter(x => x.pen !== 0) };
   });
 }
 /* Ritar CAD-planen som vektorer i en jsPDF-sida. stageToPage: stage-px -> mm
@@ -636,8 +643,10 @@ function drawCadVectorsToPdf(doc, list, stageToPage, clip, lwPerWeight, ptMm) {
     if (opacity < 1 && doc.GState) doc.setGState(new doc.GState({ opacity, "stroke-opacity": opacity }));
     doc.setLineWidth(Math.max(0.6, weight) * lwMul * lwPerWeight);
     doc.setLineCap("round"); doc.setLineJoin("round");
-    groups.forEach(({ gr, color }) => {
+    groups.forEach(({ gr, color, pen }) => {
       doc.setDrawColor(color);
+      if (pen != null) doc.setLineWidth(pen);                              // penntabellen: mm på papperet
+      else doc.setLineWidth(Math.max(0.6, weight) * lwMul * lwPerWeight);
       (gr.raw || []).forEach(a => {
         if (a.length < 4) return;
         const pts = [];
