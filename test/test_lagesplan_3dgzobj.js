@@ -48,6 +48,20 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(Math.abs(r.slanted2 - (0.5 + Math.PI / 2) % Math.PI) < 0.03, 'Långa sidan även när kroppen är djupare än bred: ' + JSON.stringify(r));
   ok(r.straight === 0 && r.tiny === 0, 'Rakt objekt ger 0°: ' + JSON.stringify(r));
   ok(Math.abs(r.own - 0.7) < 1e-9, 'Objektets egen vridning har företräde: ' + JSON.stringify(r));
+  // Handtaget själv: i läget Objekt ska dess axlar följa figurens vinkel (annars flyttar man i världen)
+  const q = await page.evaluate(() => {
+    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 2), new THREE.MeshBasicMaterial()); m.rotation.z = 0.5; g.add(m); l3.scene.add(g); g.updateMatrixWorld(true);
+    l3.gizmo.attach(g); l3.gizmo.setMode('translate'); l3gz.space = 'local'; l3gz.axis = 'free'; l3gz.lock = null; l3GzApply();
+    l3.gizmo.updateMatrixWorld(true);
+    const e = new THREE.Euler().setFromQuaternion(l3.gizmo.worldQuaternion);
+    const local = e.z;
+    l3gz.space = 'world'; l3GzApply(); l3.gizmo.updateMatrixWorld(true);
+    const world = new THREE.Euler().setFromQuaternion(l3.gizmo.worldQuaternion).z;
+    l3.gizmo.detach(); l3.scene.remove(g);
+    return { local, world };
+  });
+  ok(Math.abs(((q.local % Math.PI) + Math.PI) % Math.PI - 0.5) < 0.03, 'Handtagets axlar i läget Objekt följer figurens vinkel: ' + JSON.stringify(q));
+  ok(Math.abs(q.world) < 1e-9, 'Värld = raka axlar: ' + JSON.stringify(q));
   ok(!errors.length, 'JS-fel: ' + errors.join('|'));
   console.log('OK: Flytta längs objektet – riktningen följer objektets långa sida även när vinkeln ligger i geometrin');
   await browser.close(); server.close();

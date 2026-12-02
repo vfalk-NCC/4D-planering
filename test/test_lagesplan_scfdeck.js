@@ -1,0 +1,39 @@
+// Ställning: ta bort plattformar manuellt för DXF-linjerna i utskriftslayoutens ritning (Victor 2026-12-01).
+const { chromium } = require('playwright');
+const path = require('path'), http = require('http'), fs = require('fs');
+const DOCS = path.join(__dirname, '..', 'docs');
+const PORT = 9096;
+(async () => {
+  const server = http.createServer((q, r) => fs.readFile(path.join(DOCS, q.url.split('?')[0]), (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': q.url.includes('.js') ? 'application/javascript' : 'text/html' }); r.end(d); } })).listen(PORT);
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const fail = m => { throw new Error(m); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await require('./_dialogs').bridge(page); // appens egna dialogrutor
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); localStorage.setItem('4dplan-settings', JSON.stringify({ githubToken: 't' })); });
+    await page.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: 'window.pdfjsLib = { GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.reject(new Error("x")) }) };' }));
+    await page.route('https://api.github.com/**', r => r.fulfill({ status: 404, body: '{}' }));
+    await page.goto(`http://localhost:${PORT}/lagesplan.html?project=p1`); await page.waitForTimeout(800);
+    const R = await page.evaluate(() => {
+      const cnt = (build, p) => { let deck = 0, rails = 0; const c = new Proxy({ z: 0 }, { get: (t, k) => k in t ? t[k] : (...a) => { if (k === 'box' && a[0] === '#b4bcc6') deck++; if (k === 'rod') rails++; return null; } }); build(p, c); return { deck, rails }; };
+      const N = (txt) => ({ L: 10, B: 0.75, H: 10, f: txt ? { utan: txt } : {} });
+      const base = cnt(stallningBuild, N('')), v3 = cnt(stallningBuild, N('3')), f = cnt(stallningBuild, N('2:1')), col = cnt(stallningBuild, N(':2')), rng = cnt(stallningBuild, N('2-3'));
+      const F = t => ({ pts: [[0, 0, 0, 0], [8, 0, 0, 0], [16, 0, 0, 0]], x: 0, y: 0, dz: 0, H: 6, B: 0.75, f: t ? { utan: t } : {} });
+      const fb = cnt(stallningFriBuild, F('')), fv = cnt(stallningFriBuild, F('2')), ff = cnt(stallningFriBuild, F('1:1'));
+      const off = smDeckOff({ f: { utan: '3, 2:4, :1' } });
+      return { base, v3, f, col, rng, fb, fv, ff, parse: [off(3, 9), off(2, 4), off(2, 3), off(5, 1), off(5, 2)] };
+    });
+    const ok = (c, m) => { if (!c) fail(m + ' ' + JSON.stringify(R)); };
+    ok(R.base.deck > 0, 'Plattformar finns från början');
+    ok(R.v3.deck < R.base.deck && R.v3.rails < R.base.rails, 'Våning 3 bort (däck och räcken minskar)');
+    ok(R.f.deck < R.base.deck && R.f.deck > R.v3.deck, 'Bara ett fack i våning 2 bort');
+    ok(R.col.deck < R.base.deck, 'Fack 2 bort i alla våningar');
+    ok(R.rng.deck < R.v3.deck, 'Våning 2–3 bort (intervall)');
+    ok(R.fv.deck < R.fb.deck && R.ff.deck < R.fb.deck && R.ff.deck > R.fv.deck, 'Ställning som följer berget: våning och enskilt fack');
+    ok(R.parse.join() === 'true,true,false,true,false', 'Tolkningen av texten');
+    console.log('OK: plattformar tas bort per våning, fack eller intervall – däck, räcken och sparkplåt följer med', JSON.stringify({ base: R.base.deck, v3: R.v3.deck, f: R.f.deck, fri: [R.fb.deck, R.fv.deck, R.ff.deck] }));
+    if (errors.length) fail('JS-fel: ' + errors.join('; '));
+    console.log('OK test_lagesplan_scfdeck');
+  } catch (e) { console.log('FEL: ' + e.message); process.exitCode = 1; } finally { await browser.close(); server.close(); }
+})();

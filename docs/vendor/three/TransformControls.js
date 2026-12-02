@@ -168,6 +168,7 @@
 				}
 
 				this.object.matrixWorld.decompose( this.worldPosition, this.worldQuaternion, this._worldScale );
+				if ( this.spaceQuatFn && this.space === 'local' ) { const sq = this.spaceQuatFn( this.object ); if ( sq ) this.worldQuaternion.copy( sq ); } // 4D-planering: eget lokalt koordinatsystem (objektets axlar när vinkeln ligger i geometrin)
 				this._parentQuaternionInv.copy( this._parentQuaternion ).invert();
 				this._worldQuaternionInv.copy( this.worldQuaternion ).invert();
 
@@ -219,6 +220,7 @@
 					this._quaternionStart.copy( this.object.quaternion );
 					this._scaleStart.copy( this.object.scale );
 					this.object.matrixWorld.decompose( this.worldPositionStart, this.worldQuaternionStart, this._worldScaleStart );
+					if ( this.spaceQuatFn && this.space === 'local' ) { const sq = this.spaceQuatFn( this.object ); if ( sq ) this.worldQuaternionStart.copy( sq ); }
 					this.pointStart.copy( planeIntersect.point ).sub( this.worldPositionStart );
 
 				}

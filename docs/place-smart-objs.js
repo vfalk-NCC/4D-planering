@@ -250,12 +250,21 @@ function mkBuild(p, c) {
   sh.cuts.forEach(cu => { const pl = cu.poly; for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length], dxx = b[0] - a[0], dyy = b[1] - a[1], dd = Math.hypot(dxx, dyy); if (dd < 0.05) continue; const ux = -dyy / dd * 0.02, uy = dxx / dd * 0.02; c.prism("#475569", [[a[0] + ux, a[1] + uy], [b[0] + ux, b[1] + uy], [b[0] - ux, b[1] - uy], [a[0] - ux, a[1] - uy]], zb + th, zb + th + 0.012, { unlit: true, deco: true }); } });
   c.card({ title: String(p.name || "Makadam"), icon: "box", color: "#78716c", left: ["m³", smFmt(st.vol, 1)], rows: [["Fraktion", fr + " mm"], ["Tjocklek", smFmt(th * 1000, 0) + " mm"], ["Yta netto", smFmt(sh.net, 1) + " m²" + (sh.cuts.length ? ` (−${sh.cuts.length} objekt)` : "")], ["Beställ / vikt", `${smFmt(st.lose, 1)} m³ lös · ca ${smFmt(st.ton, 0)} ton`]], b0: Math.min(...sh.poly.map(q => q[1])) - 1.2, zb: 2.2 + zb });
 }
+/* Ta bort plattformar manuellt (Victor 2026-12-02): text som "3", "2-4", "3:2", "3:1-2" eller ":4" (våning:fack, våning 1 = lägsta, fack 1 = första). Flera avgränsas med komma.
+   Ett tal = hela våningen, "våning:fack" = bara det facket, ":fack" = facket i alla våningar. Returnerar (våning, fack) => true när plattformen ska utebli. */
+function smDeckOff(p) {
+  const raw = String(smF(p, "utan", "")).trim(); if (!raw) return () => false;
+  const rng = t => { t = String(t || "").trim(); if (!t) return null; const m = t.match(/^(\d+)\s*[-–]\s*(\d+)$/); if (m) { const a = +m[1], b = +m[2]; return n => n >= Math.min(a, b) && n <= Math.max(a, b); } const n0 = parseInt(t, 10); return Number.isFinite(n0) ? (n => n === n0) : null; };
+  const rules = raw.split(/[,;\s]+/).filter(Boolean).map(tok => { const [a, b] = tok.split(":"); return { lv: rng(a), fk: tok.includes(":") ? rng(b) : null, hasF: tok.includes(":") }; }).filter(r => r.lv || r.fk);
+  return (lv, fk) => rules.some(r => (!r.lv || r.lv(lv)) && (!r.hasF || !r.fk || r.fk(fk)));
+}
+const SM_UTAN_FIELD = ["utan", "Ta bort plattformar (våning, våning:fack – t.ex. 3, 2-4, 3:2, :1)", "text", ""];
 /* ---- Ställning: modulställning (Layher-lik) som anpassar sig efter höjd, längd och bredd – stolpar med rosetter, regelverk, plattformar, räcken, sparkplåt, diagonaler, trapptorn, förankring och skyddsnät (Victor 2026-10-24) ---- */
 function stallningBuild(p, c) {
   const L = Math.max(2, Number(p.L) || 10), B = Math.max(0.6, Number(p.B) || 0.75), H = Math.max(1.5, Number(p.H) || 10), fack = Math.max(0.7, smN(p, "fack", 2.57)), vh = Math.max(1, smN(p, "vh", 2)), STE = "#c9d0d8", STE2 = "#aeb7c1", DECK = "#b4bcc6", EDGE = "#6b7684", WOOD = "#c9a15f", acc = p.color || "#eab308";
   const nb = Math.max(1, Math.round(L / fack)), bay = L / nb, nl = Math.max(1, Math.round(H / vh)), lh = H / nl, x0 = -L / 2, yF = -B / 2, yB = B / 2, plat = smF(p, "plats", "alla"), skydd = smF(p, "skydd", "Nät"), trapp = smF(p, "trapp", "Ja") !== "Nej", ank = smF(p, "ank", "Ja") !== "Nej";
   const stege = smF(p, "trapptyp", "Trapp") === "Stege", left = smF(p, "tpos", "Höger") === "Vänster", diag = smF(p, "diag", "Ja") !== "Nej", spark = smF(p, "spark", "Ja") !== "Nej", gavel = smF(p, "gavel", "Inget"), tak = smF(p, "tak", "Inget") !== "Inget", fot = smF(p, "fot", "Inget") !== "Inget", hiss = smF(p, "hiss", "Nej") === "Ja", sb = left ? 0 : nb - 1;
-  const hasDeck = k => k >= 1 && (plat === "alla" || (plat === "var2" && k % 2 === 0) || (plat === "topp" && k === nl)), rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMM), X = i => x0 + i * bay, zl = k => (k === 0 ? 0.2 : k * lh);
+  const offDeck = smDeckOff(p), hasDeck = k => k >= 1 && (plat === "alla" || (plat === "var2" && k % 2 === 0) || (plat === "topp" && k === nl)), rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMM), X = i => x0 + i * bay, zl = k => (k === 0 ? 0.2 : k * lh);
   // trappans sida per flygning: växlar för varje våning så att man går i sicksack
   const sw = Math.min(0.6, B * 0.5 - 0.04), side = k => (k % 2 === 0 ? -1 : 1), sy = k => side(k) * (B / 2 - sw / 2 - 0.03);
   // en platta (däck) med kantprofiler, tre plåtar med slitsar och sparkplåt – ritas som ett helt fack eller en del av det
@@ -280,10 +289,11 @@ function stallningBuild(p, c) {
       for (let i = 0; i < nb; i++) { const xa = X(i) + 0.02, xb = X(i + 1) - 0.02, deckHere = hasDeck(k);
         if (stairLvl && i === sb) { // trappfacket: bara ett vilplan där flygningen börjar/föregående slutar (resten är trapphål)
           const land = Math.min(0.6, bay * 0.3), atB = (k - 1) % 2 === 0; deck(atB ? xb - land : xa, atB ? xb : xa + land, yF, yB, z); continue; }
+        if (deckHere && offDeck(k, i + 1)) continue;   // manuellt borttagen plattform (med räcke och sparkplåt)
         if (deckHere) deck(xa, xb, yF, yB, z);
         if (deckHere && spark) { const cx = (X(i) + X(i + 1)) / 2; c.box(WOOD, cx, yF - 0.01, z + 0.16, bay - 0.04, 0.025, 0.15, null, 0.004, { rough: 0.9 }); c.box(WOOD, cx, yB + 0.01, z + 0.16, bay - 0.04, 0.025, 0.15, null, 0.004, { rough: 0.9 }); } }
-      if (hasDeck(k)) [0.5, 1.0].forEach((h, hi) => { for (let i = 0; i < nb; i++) { rod([X(i), yF, z + h], [X(i + 1), yF, z + h], 0.02, hi ? acc : STE); rod([X(i), yB, z + h], [X(i + 1), yB, z + h], 0.02, hi ? acc : STE); }
-        rod([x0, yF, z + h], [x0, yB, z + h], 0.02, hi ? acc : STE); rod([-x0, yF, z + h], [-x0, yB, z + h], 0.02, hi ? acc : STE); });
+      if (hasDeck(k)) [0.5, 1.0].forEach((h, hi) => { for (let i = 0; i < nb; i++) { if (offDeck(k, i + 1)) continue; rod([X(i), yF, z + h], [X(i + 1), yF, z + h], 0.02, hi ? acc : STE); rod([X(i), yB, z + h], [X(i + 1), yB, z + h], 0.02, hi ? acc : STE); }
+        if (!offDeck(k, 1)) rod([x0, yF, z + h], [x0, yB, z + h], 0.02, hi ? acc : STE); if (!offDeck(k, nb)) rod([-x0, yF, z + h], [-x0, yB, z + h], 0.02, hi ? acc : STE); });
     }
   }
   const top = H; for (let i = 0; i < nb; i++) { [yF, yB].forEach(y => { rod([X(i), y, top + 0.5], [X(i + 1), y, top + 0.5], 0.02, STE); rod([X(i), y, top + 1.0], [X(i + 1), y, top + 1.0], 0.02, acc); }); }
@@ -430,8 +440,8 @@ const SM = {
   stallning: { hidden: true, group: "Etablering", label: "Ställning", color: "#eab308", L: 10, B: 0.75, H: 10, icon: "box", calc: stallningCalc, build: stallningBuild,
     fields: [["H", "Höjd", "range", 10, { min: 2, max: 40, step: 0.5, unit: "m", dim: true }], ["L", "Längd", "range", 10, { min: 2, max: 60, step: 0.5, unit: "m", dim: true }], ["B", "Bredd (djup)", "range", 0.75, { min: 0.6, max: 2, step: 0.05, unit: "m", dim: true }], ["fack", "Fackbredd", [["1.57", "1,57 m"], ["2.07", "2,07 m"], ["2.57", "2,57 m"], ["3.07", "3,07 m"]], "2.57"], ["vh", "Våningshöjd", [["1.5", "1,5 m"], ["2", "2,0 m"], ["2.5", "2,5 m"]], "2"], ["plats", "Arbetsplan", [["alla", "Alla våningar"], ["var2", "Varannan"], ["topp", "Bara överst"]], "alla"], ["skydd", "Skydd på fasaden", [["Inget", "Inget"], ["Nät", "Nät"], ["Presenning", "Presenning"], ["Plank", "Plank"]], "Nät", { seg: true }], ["trapp", "Trapptorn", ["Ja", "Nej"], "Ja", { seg: true }], ["ank", "Förankring mot vägg", ["Ja", "Nej"], "Ja", { seg: true }],
       ["trapptyp", "Upp-/nedgång", ["Trapp", "Stege"], "Trapp", { seg: true }], ["tpos", "Trappans plats", ["Höger", "Vänster"], "Höger", { seg: true }], ["spark", "Sparkplåt", ["Ja", "Nej"], "Ja", { seg: true }], ["diag", "Diagonalstag", ["Ja", "Nej"], "Ja", { seg: true }],
-      ["gavel", "Gavelskydd (nät i ändarna)", ["Inget", "Nät"], "Inget", { seg: true }], ["tak", "Skyddstak överst", ["Inget", "Tak"], "Inget", { seg: true }], ["fot", "Lastfördelande plankor", ["Inget", "Plankor"], "Inget", { seg: true }], ["hiss", "Materialhiss", ["Nej", "Ja"], "Nej", { seg: true }], ["_calc", "Beräknat", "calc"]],
-    groups: [["Mått", ["H", "L", "B"]], ["Alternativ", ["fack", "vh", "plats", "skydd", "trapp", "trapptyp", "tpos", "ank", "spark", "diag", "gavel", "tak", "fot", "hiss"], "fold"], ["Beräknat", ["_calc"]]] },
+      ["gavel", "Gavelskydd (nät i ändarna)", ["Inget", "Nät"], "Inget", { seg: true }], ["tak", "Skyddstak överst", ["Inget", "Tak"], "Inget", { seg: true }], ["fot", "Lastfördelande plankor", ["Inget", "Plankor"], "Inget", { seg: true }], ["hiss", "Materialhiss", ["Nej", "Ja"], "Nej", { seg: true }], SM_UTAN_FIELD, ["_calc", "Beräknat", "calc"]],
+    groups: [["Mått", ["H", "L", "B"]], ["Alternativ", ["fack", "vh", "plats", "skydd", "trapp", "trapptyp", "tpos", "ank", "spark", "diag", "gavel", "tak", "fot", "hiss", "utan"], "fold"], ["Beräknat", ["_calc"]]] },
   makadam: { group: "Mark & schakt", label: "Makadam", color: "#a8a29e", L: 12, B: 8, H: 0.3, icon: "box", fields: MK_FIELDS(false), calc: mkCalc, build: mkBuild },
   makadamfri: { group: "Mark & schakt", label: "Makadam (fri form)", color: "#a8a29e", path: true, H: 0.3, icon: "box", fields: MK_FIELDS(true), calc: mkCalc, build: mkBuild },
   saxlift: { group: "Lyft & montage", label: "Skylift / saxlift", color: "#16a34a", L: 2.6, B: 1.2, H: 6, icon: "crane", fields: [["H", "Plattformens höjd", "range", 6, { min: 1.2, max: 20, step: 0.5, unit: "m", dim: true }], ["anv", "Används av", "text", ""]],

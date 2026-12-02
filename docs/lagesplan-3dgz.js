@@ -16,6 +16,7 @@ function l3GzApply() {
   if (!l3 || !l3.gizmo) return;
   const g = l3.gizmo, rot = g.mode === "rotate", a = l3gz.axis, lock = l3gz.lock != null;
   if (!rot) { g.showX = lock || a === "free" || a === "x" || a === "plan"; g.showY = lock || a === "free" || a === "y" || a === "plan"; g.showZ = !lock && (a === "free" || a === "z"); }
+  if (!g.spaceQuatFn) { const q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1); g.spaceQuatFn = obj => { if (!obj || g.mode !== "translate" || l3gz.lock != null || Math.abs(obj.rotation.z) > 1e-6) return null; const a = l3GzObjAngle(obj); return a ? q.setFromAxisAngle(Z, a) : null; }; }   // "Objekt": handtaget följer figurens riktning även när vinkeln ligger i geometrin
   g.setSpace(l3gz.space === "local" && !rot && !lock ? "local" : "world");
   l3ApplyStep(); l3GzGuide(); l3GzLabel(); l3Render();
 }
