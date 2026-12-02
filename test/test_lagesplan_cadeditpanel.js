@@ -49,8 +49,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const frame = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const click = async (x, y) => { const p = await scr(x, y); await page.mouse.click(p[0], p[1]); await frame(); };
   // 1) Panelens uppbyggnad
-  const ui = await page.evaluate(() => ({ secs: [...document.querySelectorAll('#cdeBar .cb-sec')].map(x => x.textContent.trim().replace(/\s+\d+\/\d+$/, '')).join(), tools: document.querySelectorAll('#cdeBar .cb-t').length, rows: document.querySelectorAll('#cdeBar .cb-ly').length, names: [...document.querySelectorAll('#cdeBar .cb-ly .n')].map(x => x.textContent.trim()).join() }));
-  if (ui.secs !== 'Rita,Ändra,Markerat,Lager' || ui.tools !== 13 || ui.rows !== 2) fail('Panelens delar: ' + JSON.stringify(ui));
+  const ui = await page.evaluate(() => ({ secs: [...document.querySelectorAll('#cdeBar .cb-card > header')].map(x => x.firstChild.textContent.trim()).join(), tools: document.querySelectorAll('#cdeBar .cb-t').length, rows: document.querySelectorAll('#cdeBar .cb-ly').length, names: [...document.querySelectorAll('#cdeBar .cb-ly .n')].map(x => x.textContent.trim()).join() }));
+  if (ui.secs !== 'Verktyg,Markerat,Lager' || ui.tools !== 13 || ui.rows !== 2) fail('Panelens delar: ' + JSON.stringify(ui));
   console.log('OK: panelen har Rita / Ändra / Markerat / Lager (Spara-knapparna överst), 13 verktyg och en rad per lager', JSON.stringify(ui));
   // 2) Rektangel (genväg R) på det aktiva lagret
   await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); });

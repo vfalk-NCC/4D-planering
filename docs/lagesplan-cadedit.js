@@ -99,6 +99,16 @@ function cdeHitCands(m) {
   if (!out.length) return []; const m0 = Math.min(...out.map(o => o.d));
   return out.filter(o => o.d <= m0 + tol * 0.3).sort((p, q) => (p.d - q.d > tol * 0.05 ? 1 : q.d - p.d > tol * 0.05 ? -1 : q.idx - p.idx)).map(o => o.e);
 }
+/* Fönsterval i SKÄRMENS (stage-) koordinater – samma rektangel som ritas. Förut jämfördes i modellens koordinater med två hörn som axelparallell ruta, så en ritning som är vriden
+   mot modellen fick en större ruta och linjer långt utanför markerades (Victor 2026-12-02). Fönster (vänster → höger) = helt inuti; kors (höger → vänster) = berör rutan. */
+function cdeBoxSelStage(a, b, cross) {
+  const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]), inR = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+  const segX = (p, q) => { let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1]; const clip = (pp, qq) => { if (pp === 0) return qq >= 0; const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } return true; }; return clip(-dx, p[0] - x0) && clip(dx, x1 - p[0]) && clip(-dy, p[1] - y0) && clip(dy, y1 - p[1]); };
+  const M = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(cdeToModel), mx0 = Math.min(...M.map(q => q[0])), mx1 = Math.max(...M.map(q => q[0])), my0 = Math.min(...M.map(q => q[1])), my1 = Math.max(...M.map(q => q[1]));
+  const L0 = cdeEnts(), lines = cdeQuery(mx0, my0, mx1, my1).map(i => L0[i]).filter(e => !cde.locked.has(e.layer)).filter(e => { const S = e.pts.map(mToPx); return cross ? (S.some(inR) || S.some((p, i) => i && segX(S[i - 1], p))) : S.every(inR); });
+  const texts = cde.texts.filter(t => { if (t.del || !cde.layerOn(t.layer) || cde.locked.has(t.layer)) return false; const Q = cdeTextQuad(t).map(mToPx); return cross ? (Q.some(inR) || Q.some((q, i) => segX(q, Q[(i + 1) % 4])) || cdeInPoly([x0, y0], Q)) : Q.every(inR); });
+  return lines.concat(texts);
+}
 function cdeBoxSel(a, b, cross) {
   const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]), inR = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
   const segX = (p, q) => { let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1]; const clip = (pp, qq) => { if (pp === 0) return qq >= 0; const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } return true; }; return clip(-dx, p[0] - x0) && clip(dx, x1 - p[0]) && clip(-dy, p[1] - y0) && clip(dy, y1 - p[1]); };
@@ -243,7 +253,7 @@ window.addEventListener("mouseup", e => {
   if (!cde.rec) return;
   if (d.kind === "box") {
     if (!d.moved) { if (!d.add) cde.sel = new Set(); }
-    else { const a = cdeToModel(d.a), b = cdeToModel(stagePoint(e)), cross = stagePoint(e)[0] < d.a[0], hit = cdeBoxSel(a, b, cross); cde.sel = d.add ? new Set([...cde.sel, ...hit.map(x => x.id)]) : new Set(hit.map(x => x.id)); }
+    else { const sp2 = stagePoint(e), cross = sp2[0] < d.a[0], hit = cdeBoxSelStage(d.a, sp2, cross); cde.sel = d.add ? new Set([...cde.sel, ...hit.map(x => x.id)]) : new Set(hit.map(x => x.id)); }
     cdeRefresh(); return;
   }
   if (!d.moved) return;
@@ -272,7 +282,7 @@ function cdeDraw(ctx, fontPx, part) {
   ctx.lineWidth = Math.max(0.6, Number(cde.rec.weight) || 1) * 1.4 / s * (view.scale ? 1 / Math.max(view.scale, 0.05) * 0.8 : 1);
   if (part !== "dyn") cdeBuildPaths().forEach((p, col) => { ctx.strokeStyle = col; ctx.stroke(p); });
   // markerade: orange
-  const sel = cdeSelEnts(); if (sel.length && part !== "base") { ctx.strokeStyle = "#f59e0b"; ctx.lineWidth *= 2.2; ctx.beginPath(); sel.forEach(e => { ctx.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) ctx.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy); }); ctx.stroke(); }
+  const sel = cdeSelEnts(); if (sel.length && part !== "base") { ctx.strokeStyle = "#f59e0b"; ctx.lineWidth *= 1.7; ctx.beginPath(); sel.forEach(e => { ctx.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) ctx.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy); }); ctx.stroke(); }
   ctx.restore();
   // texter (oförändrade)
   ctx.save(); const names = cde.rec.layers.map(l => l.name); void names; ctx.textBaseline = "alphabetic";
@@ -287,7 +297,7 @@ function cdeDraw(ctx, fontPx, part) {
   if (part !== "base" && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length) { ctx.save(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(2.5, fontPx * 0.22); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); const P = cde.drawPts.concat(cde.mouse ? [cde.mouse] : []); P.forEach((p, i) => { const q = mToPx(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.setLineDash([]); cde.drawPts.forEach((p, i) => { const q = mToPx(p); ctx.fillStyle = i ? "#7c3aed" : "#dc2626"; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(4, fontPx * (i ? 0.28 : 0.4)), 0, 7); ctx.fill(); }); ctx.restore(); }
   if (part !== "base" && cde.trimPrev) { ctx.save(); ctx.strokeStyle = cde.tool === "extend" ? "#16a34a" : "#dc2626"; ctx.lineWidth = Math.max(3, fontPx * 0.3); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); cde.trimPrev.forEach((p, i) => { const q = mToPx(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore(); }
   if (part !== "base" && typeof cdeToolDraw === "function") cdeToolDraw(ctx, fontPx);
-  if (part !== "base" && cde.box) { const a = cde.box.a, b = cde.box.b, cross = b[0] < a[0]; ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = cross ? "#16a34a" : "#2563eb"; ctx.fillStyle = cross ? "rgba(22,163,74,.1)" : "rgba(37,99,235,.1)"; ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); ctx.restore(); }
+  if (part !== "base" && cde.box) { const a = cde.box.a, b = cde.box.b, cross = b[0] < a[0], px = 1 / Math.max(view.scale, 0.02), x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]); ctx.save(); ctx.fillStyle = cross ? "rgba(22,163,74,.07)" : "rgba(37,99,235,.07)"; ctx.fillRect(x, y, w, h); ctx.lineWidth = 1 * px; ctx.strokeStyle = cross ? "#16a34a" : "#2563eb"; if (cross) ctx.setLineDash([5 * px, 3.5 * px]); ctx.strokeRect(x, y, w, h); ctx.restore(); }
 }
 /* ---- Verktygsrad och tangenter ------------------------------------------------------------------------------------- */
 /* Markerade linjers lager lyfts fram i lagerlistan (Victor 2026-11-30): raden får orange kant, DXF:ens lagerlista fälls ut och scrollas dit. */

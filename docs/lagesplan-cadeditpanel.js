@@ -46,23 +46,35 @@ function cdeBar() {
   const b = document.createElement("div"); b.id = "cdeBar";   // högerpanel (stilen i lagesplan.html: #cdeBar)
   const esc = escHtml, inp = (id, ph) => `<input type="text" inputmode="decimal" id="${id}" placeholder="${ph}">`;
   const tool = ([k, id, lab, key, tip]) => `<button type="button" id="${id}" class="cb-t" data-tool="${k}" title="${esc(tip)}${key ? ` [${key}]` : ""}">${cdepSvg(k)}<span>${lab}</span></button>`;
-  b.innerHTML = `<div class="cb-top"><div class="cb-head"><span class="cb-badge" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">✎ REDIGERAR DXF</span><span id="cdeState"></span></div>
-    <div class="cb-name" title="${esc(cde.rec.name)}">${esc(cde.rec.name)}</div>
-    <div class="cb-grid"><button type="button" id="cdeSave" class="cb-primary" title="Sparar en ny DXF (originalet ändras aldrig) och lägger den som nytt lager">Spara som ny DXF</button><button type="button" id="cdeDl" title="Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)">⤓ Ladda ner DXF</button><button type="button" id="cdeEnd" title="Avsluta redigeringen">Avsluta</button></div></div>
-    ${CDEP_TOOLS.map(([g, list]) => `<div class="cb-sec">${g}</div><div class="cb-tools">${list.map(tool).join("")}</div>`).join("")}
-    <div class="cb-sec">Markerat</div>
-    <div id="cdeInfo" class="cb-info">inget markerat</div>
-    <div class="cb-row"><label>Längd</label>${inp("cdeLen", "m")}<select id="cdeAnc" title="Vilken ände som ligger still"><option value="start">Start still</option><option value="mid">Mitten still</option><option value="end">Slut still</option></select><button type="button" id="cdeLenGo" title="Ändra längden till det du skrev">Sätt</button></div>
-    <div class="cb-row"><label>±</label>${inp("cdeGrow", "m")}<button type="button" id="cdeGrowGo" title="Lägg till (eller dra ifrån med minus) så många meter på varje markerad linje">Förläng/korta</button></div>
-    <div class="cb-row"><label>dX</label>${inp("cdeDx", "m")}<label>dY</label>${inp("cdeDy", "m")}<button type="button" id="cdeMove" title="Flytta de markerade (eller piltangenterna: 0,1 m, Skift 1 m, Ctrl 0,01 m)">Flytta</button></div>
-    <div class="cb-row"><label>Vrid</label>${inp("cdeRot", "°")}<button type="button" id="cdeRotGo" title="Vrid runt markeringens mitt (grader, moturs)">Vrid</button><label title="Avstånd för Förskjut">Förskj.</label>${inp("cdeOff", "m")}</div>
-    <div class="cb-row"><label>Lager</label><select id="cdeLayer" title="Byt lager på det markerade – eller välj vilket lager nya linjer ritas på">${cdeLayerOpts("")}</select></div>
-    <div class="cb-sec">Lager <span class="cb-cnt" id="cdeLyN"></span></div>
-    <div class="cb-lyt"><input type="text" id="cdeLyQ" placeholder="Sök lager…"></div>
-    <div class="cb-lyt"><button type="button" id="cdeLyNew" title="Nytt lager (blir aktivt)">＋ Lager</button><button type="button" id="cdeLyAll" title="Tänd alla lager">Tänd alla</button><button type="button" id="cdeLyIso" title="Isolera: släck alla lager utom det markerades (eller det aktiva)">Isolera</button><button type="button" id="cdeLyUnl" title="Lås upp alla lager">Lås upp</button></div>
-    <div id="cdeLayers" class="cb-lylist"></div>
-    <div class="cb-hint">Klick på ett lager gör det aktivt · dubbelklick markerar allt på lagret · 👁 tänd/släck · 🔒 lås (går inte att markera) · färgrutan byter färg</div>`;
+  const group = ([g, list]) => `<div class="cb-gl">${g}</div><div class="cb-tools">${list.map(tool).join("")}</div>`;
+  const fld = (id, ph, unit) => `<span class="cb-fld">${inp(id, ph)}${unit ? `<i>${unit}</i>` : ""}</span>`;
+  b.innerHTML = `<div class="cb-top">
+      <div class="cb-title"><span class="cb-badge" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">DXF-redigering</span><span id="cdeState"></span></div>
+      <div class="cb-name" title="${esc(cde.rec.name)}">${esc(cde.rec.name)}</div>
+      <div class="cb-save"><button type="button" id="cdeSave" class="cb-primary" title="Sparar en ny DXF (originalet ändras aldrig) och lägger den som nytt lager">Spara som ny DXF</button><button type="button" id="cdeDl" class="cb-icon" title="Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)">⤓</button><button type="button" id="cdeEnd" title="Avsluta redigeringen">Avsluta</button></div>
+      <div class="cb-prompt" id="cdePrompt">Markera: klicka på en linje eller dra en ruta.</div>
+    </div>
+    <div class="cb-scroll">
+      <section class="cb-card" data-card="tools"><header>Verktyg</header><div class="cb-body">${CDEP_TOOLS.map(group).join("")}</div></section>
+      <section class="cb-card" data-card="sel"><header>Markerat<span class="cb-sub" id="cdeInfo">inget markerat</span></header><div class="cb-body">
+        <div class="cb-row"><label>Längd</label><div class="cb-ctl">${fld("cdeLen", "m")}<select id="cdeAnc" title="Vilken punkt som ligger still när längden ändras"><option value="start">Start</option><option value="mid">Mitt</option><option value="end">Slut</option></select><button type="button" id="cdeLenGo" title="Ändra längden till det du skrev">Sätt</button></div></div>
+        <div class="cb-row"><label>± meter</label><div class="cb-ctl">${fld("cdeGrow", "±", "m")}<button type="button" id="cdeGrowGo" title="Lägg till (eller dra ifrån med minus) så många meter på varje markerad linje">Förläng / korta</button></div></div>
+        <div class="cb-row"><label>Flytta</label><div class="cb-ctl">${fld("cdeDx", "dX", "m")}${fld("cdeDy", "dY", "m")}<button type="button" id="cdeMove" title="Flytta de markerade (eller piltangenterna: 0,1 m, Skift 1 m, Ctrl 0,01 m)">Flytta</button></div></div>
+        <div class="cb-row"><label>Vrid</label><div class="cb-ctl">${fld("cdeRot", "grader", "°")}<button type="button" id="cdeRotGo" title="Vrid runt markeringens mitt (grader, moturs)">Vrid</button></div></div>
+        <div class="cb-row"><label>Förskjut</label><div class="cb-ctl">${fld("cdeOff", "avstånd", "m")}<span class="cb-note">för verktyget Förskjut</span></div></div>
+        <div class="cb-row"><label>Lager</label><div class="cb-ctl"><select id="cdeLayer" title="Byt lager på det markerade – eller välj vilket lager nya linjer ritas på">${cdeLayerOpts("")}</select></div></div>
+      </div></section>
+      <section class="cb-card grow" data-card="layers"><header>Lager<span class="cb-sub" id="cdeLyN"></span></header><div class="cb-body">
+        <input type="text" id="cdeLyQ" class="cb-search" placeholder="Sök lager…">
+        <div class="cb-lyt"><button type="button" id="cdeLyNew" title="Nytt lager (blir aktivt)">＋ Lager</button><button type="button" id="cdeLyAll" title="Tänd alla lager">Tänd alla</button><button type="button" id="cdeLyIso" title="Isolera: släck alla lager utom det markerades (eller det aktiva)">Isolera</button><button type="button" id="cdeLyUnl" title="Lås upp alla lager">Lås upp</button></div>
+        <div class="cb-lyh"><span title="Tänd/släck">👁</span><span title="Lås">🔒</span><span title="Färg">■</span><span class="n">Lager</span><span>Antal</span></div>
+        <div id="cdeLayers" class="cb-lylist"></div>
+        <div class="cb-hint">Klick = aktivt lager (nya linjer ritas där) · dubbelklick = markera allt på lagret · 🔒 går inte att markera</div>
+      </div></section>
+    </div>`;
   document.body.appendChild(b); cde.bar = b; cde.locked = cde.locked || new Set(); cde.lyQ = "";
+  { let st = {}; try { st = JSON.parse(localStorage.getItem("cde-cards") || "{}"); } catch (e) { /* */ }
+    b.querySelectorAll(".cb-card").forEach(c => { if (st[c.dataset.card]) c.classList.add("closed"); c.querySelector("header").onclick = ev => { if (ev.target.closest("input,select,button")) return; c.classList.toggle("closed"); st[c.dataset.card] = c.classList.contains("closed"); try { localStorage.setItem("cde-cards", JSON.stringify(st)); } catch (e) { /* */ } }; }); }
   const q = s => b.querySelector(s), num = s => { const v = parseFloat(String(q(s).value).replace(",", ".")); return isFinite(v) ? v : null; };
   b.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { const t = e.target.id; if (t === "cdeLen") q("#cdeLenGo").click(); else if (t === "cdeGrow") q("#cdeGrowGo").click(); else if (t === "cdeRot") q("#cdeRotGo").click(); else if (t !== "cdeLyQ" && t !== "cdeOff") q("#cdeMove").click(); } });
   q("#cdeAnc").onchange = e => { cde.anchor = e.target.value; };
@@ -153,3 +165,10 @@ function cdeBarSync() {
   b.querySelector("#cdeUndo").disabled = !cde.undo.length; b.querySelector("#cdeRedo").disabled = !cde.redo.length;
   cdeLayersSync();
 }
+
+/* Kommandoraden i panelen (som i AutoCAD): senaste hjälptexten/statusmeddelandet från redigeringen visas överst i panelen, inte bara längst ned till vänster. */
+window.addEventListener("load", () => {
+  if (typeof setSaveStatus !== "function" || setSaveStatus.__cde) return;
+  const o = setSaveStatus; setSaveStatus = function (t) { const r = o.apply(this, arguments); try { if (typeof cde !== "undefined" && cde.rec && cde.bar) { const p = cde.bar.querySelector("#cdePrompt"); if (p && t) p.textContent = String(t).replace(/^[✎▭◯⇉⇋✂⇥]\s*/, ""); } } catch (e) { /* */ } return r; };
+  setSaveStatus.__cde = true;
+});
