@@ -71,7 +71,7 @@ async function cdeStart(id) {
   });
   cde.rec = rec; cde.ox = g.origin[0]; cde.oy = g.origin[1];
   document.body.classList.add("cde-on"); cdeResizeVp(); cde.laySig = cdeLaySig(); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
-  setSaveStatus(`✎ Redigerar ${rec.name}: tryck på en linje för att markera, dra en ruta för flera. Originalet ändras inte förrän du sparar som ny DXF.`);
+  setSaveStatus(`✎ Redigerar ${rec.name}: tryck på en linje för att markera, dra en ruta för flera. Spara med Ctrl+S (skriver till ritningen, förra versionen sparas i historiken) eller som ny DXF.`);
 }
 async function cdeEnd(force) {
   if (!cde.rec) return true;
@@ -339,6 +339,7 @@ function cdeBindKeys() {
   cde.keyH = e => {
     if (!cde.rec) return; const t = e.target && e.target.tagName; if (/^(INPUT|TEXTAREA|SELECT)$/.test(t || "")) return;
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "s") { stop(); const b = document.getElementById("cdeSaveOver"); if (b && !b.disabled) b.click(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { stop(); cdeUndo(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) { stop(); cdeRedo(); return; }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && CDEP_KEYS[e.key.toLowerCase()]) { stop(); cdeSetTool(CDEP_KEYS[e.key.toLowerCase()]); return; }   // genvägar som i AutoCAD (L, F, R, C, O, M, T, E)
@@ -376,6 +377,39 @@ async function cdeSave() {
     await cdeEnd(true); if (typeof renderCadSettings === "function") renderCadSettings(); if (typeof renderLayerPanel === "function") try { renderLayerPanel(); } catch (e) { /* */ }
     setSaveStatus(`✎ Sparad som ny DXF: ${name}${tc}. Originalet ${rec.name} är orört (släckt).`);
     return { name, id: added.id };
+  } catch (e) { busyProgress(key, "", null); throw e; }
+}
+
+/* Spara (Victor 2026-12-02): skriver redigeringen till samma ritning i stället för en ny. Den gamla datafilen ligger kvar (prevPaths + GitHub-historiken),
+   precis som vid omskalning. 3D-ritningar (höjder/ytor) sparas bara som ny DXF eftersom redigeraren är 2D. */
+async function cdeSaveOver() {
+  const rec = cde.rec; if (!rec) return null;
+  if (rec.stats && (rec.stats.has3d || rec.stats.faces)) { alert("Den här ritningen har höjder eller ytor (3D). Redigeraren är 2D och skulle tappa dem – använd Spara som ny DXF."); return null; }
+  if (!cde.dirty) { setSaveStatus(`✎ Inga ändringar att spara i ${rec.name}.`); return null; }
+  const key = "cdesaveover"; busyProgress(key, `Sparar ${rec.name}`, 0.1);
+  try {
+    const ox = cde.ox, oy = cde.oy, names = cdeLayerNames(), groups = new Map(); let nLines = 0, nTexts = 0; const cnt = {};
+    const grp = (layer, c) => { const k = names.indexOf(layer) + "|" + JSON.stringify(c); if (!groups.has(k)) groups.set(k, { l: names.indexOf(layer), c, p: [], t: [], z: [], f: [] }); return groups.get(k); };
+    cde.ents.forEach(e => { if (e.del || !e.pts || e.pts.length < 2) return; const a = []; e.pts.forEach(q => a.push(Math.round((q[0] - ox) * 1000), Math.round((q[1] - oy) * 1000))); grp(e.layer, e.color).p.push(a); nLines++; cnt[e.layer] = (cnt[e.layer] || 0) + 1; });
+    cde.texts.forEach(t => { if (t.del) return; grp(t.layer, t.color).t.push([Math.round((t.x - ox) * 1000), Math.round((t.y - oy) * 1000), Math.round((t.h || 0.25) * 1000), Math.round((t.rot || 0) * 10) / 10, String(t.s), t.al || "lb"]); nTexts++; cnt[t.layer] = (cnt[t.layer] || 0) + 1; });
+    const data = { v: 1, origin: rec.origin || [ox, oy], groups: [...groups.values()].map(g => { delete g.z; delete g.f; return g; }) };
+    if (!data.groups.length) throw new Error("ritningen skulle bli tom – ångra borttagningen eller avsluta utan att spara");
+    await loadScript(PAKO_URL);
+    const gz = pako.gzip(JSON.stringify(data));
+    busyProgress(key, `Sparar ${rec.name}`, 0.4);
+    const newPath = dataPath(`site_layers/${rec.id}.${ghNewId().slice(0, 8)}.cad.gz`);
+    await ghUploadBinary(token, newPath, new Blob([gz], { type: "application/gzip" }), `Lägesplan: CAD ${rec.name} (redigerad)`);
+    const layers = names.map(n => { const o = rec.layers.find(l => l.name === n); return { name: n, color: o ? o.color : cde.newLayers.get(n) || "#000000", n: cnt[n] || 0, off: o ? !!o.off : false }; });
+    const upd = { ...rec, path: newPath, prevPaths: [...(rec.prevPaths || []), rec.path], layers, stats: { ...rec.stats, lines: nLines, texts: nTexts, kb: Math.round(gz.length / 1024) }, edited_at: new Date().toISOString() };
+    const id = rec.id;
+    cadGeom.set(id, buildCadGeom(data));
+    await saveSiteItem(upd, false, { record: false });
+    busyProgress(key, "", null);
+    await cdeEnd(true);                       // tömmer utkastet och släpper 3D-redigeringen
+    await cdeStart(id);                       // och fortsätter redigera den sparade versionen
+    if (typeof renderCadSettings === "function") renderCadSettings();
+    setSaveStatus(`✎ Sparad: ${upd.name} (${nLines} linjer, ${nTexts} texter). Förra versionen finns kvar i historiken. Originalfilen i Trimble Connect är orörd.`);
+    return { id };
   } catch (e) { busyProgress(key, "", null); throw e; }
 }
 

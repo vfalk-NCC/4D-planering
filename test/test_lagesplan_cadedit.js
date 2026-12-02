@@ -246,6 +246,18 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const ge = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); const [g1, g2] = await scr(ge[2][0], ge[2][1]), [t1, t2] = await scr(ge[2][0] + 2, ge[2][1] + 1);
   await page.mouse.move(g1, g2); await page.mouse.down(); await page.mouse.move(t1, t2, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(100);
   const ge2 = await page.evaluate(() => cde.ents[0].pts.map(p => p.slice())); if (Math.hypot(ge2[2][0] - (ge[2][0] + 2), ge2[2][1] - (ge[2][1] + 1)) > 0.2 || ge2[0][0] !== ge[0][0]) fail('Hörnpunkten ska flyttas: ' + JSON.stringify({ ge, ge2 }));
+  // 6b) Spara (Ctrl+S) skriver till samma ritning: ny datafil, gamla kvar i prevPaths, redigeringen fortsätter, ingen ny ritning
+  { const b0 = await page.evaluate(() => ({ n: cads().length, path: cads().find(r => r.id === 'c1').path, len: cde.ents.filter(e => !e.del).length, x: cde.ents[0].pts[2].slice() }));
+    await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); document.activeElement && document.activeElement.blur(); });
+    await page.keyboard.press('Control+s'); await page.waitForFunction(() => cde.rec && !cde.dirty && cads().find(r => r.id === 'c1').path !== 'x', null, { timeout: 15000 });
+    const a = await page.evaluate(() => { const r = cads().find(x => x.id === 'c1'); const g = cadGeom.get('c1'); return { n: cads().length, path: r.path, prev: r.prevPaths, active: cdeActive(), dirty: cde.dirty, len: cde.ents.filter(e => !e.del).length, raw: g.groups.reduce((t, x) => t + x.raw.length, 0), x: cde.ents[0].pts[2].slice(), bar: !!document.getElementById('cdeBar'), tcUp: (window.__up || []).length }; });
+    if (a.n !== b0.n || a.path === b0.path || !a.prev || a.prev[0] !== 'x' || !a.active || a.dirty || a.raw !== b0.len || !a.bar) fail('Spara över: ' + JSON.stringify({ b0, a }));
+    if (Math.hypot(a.x[0] - b0.x[0], a.x[1] - b0.x[1]) > 0.002) fail('Koordinaterna ska bevaras vid spara: ' + JSON.stringify({ b0, a }));
+    console.log('OK: Spara (Ctrl+S) skriver till samma ritning, gamla versionen kvar, redigeringen fortsätter', a.path); 
+    await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeDoMove(0.5, 0); });
+    await page.click('#cdeSaveOver'); await page.waitForFunction(() => cde.rec && !cde.dirty && (cads().find(r => r.id === 'c1').prevPaths || []).length === 2, null, { timeout: 15000 });
+    console.log('OK: andra sparningen via knappen');
+    await page.evaluate(() => { cde.sel = new Set([cde.ents[0].id]); cdeDoMove(0.5, 0); cde.sel = new Set(); cdeRefresh(); }); }
   // 7) Spara som ny DXF
   const before = await page.evaluate(() => cads().length);
   await page.click('#cdeSave'); await page.waitForFunction(() => !document.getElementById('cdeBar'), null, { timeout: 15000 });

@@ -49,9 +49,9 @@ function cdeBar() {
   const group = ([g, list]) => `<div class="cb-gl">${g}</div><div class="cb-tools">${list.map(tool).join("")}</div>`;
   const fld = (id, ph, unit) => `<span class="cb-fld">${inp(id, ph)}${unit ? `<i>${unit}</i>` : ""}</span>`;
   b.innerHTML = `<div class="cb-top">
-      <div class="cb-title"><span class="cb-badge" title="Du är i redigeringsläge – originalet ändras inte förrän du sparar som ny DXF">DXF-redigering</span><span id="cdeState"></span></div>
+      <div class="cb-title"><span class="cb-badge" title="Du är i redigeringsläge – inget ändras förrän du trycker Spara (Ctrl+S) eller Som ny DXF">DXF-redigering</span><span id="cdeState"></span></div>
       <div class="cb-name" title="${esc(cde.rec.name)}">${esc(cde.rec.name)}</div>
-      <div class="cb-save"><button type="button" id="cdeSave" class="cb-primary" title="Sparar en ny DXF (originalet ändras aldrig) och lägger den som nytt lager">Spara som ny DXF</button><button type="button" id="cdeDl" class="cb-icon" title="Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)">⤓</button><button type="button" id="cdeEnd" title="Avsluta redigeringen">Avsluta</button></div>
+      <div class="cb-save"><button type="button" id="cdeSaveOver" class="cb-primary" title="Spara ändringarna i den här ritningen (Ctrl+S). Förra versionen finns kvar i historiken.">Spara</button><button type="button" id="cdeSave" title="Spara som en ny DXF – originalet ändras inte och ritningen släcks">Som ny DXF</button><button type="button" id="cdeDl" class="cb-icon" title="Ladda ner den redigerade DXF:en som en fil till datorn (inget sparas i projektet)">⤓</button><button type="button" id="cdeEnd" title="Avsluta redigeringen">Avsluta</button></div>
       <div class="cb-prompt" id="cdePrompt">Markera: klicka på en linje eller dra en ruta.</div>
     </div>
     <div class="cb-scroll">
@@ -88,6 +88,8 @@ function cdeBar() {
   q("#cdeDl").onclick = () => cdeDownload();
   b.querySelectorAll("[data-tool]").forEach(btn => { const k = btn.dataset.tool; if (k === "copy" || k === "del" || k === "undo" || k === "redo") return; btn.onclick = () => cdeSetTool(k); });
   q("#cdeDel").onclick = cdeDoDelete; q("#cdeUndo").onclick = cdeUndo; q("#cdeRedo").onclick = cdeRedo;
+  q("#cdeSaveOver").onclick = async () => { const bt = q("#cdeSaveOver"); bt.disabled = true; try { await cdeSaveOver(); } catch (e) { alert("Kunde inte spara: " + e.message); } const b2 = document.getElementById("cdeSaveOver"); if (b2) b2.disabled = false; };
+  { const r = cde.rec, d3 = r.stats && (r.stats.has3d || r.stats.faces), bo = q("#cdeSaveOver"); if (d3) { bo.disabled = true; bo.title = "Ritningen har höjder/ytor (3D) som den 2D-redigeraren inte kan spara – använd Som ny DXF."; } }
   q("#cdeSave").onclick = async () => { const bt = q("#cdeSave"); bt.disabled = true; try { await cdeSave(); } catch (e) { alert("Kunde inte spara: " + e.message); } if (bt.isConnected) bt.disabled = false; };
   q("#cdeEnd").onclick = () => cdeEnd();
   cdeLayersBind(b);
