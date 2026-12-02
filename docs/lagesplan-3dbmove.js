@@ -332,12 +332,21 @@ async function l3bmSave(modelKey) {
   try {
     busyProgress(key, `${lbl}: hämtar originalet`, 0);
     const res = await l3bmFetchIfc(m, f => busyProgress(key, `${lbl}: hämtar originalet`, 0.5 * f));
+    const name = l3bmFileName(m, ed.moves.size ? "flyttad" : "kopierad"), bytes = l3bmStrBytes(res.text);
+    // Säkerhetskopia (Victor 2026-12-02): filen laddas alltid ner till datorn först, så den finns kvar även om Trimble Connect inte svarar.
+    try { downloadBlob(new File([bytes], name, { type: "application/x-step" }), name); } catch (e) { console.warn("Nedladdning", e); }
     busyProgress(key, `${lbl}: laddar upp`, 0.7);
-    const name = l3bmFileName(m, ed.moves.size ? "flyttad" : "kopierad");
-    const up = await l3bmUpload(m, l3bmStrBytes(res.text), name);
+    let up = null;
+    try { up = await l3bmUpload(m, bytes, name); }
+    catch (e) {
+      busyProgress(key, "", null);
+      l3Toast(`Kunde inte spara i Trimble Connect (${String(e.message).split(".")[0]}) – men filen ligger nedladdad på datorn: ${name}`);
+      l3Status(`Sparad bara på datorn: ${name} (Trimble Connect svarade inte: ${String(e.message).split(".")[0]})`, true);
+      return { name, ...res, tcFailed: true };   // ändringarna räknas som osparade i TC tills det lyckas
+    }
     busyProgress(key, "", null);
     ed.dirty = false; // flyttarna finns kvar (i scenen och för Exportera markerade) men är sparade
-    l3Toast(`Sparad som ny fil i Trimble Connect: ${name}${up && up.folder ? ` (${up.folder})` : ""} – ${[res.moved ? `${res.moved} objekt flyttade` : "", res.copied ? `${res.copied} kopior` : ""].filter(Boolean).join(", ") || "inga ändringar"}${res.missing ? `, ${res.missing} hittades inte i filen` : ""}. Originalet är orört.`);
+    l3Toast(`Sparad som ny fil i Trimble Connect och på datorn: ${name}${up && up.folder ? ` (${up.folder})` : ""} – ${[res.moved ? `${res.moved} objekt flyttade` : "", res.copied ? `${res.copied} kopior` : ""].filter(Boolean).join(", ") || "inga ändringar"}${res.missing ? `, ${res.missing} hittades inte i filen` : ""}. Originalet är orört.`);
     l3Status(`Sparad: ${name}`);
     if (typeof l3LayersRender === "function") l3LayersRender();
     return { name, ...res };
