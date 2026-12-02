@@ -834,6 +834,7 @@ function drawElement(ctx, el, tpl, u, k, opts = {}) {
       ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + W, Y + H); ctx.stroke(); ctx.setLineDash([]);
       break;
     }
+    case "poly": { if (typeof polyDraw === "function") polyDraw(ctx, el, k * u); break; }
     case "arrow": { // lagesplan-arrows.js
       if (typeof drawArrow === "function") drawArrow(ctx, [X, Y], [X + W, Y + H], el, k * u);
       break;
@@ -1296,6 +1297,7 @@ function drawPrintPage() {
   // Låst: ett litet lås i hörnet i stället för handtag.
   if (one && one.locked) { const b = elBox(one); ctx.font = `${12 * dpr}px Arial`; ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.fillText("🔒", (b.x + b.w) * k * u - 2 * dpr, b.y * k * u + 2 * dpr); }
   else if (one && !((pr.panMode || pr.objMode || pr.mdlPick) && one.type === "map")) handlePts(one, k, u).forEach(([hx, hy]) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#0b5fff"; ctx.lineWidth = 1.5 * dpr; ctx.fillRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr); ctx.strokeRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr); });
+  if (typeof polyOverlay === "function") polyOverlay(ctx, k, u, dpr);
   // Markeringsruta
   if (pr.drag && pr.drag.kind === "band") {
     const d = pr.drag, x0 = Math.min(d.start[0], d.cur[0]), y0 = Math.min(d.start[1], d.cur[1]);
@@ -1309,6 +1311,7 @@ function handlePts(el, k, u) {
   const x = el.x * k * u, y = el.y * k * u, w = el.w * k * u, h = el.h * k * u;
   // Pilen har bara två handtag: start (index 0) och spets (index 3) – de övriga ritas/träffas inte.
   if (el.type === "arrow") return [[x, y], [NaN, NaN], [NaN, NaN], [x + w, y + h]];
+  if (el.type === "poly" && el.pts) return el.pts.map(p => [(el.x + p[0]) * k * u, (el.y + p[1]) * k * u]);
   // Pratbubblan: fyra hörn + spetsen (index 4).
   if (el.type === "callout") return [[x, y], [x + w, y], [x, y + h], [x + w, y + h], [(el.x + (Number(el.tx) || 0)) * k * u, (el.y + (Number(el.ty) || 0)) * k * u]];
   return [[x, y], [x + w, y], [x, y + h], [x + w, y + h]];
@@ -1348,6 +1351,7 @@ function prMouseDown(e) {
   // Flytta vyn i layouten: mittenknappen eller Mellanslag + dra.
   if (e.button === 1 || prSpace) { e.preventDefault(); pr.drag = { kind: "view", sx: e.clientX, sy: e.clientY, vx: pr.vx || 0, vy: pr.vy || 0 }; return; }
   const [mx, my] = prPoint(e);
+  if (typeof polyDown === "function" && polyDown(e, mx, my)) return;
   if (typeof secPickClick === "function" && secPickClick(mx, my)) { e.preventDefault(); return; }
   if (typeof secBubDown === "function" && secBubDown(mx, my, e)) return; // sektionens bubblor: dra, dubbelklicka // Sektion: välj linjen i en ritning
   const { k } = pageDims(), u = pr.L.u;
@@ -1373,7 +1377,7 @@ function prMouseDown(e) {
     const hi = hs.findIndex(([x, y]) => Math.abs(x - mx) < tol && Math.abs(y - my) < tol);
     if (hi >= 0) { pushUndo(); pr.drag = { kind: "resize", el: one, hi, orig: { ...one } }; return; }
   }
-  const hit = pr.tpl.elements.slice().reverse().find(x => { const b = elBox(x); return mx >= b.x - 1 && mx <= b.x + b.w + 1 && my >= b.y - 1 && my <= b.y + b.h + 1; });
+  const hit = pr.tpl.elements.slice().reverse().find(x => { if (x.type === "poly" && typeof polyHit === "function") return polyHit(x, mx, my); const b = elBox(x); return mx >= b.x - 1 && mx <= b.x + b.w + 1 && my >= b.y - 1 && my <= b.y + b.h + 1; });
   if (e.shiftKey || e.ctrlKey || e.metaKey) {
     if (hit) setSel(pr.sels.includes(hit.id) ? pr.sels.filter(id => id !== hit.id) : [...pr.sels, hit.id]);
     else pr.drag = { kind: "band", start: [mx, my], cur: [mx, my], add: true, base: pr.sels.slice() };
@@ -1514,6 +1518,7 @@ function pasteClip() {
 function prKey(e) {
   if (!pr || $("printModal").classList.contains("hidden") || document.getElementById("imgCropModal") || document.getElementById("prCtx")) return; // dialoger/menyer har egna tangenter
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (typeof polyKey === "function" && polyKey(e)) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   const stop = () => { e.preventDefault(); e.stopPropagation(); };
   if (e.key === "F2") { stop(); prLogToggle(); return; }
@@ -1538,6 +1543,7 @@ function prKey(e) {
 
 const PR_TYPE_NAMES = { view3d: "3D-vy", text: "textruta", callout: "pratbubbla", map: "ritning", image: "bild", legend: "förklaring", table: "tabell", section: "sektion", title: "ritningshuvud", scalebar: "skalstock", north: "norrpil", qr: "QR-kod", rect: "ruta", ellipse: "ellips", line: "linje", arrow: "pil" };
 function addEl(type) {
+  if (type === "poly" && typeof polyStart === "function") return polyStart();
   const cx = PAGE_A3[0] / 2, cy = PAGE_A3[1] / 2;
   const firstMap = pr.tpl.elements.find(e => e.type === "map");
   const base = { id: ghNewId(), type, x: cx - 30, y: cy - 15, w: 60, h: 30 };
@@ -1776,6 +1782,7 @@ function renderPrintProps(onlyPos) {
   if (el.type === "rect" || el.type === "ellipse") html += `<div class="pr-grid4">${color("stroke", "Linje", true)}${num("lw", "Tjocklek", "0.05")}<div style="grid-column:span 2;"><label>Linjetyp</label><select data-f="dash">${[["solid", "Heldragen"], ["dashed", "Streckad"], ["dotted", "Prickad"]].map(([v, n]) => `<option value="${v}"${(el.dash || "solid") === v ? " selected" : ""}>${n}</option>`).join("")}</select></div>
       ${color("fill", "Fyllning", true)}${num("fillOpacity", "Täckning %", "10", 100)}${el.type === "rect" ? num("radius", "Hörn mm", "0.5") : ""}</div>
       <div class="hint">Tjocklek i mm. Täckning 100 % = heltäckande fyllning, lägre = genomskinlig.${el.type === "rect" ? " Hörn = rundade hörn (0 = raka)." : " Lika bredd och höjd ger en cirkel."}</div>`;
+  if (el.type === "poly" && typeof polyPanelHtml === "function") html += polyPanelHtml(el, color, num, chk);
   if (el.type === "line") html += `<div class="pr-grid4">${color("stroke", "Färg")}${num("lw", "Tjocklek", "0.05")}<div style="grid-column:span 2;"><label>Linjetyp</label><select data-f="dash">${[["solid", "Heldragen"], ["dashed", "Streckad"], ["dotted", "Prickad"]].map(([v, n]) => `<option value="${v}"${(el.dash || "solid") === v ? " selected" : ""}>${n}</option>`).join("")}</select></div></div><div class="hint">Tjocklek i mm. Höjd 0 = vågrät linje, bredd 0 = lodrät. Vill du ha en spets – använd Pil.</div>`;
   if (el.type === "arrow") {
     const st = el.style || "modern", sh = el.shape || "straight", grp = g => Object.entries(ARROW_STYLES).filter(([, v]) => v.group === g);
@@ -1797,6 +1804,7 @@ function renderPrintProps(onlyPos) {
   box.innerHTML = html;
   if (el.type === "section" && typeof prSectionBind === "function") prSectionBind(box, el);
   if (el.type === "table" && typeof prTableBind === "function") prTableBind(box, el);
+  if (el.type === "poly" && typeof polyPanelBind === "function") polyPanelBind(box, el);
   { const sn = box.querySelector("#prScaleNum");
     const ss = box.querySelector('select[data-f="scale"]'); if (sn && ss) ss.addEventListener("change", () => { sn.value = ss.value; });
     if (sn) sn.addEventListener("change", () => { const v = Math.round(Number(String(sn.value).replace(",", "."))); if (!(v >= 1 && v <= 1000000)) { sn.value = Math.round(el.scale); return; } if (v === el.scale) return; pushUndo(); el.scale = v; pr.dirty = true; renderPrintPanel(); drawPrintPage(); }); }
