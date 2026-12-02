@@ -112,6 +112,17 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   page.once('dialog', d => d.accept('NYTT')); await page.click('#cdeLyNew'); await frame();
   const nl = await page.evaluate(() => ({ cur: cde.curLayer, rows: document.querySelectorAll('#cdeLayers .cb-ly').length, newRow: !!document.querySelector('#cdeLayers [data-ly="NYTT"].cur') })); if (nl.cur !== 'NYTT' || nl.rows !== 3 || !nl.newRow) fail('Nytt lager: ' + JSON.stringify(nl));
   await page.keyboard.press('r'); await click(6512340, 150112); await click(6512344, 150115); const onNew = await page.evaluate(() => cde.ents[cde.ents.length - 1].layer); if (onNew !== 'NYTT') fail('Nya linjer ritas på det aktiva lagret: ' + onNew);
+  // Delete efter att fokus legat kvar i ett fält/en lista i panelen: klick på en linje i ritningen ska flytta tangentbordet dit
+  await page.evaluate(() => { cde.tool = null; cde.sh = null; cde.sel = new Set(); cdeRefresh(); });
+  const tg = await page.evaluate(() => { const e = cde.ents.find(x => x.layer === 'AXLAR' && x.pts.length === 3 && !x.del); return { id: e.id, p: e.pts[0].slice() }; });
+  for (const sel of ['#cdeLayer', '#cdeLen', '#cdeLyQ', '#cdeOff']) {
+    await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); }); await page.focus(sel);
+    await click(tg.p[0] + 3, tg.p[1]); await page.keyboard.press('Delete');
+    const gone = await page.evaluate(id => (cde.ents.find(x => x.id === id) || {}).del === true, tg.id);
+    if (!gone) fail('Delete tar bort den markerade linjen även när fokus låg i ' + sel);
+    await page.keyboard.press('Control+z');
+  }
+  console.log('OK: Delete tar bort markerad linje även när fokus låg kvar i ett fält i panelen');
   console.log('OK: lagerhanteraren – aktivt lager, dubbelklick markerar, lås, tänd/släck, färg, sök, isolera, tänd alla, nytt lager');
   await page.screenshot({ path: '/tmp/claude-0/-home-user-4D-planering/867d5061-8c43-5fe8-9725-74ef03d6c450/scratchpad/dxf_panel.png' });
   if (errors.length) fail('Sidfel: ' + errors.join(' | '));

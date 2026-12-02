@@ -195,6 +195,7 @@ function cdePointerDown(e) {
   if (!cde.rec || e.button !== 0 || !plan || !plan.calib || !e.target.closest || !e.target.closest("#viewport") || e.target.closest("#cdeBar")) return false;
   const sp = stagePoint(e), m = cdeToModel(sp), tol = cdeTolM(), sel = cdeSelEnts(), selAll = cdeSelAll();
   e.preventDefault();
+  { const ae = document.activeElement; if (ae && ae !== document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) { if (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") ae.dispatchEvent(new Event("change", { bubbles: true })); ae.blur(); } }   // klick i ritningen tar tangentbordet från ett fält/en lista i panelen (annars gick Delete, Ångra och genvägarna till fältet)
   if (typeof cdeToolDown === "function" && cdeToolDown(e, m)) return true;   // rektangel, cirkel, förskjut, spegla (lagesplan-cadedittools.js)
   if (cde.tool === "cont" && !cde.contSel) {
     let best = null, bd = tol * 2; cdeEnts().forEach(en => { if (en.pts.length < 2) return; [["start", en.pts[0]], ["end", en.pts[en.pts.length - 1]]].forEach(([w, q]) => { const d = Math.hypot(q[0] - m[0], q[1] - m[1]); if (d < bd) { bd = d; best = { en, end: w, q }; } }); });
