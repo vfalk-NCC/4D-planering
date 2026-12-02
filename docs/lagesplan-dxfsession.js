@@ -9,8 +9,8 @@
 
 (function () {
   "use strict";
-  const DB = "4dplan-dxfdraft", ST = "d", DELAY = 900;
-  const dxs = window.dxs = { changed: w => changed(w), mem: new Map(), timers: {}, last: {}, applying: false, switching: false, autoDone: new Set(), db: null };
+  const DB = "4dplan-dxfdraft", ST = "d", DELAY = 1200;
+  const dxs = window.dxs = { changed: w => changed(w), mem: new Map(), timers: {}, fp: {}, applying: false, switching: false, autoDone: new Set(), db: null };
 
   /* ---------- Tillstånd ---------- */
   const ED = { cde: () => (typeof cde !== "undefined" ? cde : null), l3d: () => (typeof l3d !== "undefined" ? l3d : null) };
@@ -20,22 +20,56 @@
     const e = ED[who](); if (!e || !e.rec) return null;
     return { id: e.rec.id, name: e.rec.name, ts: Date.now(), next: e.next, dirty: !!e.dirty, ents: e.ents, texts: e.texts, newLayers: [...e.newLayers.entries()] };
   }
-  const ser = s => JSON.stringify({ n: s.next, d: s.dirty, e: s.ents, t: s.texts, l: s.newLayers });   // bara det som ändras (utan tidsstämpel)
-  function apply(who, st) {
+  /* Packat tillstånd (Victor 2026-12-02: "väldigt segt"): alla punkter i en enda Float64Array + index – går på ett par millisekunder och klonas av IndexedDB som en minneskopia
+     i stället för en JSON-text av hela filen. Linjernas övriga fält (utom id, lager, färg, borttagen och punkter) sparas som små JSON-poster. */
+  function pack(s) {
+    const E = s.ents, n = E.length, lay = new Int32Array(n), col = new Int32Array(n), del = new Uint8Array(n), off = new Int32Array(n + 1), ids = new Array(n), layers = [], cols = [], lm = new Map(), cm = new Map(), extra = {};
+    let np = 0; for (let i = 0; i < n; i++) np += E[i].pts.length;
+    const xy = new Float64Array(np * 2); let k = 0;
+    const ix = (m, arr, v) => { let i = m.get(v); if (i === undefined) { i = arr.length; arr.push(v); m.set(v, i); } return i; };
+    for (let i = 0; i < n; i++) {
+      const e = E[i]; ids[i] = e.id; lay[i] = ix(lm, layers, e.layer); col[i] = ix(cm, cols, e.color); del[i] = e.del ? 1 : 0; off[i] = k / 2;
+      let ex = null; for (const key in e) { if (key !== "id" && key !== "layer" && key !== "color" && key !== "del" && key !== "pts") (ex || (ex = {}))[key] = e[key]; }
+      const P = e.pts; for (let j = 0; j < P.length; j++) { xy[k++] = P[j][0]; xy[k++] = P[j][1]; if (P[j].length > 2) (ex || (ex = {})).fullPts = P; }
+      if (ex) extra[i] = JSON.stringify(ex);
+    }
+    off[n] = k / 2;
+    return { id: s.id, name: s.name, ts: s.ts, next: s.next, dirty: s.dirty, ids, lay, col, del, off, xy, layers, cols, extra, texts: JSON.stringify(s.texts), newLayers: s.newLayers };
+  }
+  function unpack(P) {
+    const n = P.ids.length, ents = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const pts = []; for (let k = P.off[i]; k < P.off[i + 1]; k++) pts.push([P.xy[k * 2], P.xy[k * 2 + 1]]);
+      const e = { id: P.ids[i], layer: P.layers[P.lay[i]], color: P.cols[P.col[i]], pts }; if (P.del[i]) e.del = true;
+      if (P.extra[i]) { const x = JSON.parse(P.extra[i]); if (x.fullPts) { e.pts = x.fullPts; delete x.fullPts; } Object.assign(e, x); }
+      ents[i] = e;
+    }
+    return { ents, texts: JSON.parse(P.texts), newLayers: P.newLayers };
+  }
+  dxs.unpack = unpack; dxs.pack = pack;
+  /* Fingeravtryck för "har något ändrats?": 2D-redigeringens versionsräknare; 3D-redigeringen summerar alla punkter (ingen JSON). */
+  function fp(who) {
+    const e = ED[who](); if (!e || !e.rec) return "";
+    if (who === "cde") return `${e.ver}|${e.dirty}|${e.ents.length}|${e.texts.length}`;
+    let sum = 0; const E = e.ents; for (let i = 0; i < E.length; i++) { const P = E[i].pts; sum += (E[i].del ? 13 : 0) + P.length * 3 + (E[i].layer ? E[i].layer.length : 0); for (let j = 0; j < P.length; j++) sum += P[j][0] * 0.37 + P[j][1] * 0.61; }
+    for (const t of e.texts) sum += t.x * 0.7 + t.y * 0.9 + t.h + (t.rot || 0) + String(t.s).length * 5 + (t.del ? 17 : 0);
+    return `${e.dirty}|${E.length}|${e.texts.length}|${sum.toFixed(3)}`;
+  }
+  function apply(who, P) {
     const e = ED[who](); if (!e || !e.rec) return;
-    const c = JSON.parse(JSON.stringify({ e: st.ents, t: st.texts, l: st.newLayers }));
+    const c = unpack(P);
     dxs.applying = true;
     try {
-      e.ents = c.e; e.newLayers = new Map(c.l); e.next = Math.max(e.next || 1, st.next || 1); e.sel = new Set(); e.dirty = !!st.dirty;
+      e.ents = c.ents; e.newLayers = new Map(c.newLayers); e.next = Math.max(e.next || 1, P.next || 1); e.sel = new Set(); e.dirty = !!P.dirty;
       if (who === "cde") {
-        e.texts = c.t.map(cdeMkText); e.undo = []; e.redo = []; e.ver++; e.paths = null;
+        e.texts = c.texts.map(cdeMkText); e.undo = []; e.redo = []; e.ver++; e.paths = null;
         cdeRefresh(); if (typeof renderCad === "function") renderCad();
       } else {
-        e.texts = c.t; e.tver++;
+        e.texts = c.texts; e.tver++;
         l3dRebuild(); l3RenderSide(); if (typeof l3Render === "function") l3Render();
       }
     } finally { dxs.applying = false; }
-    dxs.last[who] = ser(snap(who));
+    dxs.fp[who] = fp(who);
   }
 
   /* ---------- Utkast i IndexedDB ---------- */
@@ -50,24 +84,24 @@
   const draftDel = id => idb("readwrite", st => st.delete(key(id)));
   window.dxsDraftGet = draftGet;
 
-  function clear(id) { dxs.mem.delete(id); dxs.last = {}; clearTimeout(dxs.timers.cde); clearTimeout(dxs.timers.l3d); return draftDel(id); }
+  function clear(id) { dxs.mem.delete(id); dxs.fp = {}; clearTimeout(dxs.timers.cde); clearTimeout(dxs.timers.l3d); return draftDel(id); }
 
   /* ---------- Ändring: lagra, sprid till den andra redigeringen, spara utkast ---------- */
   function changed(who) {
     if (dxs.applying || !active(who)) return;
     clearTimeout(dxs.timers[who]);
-    dxs.timers[who] = setTimeout(() => flush(who), DELAY);
+    dxs.timers[who] = setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(() => flush(who), { timeout: 800 }); else flush(who); }, DELAY);   // sparandet väntar på ledig tid så att det inte stör pågående redigering
   }
   async function flush(who) {
     if (!active(who)) return;
-    const s = snap(who), str = ser(s);
-    if (str === dxs.last[who]) return;
-    dxs.last[who] = str;
-    if (!s.dirty) return;                                               // orörd: inget utkast
-    const copy = JSON.parse(JSON.stringify(s));
-    dxs.mem.set(s.id, copy);
+    const k = fp(who);
+    if (k === dxs.fp[who]) return;
+    dxs.fp[who] = k;
+    const ed = ED[who](); if (!ed.dirty) return;                       // orörd: inget utkast
+    const copy = pack(snap(who));
+    dxs.mem.set(copy.id, copy);
     const o = other(who);
-    if (active(o, s.id) && dxs.last[o] !== str) { apply(o, copy); }    // den andra redigeringen följer med
+    if (active(o, copy.id)) { apply(o, copy); }                         // den andra redigeringen följer med
     await draftPut(copy);
     const t = new Date(copy.ts), hm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}:${String(t.getSeconds()).padStart(2, "0")}`;
     dxs.savedAt = hm;
@@ -79,11 +113,11 @@
   async function restoreInto(who, id) {
     const e = ED[who](); if (!e || !e.rec || e.rec.id !== id) return;
     const o = other(who);
-    if (active(o, id)) { const s = JSON.parse(JSON.stringify(snap(o))); if (s.dirty) { apply(who, s); return; } }
+    if (active(o, id) && ED[o]().dirty) { apply(who, pack(snap(o))); return; }
     const m = dxs.mem.get(id);
     if (m) { apply(who, m); return; }
     const d = await draftGet(id);
-    if (!d || !d.dirty || !Array.isArray(d.ents)) return;
+    if (!d || !d.dirty || !d.xy) return;
     const t = new Date(d.ts), when = t.toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
     const yes = await uiConfirm(`Det finns ett osparat utkast av "${d.name}" från ${when} (efter att sidan laddades om eller stängdes). Vill du återställa det?`, { ok: "Återställ utkast", cancel: "Börja om från originalet" });
     if (!ED[who]().rec || ED[who]().rec.id !== id) return;
@@ -122,6 +156,6 @@
         dxs.autoDone.add(c.rec.id); l3dStart(c.rec.id);
       } catch (e) { /* */ }
     }, 1200);
-    window.addEventListener("beforeunload", () => { ["cde", "l3d"].forEach(w => { if (active(w) && ED[w]().dirty) { const s = snap(w); try { draftPut(JSON.parse(JSON.stringify(s))); } catch (e) { /* */ } } }); });
+    window.addEventListener("beforeunload", () => { ["cde", "l3d"].forEach(w => { if (active(w) && ED[w]().dirty) { try { draftPut(pack(snap(w))); } catch (e) { /* */ } } }); });
   });
 })();

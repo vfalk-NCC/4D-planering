@@ -47,8 +47,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.evaluate(() => cdeStart('c1')); await page.waitForSelector('#cdeBar');
   // 1) Ändra i 2D: autosparas som utkast (efter ~1 s) och finns i minnet
   const moved = await page.evaluate(() => { const e = cde.ents[0]; cde.sel = new Set([e.id]); cdeDoMove(3, 2); return { id: e.id, x: e.pts[0][0] }; });
-  await page.waitForTimeout(1500);
-  const d1 = await page.evaluate(async () => { const d = await dxsDraftGet('c1'); return d ? { dirty: d.dirty, n: d.ents.length, x: d.ents[0].pts[0][0], tip: document.getElementById('cdeState').title } : null; });
+  await page.waitForTimeout(3500);
+  const d1 = await page.evaluate(async () => { const d = await dxsDraftGet('c1'), u = d ? dxs.unpack(d) : null; return d ? { dirty: d.dirty, n: u.ents.length, x: u.ents[0].pts[0][0], tip: document.getElementById('cdeState').title } : null; });
   if (!d1 || !d1.dirty || Math.abs(d1.x - moved.x) > 1e-6 || !/autosparade/.test(d1.tip)) fail('Utkastet autosparas: ' + JSON.stringify(d1));
   console.log('OK: ändring i 2D autosparas som utkast', JSON.stringify(d1).slice(0, 120));
   // 2) Synk 2D → 3D: den andra redigeringen (3D) tar över och följer med
@@ -56,7 +56,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     window.l3dRebuild = () => {}; window.l3RenderSide = () => {}; window.l3Render = () => {};   // 3D finns inte i det här testet: bara tillståndet kontrolleras
     l3d.rec = cde.rec; l3d.ents = JSON.parse(JSON.stringify(cde.ents.map(e => ({ ...e, pts: e.pts.map(p => [p[0] - 5, p[1]]) })))); l3d.texts = []; l3d.newLayers = new Map(); l3d.next = 1; l3d.dirty = false; l3d.sel = new Set(); l3d.tver = 0;
     cde.sel = new Set([cde.ents[0].id]); cdeDoMove(0, 1);   // ny ändring i 2D
-    await new Promise(r => setTimeout(r, 1500));
+    await new Promise(r => setTimeout(r, 3500));
     return { x3: l3d.ents[0].pts[0][0], x2: cde.ents[0].pts[0][0], y3: l3d.ents[0].pts[0][1], y2: cde.ents[0].pts[0][1], dirty: l3d.dirty };
   });
   if (Math.abs(sy.x3 - sy.x2) > 1e-6 || Math.abs(sy.y3 - sy.y2) > 1e-6 || !sy.dirty) fail('2D-ändringen följer med till 3D: ' + JSON.stringify(sy));
@@ -64,7 +64,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   // 3) Synk 3D → 2D
   const sy2 = await page.evaluate(async () => {
     const e = l3d.ents[0]; e.pts = e.pts.map(p => [p[0] + 7, p[1]]); l3d.dirty = true; dxs.changed('l3d');   // (i testet är l3dRebuild utbytt mot en tom funktion)
-    await new Promise(r => setTimeout(r, 1500));
+    await new Promise(r => setTimeout(r, 3500));
     return { x3: l3d.ents[0].pts[0][0], x2: cde.ents[0].pts[0][0] };
   });
   if (Math.abs(sy2.x3 - sy2.x2) > 1e-6) fail('3D-ändringen följer med till 2D: ' + JSON.stringify(sy2));

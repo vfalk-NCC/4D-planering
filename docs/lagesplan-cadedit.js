@@ -10,7 +10,47 @@ const cde = { rec: null, ents: [], texts: [], sel: new Set(), ver: 0, paths: nul
 const cdeActive = () => (cde.rec ? cde.rec.id : null);
 const cdeLen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
 const cdeFmt = v => (Math.round(v * 1000) / 1000).toString().replace(".", ",");
-const cdeEnts = () => cde.ents.filter(e => !e.del && cde.layerOn(e.layer));
+/* ---- Fart (Victor 2026-12-02: "väldigt segt … en klockren dxf-redigerare"): cachade listor, rutnätsindex för träffar och id-uppslag, så att ett klick kostar
+   det som ligger nära pekaren i stället för alla linjer i filen. Cachen gäller tills något ändras (cde.ver, lagerval, antal). ---- */
+let cdeEC = null;
+function cdeEnts() {
+  const n = cde.ents.length, sig = cde.rec ? cdeLaySig() : "";   // lagerval kan ändras utan att ver ökar: kontrolleras varje gång (billigt)
+  if (cdeEC && cdeEC.ver === cde.ver && cdeEC.n === n && cdeEC.rid === (cde.rec && cde.rec.id) && cdeEC.sig === sig) return cdeEC.list;
+  cdeEC = { ver: cde.ver, n, rid: cde.rec && cde.rec.id, sig, list: cde.ents.filter(e => !e.del && cde.layerOn(e.layer)), idx: null };
+  return cdeEC.list;
+}
+/* Rutnät över linjernas rektanglar: ca 2 linjer per ruta, långa linjer i en egen lista. */
+function cdeIdx() {
+  const L = cdeEnts(); if (cdeEC.idx) return cdeEC.idx;
+  const n = L.length, B = new Float64Array(n * 4); let gx0 = 1e18, gy0 = 1e18, gx1 = -1e18, gy1 = -1e18;
+  for (let i = 0; i < n; i++) { const P = L[i].pts; let a = 1e18, b = 1e18, c = -1e18, d = -1e18; for (let j = 0; j < P.length; j++) { const q = P[j]; if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1]; } B[i * 4] = a; B[i * 4 + 1] = b; B[i * 4 + 2] = c; B[i * 4 + 3] = d; if (a < gx0) gx0 = a; if (b < gy0) gy0 = b; if (c > gx1) gx1 = c; if (d > gy1) gy1 = d; }
+  if (!n) { gx0 = gy0 = 0; gx1 = gy1 = 1; }
+  const w = Math.max(1e-6, gx1 - gx0), h = Math.max(1e-6, gy1 - gy0); let cs = Math.sqrt(w * h / Math.max(1, Math.min(60000, n / 2))) || Math.max(w, h);
+  cs = Math.max(cs, w / 400, h / 400); const nx = Math.floor(w / cs) + 1, ny = Math.floor(h / cs) + 1, cells = new Array(nx * ny), big = [];
+  for (let i = 0; i < n; i++) {
+    const cx0 = Math.floor((B[i * 4] - gx0) / cs), cy0 = Math.floor((B[i * 4 + 1] - gy0) / cs), cx1 = Math.floor((B[i * 4 + 2] - gx0) / cs), cy1 = Math.floor((B[i * 4 + 3] - gy0) / cs);
+    if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 64) { big.push(i); continue; }
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const k = cy * nx + cx; (cells[k] || (cells[k] = [])).push(i); }
+  }
+  const stamps = new Uint32Array(n); let st = 0;
+  cdeEC.idx = { B, query(x0, y0, x1, y1) {
+    const out = []; st++;
+    const add = i => { if (stamps[i] !== st) { stamps[i] = st; if (B[i * 4] <= x1 && B[i * 4 + 2] >= x0 && B[i * 4 + 1] <= y1 && B[i * 4 + 3] >= y0) out.push(i); } };
+    const cx0 = Math.max(0, Math.floor((x0 - gx0) / cs)), cy0 = Math.max(0, Math.floor((y0 - gy0) / cs)), cx1 = Math.min(nx - 1, Math.floor((x1 - gx0) / cs)), cy1 = Math.min(ny - 1, Math.floor((y1 - gy0) / cs));
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const c = cells[cy * nx + cx]; if (c) for (let q = 0; q < c.length; q++) add(c[q]); }
+    for (let q = 0; q < big.length; q++) add(big[q]);
+    return out.sort((a, b) => a - b);
+  } };
+  return cdeEC.idx;
+}
+const cdeQuery = (x0, y0, x1, y1) => cdeIdx().query(x0, y0, x1, y1);
+/* id -> linje/text (för markeringen) */
+let cdeIM = null;
+function cdeById() { const k = cde.ver + "|" + cde.ents.length + "|" + cde.texts.length; if (cdeIM && cdeIM.k === k) return cdeIM.m; const m = new Map(); cde.ents.forEach(e => m.set(e.id, e)); cde.texts.forEach(t => m.set(t.id, t)); cdeIM = { k, m }; return m; }
+/* Markeringens signatur (för cachad bakgrundsbild och banor) */
+function cdeSelSig() { let h = 0; cde.sel.forEach(id => { const s = String(id); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; h = (h + 7) | 0; }); return cde.sel.size + ":" + h; }
+let cdeRaf = 0;
+function cdeSoon() { if (!cdeRaf) cdeRaf = requestAnimationFrame(() => { cdeRaf = 0; cdeRenderCanvas(); }); }
 cde.layerOn = name => !cde.rec || cde.newLayers.has(name) || (typeof cadLayerOn === "function" ? cadLayerOn(cde.rec, name) : true);
 cde.newLayers = new Map(); cde.curLayer = ""; cde.drawPts = null; cde.mouse = null; cde.hiLayers = new Set(); cde.hiSig = "";
 const cdeLayerColor = (name, orig) => cde.newLayers.has(name) ? cde.newLayers.get(name) : (typeof cadLayerColor === "function" ? cadLayerColor(cde.rec, name, orig) : (orig || "#1d4ed8"));
@@ -48,29 +88,27 @@ const cdeToModel = p => pdfToModel(toPdf(p));
 const cdeTolM = () => 7 / Math.max(1e-6, pxPerMeter());
 function cdeSegDist(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)); return Math.hypot(a[0] + dx * t - px, a[1] + dy * t - py); }
 function cdeHit(m) {
-  const tol = cdeTolM(); let best = null, bd = tol;
-  cdeEnts().forEach(e => { const P = e.pts; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of P) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
-    if (m[0] < x0 - tol || m[0] > x1 + tol || m[1] < y0 - tol || m[1] > y1 + tol) return;
-    for (let i = 1; i < P.length; i++) { const d = cdeSegDist(m[0], m[1], P[i - 1], P[i]); if (d < bd) { bd = d; best = e; } } });
+  const tol = cdeTolM(), L = cdeEnts(); let best = null, bd = tol;
+  for (const i of cdeQuery(m[0] - tol, m[1] - tol, m[0] + tol, m[1] + tol)) { const e = L[i], P = e.pts; for (let j = 1; j < P.length; j++) { const d = cdeSegDist(m[0], m[1], P[j - 1], P[j]); if (d < bd) { bd = d; best = e; } } }
   return best;
 }
 /* Linjer på samma ställe (inom en tredjedels träffyta från den närmaste): översta först – för att växla mellan lager med samma geometri. */
 function cdeHitCands(m) {
-  const tol = cdeTolM(), out = [];
-  cdeEnts().forEach((e, idx) => { const P = e.pts; let md = 1e9; for (let i = 1; i < P.length; i++) { const d = cdeSegDist(m[0], m[1], P[i - 1], P[i]); if (d < md) md = d; } if (md < tol) out.push({ e, d: md, idx }); });
+  const tol = cdeTolM(), out = [], L = cdeEnts();
+  for (const idx of cdeQuery(m[0] - tol, m[1] - tol, m[0] + tol, m[1] + tol)) { const e = L[idx], P = e.pts; let md = 1e9; for (let i = 1; i < P.length; i++) { const d = cdeSegDist(m[0], m[1], P[i - 1], P[i]); if (d < md) md = d; } if (md < tol) out.push({ e, d: md, idx }); }
   if (!out.length) return []; const m0 = Math.min(...out.map(o => o.d));
   return out.filter(o => o.d <= m0 + tol * 0.3).sort((p, q) => (p.d - q.d > tol * 0.05 ? 1 : q.d - p.d > tol * 0.05 ? -1 : q.idx - p.idx)).map(o => o.e);
 }
 function cdeBoxSel(a, b, cross) {
   const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]), inR = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
   const segX = (p, q) => { let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1]; const clip = (pp, qq) => { if (pp === 0) return qq >= 0; const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } return true; }; return clip(-dx, p[0] - x0) && clip(dx, x1 - p[0]) && clip(-dy, p[1] - y0) && clip(dy, y1 - p[1]); };
-  const lines = cdeEnts().filter(e => cross ? (e.pts.some(inR) || e.pts.some((p, i) => i && segX(e.pts[i - 1], p))) : e.pts.every(inR));
+  const L0 = cdeEnts(), lines = cdeQuery(x0, y0, x1, y1).map(i => L0[i]).filter(e => cross ? (e.pts.some(inR) || e.pts.some((p, i) => i && segX(e.pts[i - 1], p))) : e.pts.every(inR));
   const texts = cde.texts.filter(t => { if (t.del || !cde.layerOn(t.layer)) return false; const Q = cdeTextQuad(t); return cross ? (Q.some(inR) || Q.some((q, i) => segX(q, Q[(i + 1) % 4])) || cdeInPoly([x0, y0], Q)) : Q.every(inR); });
   return lines.concat(texts);
 }
 function cdeSnapPt(m, skip) {
-  const tol = cdeTolM(); let best = null, bd = tol;
-  cdeEnts().forEach(e => { if (skip && skip.has(e.id)) return; [e.pts[0], e.pts[e.pts.length - 1]].forEach(p => { const d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d < bd) { bd = d; best = p; } }); });
+  const tol = cdeTolM(), L = cdeEnts(); let best = null, bd = tol;
+  for (const i of cdeQuery(m[0] - tol, m[1] - tol, m[0] + tol, m[1] + tol)) { const e = L[i]; if (skip && skip.has(e.id)) continue; for (const p of [e.pts[0], e.pts[e.pts.length - 1]]) { const d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d < bd) { bd = d; best = p; } } }
   return best;
 }
 /* ---- Ändringar med ångra ----------------------------------------------------------------------------------------- */
@@ -86,11 +124,11 @@ function cdeOp(label, fn, list = cdeSelAll()) {
 function cdeOp2(label, redo, undo) { redo(); cde.undo.push({ label, fn: { redo, undo } }); if (cde.undo.length > 100) cde.undo.shift(); cde.redo = []; cde.dirty = true; cde.ver++; cdeRefresh(); }
 function cdeUndo() { const o = cde.undo.pop(); if (!o) return; cde.redo.push(o); if (o.fn) { o.fn.undo(); cde.ver++; } else cdeApply(o.before); cdeRefresh(); setSaveStatus("Ångrade: " + o.label); }
 function cdeRedo() { const o = cde.redo.pop(); if (!o) return; cde.undo.push(o); if (o.fn) { o.fn.redo(); cde.ver++; } else cdeApply(o.after); cdeRefresh(); setSaveStatus("Gjorde om: " + o.label); }
-const cdeSelEnts = () => cde.ents.filter(e => cde.sel.has(e.id) && !e.del);
+const cdeSelEnts = () => { const m = cdeById(), out = []; cde.sel.forEach(id => { const e = m.get(id); if (e && !e.isText && !e.del) out.push(e); }); return out; };
 /* Texter kan markeras, flyttas, vridas, kopieras, tas bort och byta lager (Victor 2026-11-30: "jag kan inte markera dessa, varken klick eller markera över"). En text har ett
    pseudo-fält pts = [[x, y]] så att flytt/vridning/ångra fungerar som för linjer. */
 function cdeMkText(t) { t.isText = true; Object.defineProperty(t, "pts", { get() { return [[this.x, this.y]]; }, set(v) { this.x = v[0][0]; this.y = v[0][1]; }, enumerable: false, configurable: true }); return t; }
-const cdeSelTexts = () => cde.texts.filter(t => cde.sel.has(t.id) && !t.del && cde.layerOn(t.layer));
+const cdeSelTexts = () => { const m = cdeById(), out = []; cde.sel.forEach(id => { const t = m.get(id); if (t && t.isText && !t.del && cde.layerOn(t.layer)) out.push(t); }); return out; };
 const cdeSelAll = () => cdeSelEnts().concat(cdeSelTexts());
 let cdeMeasCtx = null;
 const cdeWMemo = new Map();
@@ -160,11 +198,11 @@ function cdePointerDown(e) {
   if (cde.tool === "cont" && !cde.contSel) {
     let best = null, bd = tol * 2; cdeEnts().forEach(en => { if (en.pts.length < 2) return; [["start", en.pts[0]], ["end", en.pts[en.pts.length - 1]]].forEach(([w, q]) => { const d = Math.hypot(q[0] - m[0], q[1] - m[1]); if (d < bd) { bd = d; best = { en, end: w, q }; } }); });
     if (!best) { setSaveStatus("✎ Klicka nära änden av en linje (en ändpunkt) för att fortsätta på den."); return true; }
-    cde.contSel = { en: best.en, end: best.end }; cde.drawPts = [best.q.slice()]; cde.sel = new Set([best.en.id]); cdeRefresh(); renderZonesSoon(); setSaveStatus(`✎ Fortsätter på linjen (lagret ${best.en.layer}): klicka nästa punkt. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.`); return true;
+    cde.contSel = { en: best.en, end: best.end }; cde.drawPts = [best.q.slice()]; cde.sel = new Set([best.en.id]); cdeRefresh(); cdeSoon(); setSaveStatus(`✎ Fortsätter på linjen (lagret ${best.en.layer}): klicka nästa punkt. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.`); return true;
   }
   if (cde.tool === "draw" || cde.tool === "cont") { const sn = cdeSnapPt(m), pt = sn ? sn.slice() : [cdeR(m[0]), cdeR(m[1])], A = cde.drawPts || (cde.drawPts = []), last = A[A.length - 1];
     if (last && Math.hypot(pt[0] - last[0], pt[1] - last[1]) < tol * 0.6) { cdeFinishDraw(); return true; }
-    A.push(pt); if (e.detail >= 2 && A.length >= 2) { cdeFinishDraw(); return true; } setSaveStatus(`✎ Punkt ${A.length}. Klicka nästa punkt – Enter, dubbelklick eller samma punkt igen avslutar, Backsteg tar bort senaste, Esc avbryter.`); renderZonesSoon(); return true; }
+    A.push(pt); if (e.detail >= 2 && A.length >= 2) { cdeFinishDraw(); return true; } setSaveStatus(`✎ Punkt ${A.length}. Klicka nästa punkt – Enter, dubbelklick eller samma punkt igen avslutar, Backsteg tar bort senaste, Esc avbryter.`); cdeSoon(); return true; }
   if (cde.tool === "extend") { const h = cdeHit(m); if (h) cdeExtend(h, m); else setSaveStatus("⇥ Tryck på en linje nära den ände som ska förlängas."); cde.trimPrev = null; return true; }
   if (cde.tool === "trim") { const h = cdeHit(m); if (h) cdeTrim(h, m); else setSaveStatus("✂ Tryck på den del av en linje som ska bort."); cde.trimPrev = null; return true; }
   // + mitt på en sträcka (markerad linje): ny hörnpunkt som går att dra direkt (Victor 2026-11-30)
@@ -183,19 +221,19 @@ function cdePointerDown(e) {
   cde.drag = { kind: "box", a: sp, m0: m, add: e.shiftKey || e.ctrlKey || e.metaKey, moved: false, sx: e.clientX, sy: e.clientY }; return true;
 }
 window.addEventListener("mousemove", e => {
-  if (cde.rec && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), sn = cdeSnapPt(m); cde.mouse = sn ? sn.slice() : m; renderZonesSoon(); }
-  if (cde.rec && (cde.tool === "trim" || cde.tool === "extend") && !cde.drag && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), h = cdeHit(m), r = h ? (cde.tool === "trim" ? dxfTrimCompute(cdeEnts(), h, m) : dxfExtendCompute(cdeEnts(), h, m)) : null, np = r && r.ok ? (cde.tool === "trim" ? r.cut : [r.from, r.to]) : null; if ((np ? 1 : 0) !== (cde.trimPrev ? 1 : 0) || np) { cde.trimPrev = np; renderZonesSoon(); } return; }
+  if (cde.rec && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), sn = cdeSnapPt(m); cde.mouse = sn ? sn.slice() : m; cdeSoon(); }
+  if (cde.rec && (cde.tool === "trim" || cde.tool === "extend") && !cde.drag && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), h = cdeHit(m), r = h ? (cde.tool === "trim" ? dxfTrimCompute(cdeEnts(), h, m) : dxfExtendCompute(cdeEnts(), h, m)) : null, np = r && r.ok ? (cde.tool === "trim" ? r.cut : [r.from, r.to]) : null; if ((np ? 1 : 0) !== (cde.trimPrev ? 1 : 0) || np) { cde.trimPrev = np; cdeSoon(); } return; }
   const d = cde.drag; if (!d || !cde.rec) return;
   if (!d.moved && Math.hypot(e.clientX - (d.sx != null ? d.sx : 0), e.clientY - (d.sy != null ? d.sy : 0)) < 3 && d.kind !== "grip") return;
   d.moved = true; const sp = stagePoint(e); let m = cdeToModel(sp);
   if (d.kind === "grip") {
     const sn = cdeSnapPt(m, new Set([d.en.id])); if (sn) m = sn.slice(); else if (e.shiftKey) { const nb = d.en.pts[d.i ? d.i - 1 : 1], dx = m[0] - nb[0], dy = m[1] - nb[1], L = Math.hypot(dx, dy), st = Math.PI / 36, a = Math.round(Math.atan2(dy, dx) / st) * st; m = [nb[0] + Math.cos(a) * L, nb[1] + Math.sin(a) * L]; }
-    d.en.pts[d.i] = [cdeR(m[0]), cdeR(m[1])]; cde.ver++;
+    d.en.pts[d.i] = [cdeR(m[0]), cdeR(m[1])];   // ver ökar först när draget släpps (cachen för icke-markerat behålls medan man drar)
   } else if (d.kind === "move") {
     let dx = m[0] - d.m0[0], dy = m[1] - d.m0[1]; if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-    d.list.forEach((en, i) => { en.pts = d.before[i].pts.map(p => [cdeR(p[0] + dx), cdeR(p[1] + dy)]); }); cde.ver++;
+    d.list.forEach((en, i) => { en.pts = d.before[i].pts.map(p => [cdeR(p[0] + dx), cdeR(p[1] + dy)]); });
   } else if (d.kind === "box") { d.b = sp; cde.box = { a: d.a, b: sp }; }
-  renderZonesSoon();
+  cdeSoon();
 });
 window.addEventListener("mouseup", e => {
   const d = cde.drag; if (!d) return; cde.drag = null; cde.box = null;
@@ -213,33 +251,39 @@ window.addEventListener("mouseup", e => {
 /* ---- Ritning ---------------------------------------------------------------------------------------------------- */
 function cdeBuildPaths() {
   const lsig = cde.rec.layers.map(l => (cde.layerOn(l.name) ? 1 : 0) + cdeLayerColor(l.name, l.color)).join("") + [...cde.newLayers.keys()].join(",");   // lagrens synlighet och färg   // släckta/tända lager bygger om banorna
-  if (cde.paths && cde.pathVer === cde.ver && cde.pathSig === lsig) return cde.paths;
-  const by = new Map(), names = cde.rec.layers.map(l => l.name);
-  cde.ents.forEach(e => { if (e.del || cde.sel.has(e.id) || !cde.layerOn(e.layer)) return; const col = cdeLayerColor(e.layer, e.color); let p = by.get(col); if (!p) by.set(col, p = new Path2D());
-    p.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) p.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy); });
-  void names; cde.paths = by; cde.pathVer = cde.ver; cde.pathSig = lsig; return by;
+  // Bara det som ligger i bild (+ marginal) byggs: inzoomad i en stor fil kostar det synliga, inte alla linjer.
+  const vb = cdeViewBoxM(), mg = vb ? Math.max(vb[2] - vb[0], vb[3] - vb[1]) * 0.05 : 0, vk = vb ? [vb[0], vb[1], vb[2], vb[3]].map(v => Math.round(v * 10)).join(",") : "";
+  const sSig = cdeSelSig(); if (cde.paths && cde.pathVer === cde.ver && cde.pathSig === lsig && cde.pathSel === sSig && cde.pathView === vk) return cde.paths;
+  const by = new Map(), L = cdeEnts(), cand = vb ? cdeQuery(vb[0] - mg, vb[1] - mg, vb[2] + mg, vb[3] + mg) : null, n = cand ? cand.length : L.length;
+  for (let q = 0; q < n; q++) {
+    const e = L[cand ? cand[q] : q]; if (cde.sel.has(e.id)) continue; const col = cdeLayerColor(e.layer, e.color); let p = by.get(col); if (!p) by.set(col, p = new Path2D());
+    p.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) p.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy);
+  }
+  cde.paths = by; cde.pathVer = cde.ver; cde.pathSig = lsig; cde.pathSel = sSig; cde.pathView = vk; return by;
 }
-function cdeDraw(ctx, fontPx) {
+/* part: "base" = allt utom markeringen (cachas som bild), "dyn" = markering, hörnpunkter, verktygsförhandsvisning och ruta, annars allt. */
+function cdeDraw(ctx, fontPx, part) {
   if (!cde.rec || !plan || !plan.calib) return;
   const o0 = mToPx([0, 0]), ex = mToPx([1, 0]), ey = mToPx([0, 1]), M = [ex[0] - o0[0], ex[1] - o0[1], ey[0] - o0[0], ey[1] - o0[1], o0[0], o0[1]], s = Math.hypot(M[0], M[1]) || 1;
   ctx.save(); ctx.transform(...M); ctx.translate(cde.ox, cde.oy); ctx.lineJoin = "round"; ctx.lineCap = "round";
   ctx.lineWidth = Math.max(0.6, Number(cde.rec.weight) || 1) * 1.4 / s * (view.scale ? 1 / Math.max(view.scale, 0.05) * 0.8 : 1);
-  cdeBuildPaths().forEach((p, col) => { ctx.strokeStyle = col; ctx.stroke(p); });
+  if (part !== "dyn") cdeBuildPaths().forEach((p, col) => { ctx.strokeStyle = col; ctx.stroke(p); });
   // markerade: orange
-  const sel = cdeSelEnts(); if (sel.length) { ctx.strokeStyle = "#f59e0b"; ctx.lineWidth *= 2.2; ctx.beginPath(); sel.forEach(e => { ctx.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) ctx.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy); }); ctx.stroke(); }
+  const sel = cdeSelEnts(); if (sel.length && part !== "base") { ctx.strokeStyle = "#f59e0b"; ctx.lineWidth *= 2.2; ctx.beginPath(); sel.forEach(e => { ctx.moveTo(e.pts[0][0] - cde.ox, e.pts[0][1] - cde.oy); for (let i = 1; i < e.pts.length; i++) ctx.lineTo(e.pts[i][0] - cde.ox, e.pts[i][1] - cde.oy); }); ctx.stroke(); }
   ctx.restore();
   // texter (oförändrade)
   ctx.save(); const names = cde.rec.layers.map(l => l.name); void names; ctx.textBaseline = "alphabetic";
-  cde.texts.forEach(t => { if (t.del || !cde.layerOn(t.layer)) return; if (cde.sel.has(t.id)) { const Q = cdeTextQuad(t).map(q => mToPx(q)); ctx.save(); ctx.strokeStyle = "#f59e0b"; ctx.fillStyle = "rgba(245,158,11,.18)"; ctx.lineWidth = Math.max(1.5, s * 0.02); ctx.beginPath(); Q.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } const p = mToPx([t.x, t.y]), h = t.h * s; if (h < 3) return; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(-(t.rot || 0) * Math.PI / 180); ctx.font = `${Math.max(3, h)}px "Segoe UI", Arial`; ctx.fillStyle = typeof cadLayerColor === "function" ? cadLayerColor(cde.rec, t.layer, t.color) : "#1d4ed8"; ctx.fillText(t.s.split("\n")[0], 0, 0); ctx.restore(); });
+  const vb = cdeViewBoxM(), tcol = new Map();   // synlig yta i modellmeter: texter utanför ritas inte
+  cde.texts.forEach(t => { if (t.del || !cde.layerOn(t.layer)) return; const isSel = cde.sel.has(t.id); if (isSel ? part === "base" : part === "dyn") return; if (vb && !isSel) { const r = t.h * (1 + String(t.s).length * 0.8); if (t.x < vb[0] - r || t.x > vb[2] + r || t.y < vb[1] - r || t.y > vb[3] + r) return; } if (isSel) { const Q = cdeTextQuad(t).map(q => mToPx(q)); ctx.save(); ctx.strokeStyle = "#f59e0b"; ctx.fillStyle = "rgba(245,158,11,.18)"; ctx.lineWidth = Math.max(1.5, s * 0.02); ctx.beginPath(); Q.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } const p = mToPx([t.x, t.y]), h = t.h * s; if (h < 3) return; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(-(t.rot || 0) * Math.PI / 180); ctx.font = `${Math.max(3, h)}px "Segoe UI", Arial`; let fc = tcol.get(t.layer + "|" + t.color); if (fc === undefined) { fc = typeof cadLayerColor === "function" ? cadLayerColor(cde.rec, t.layer, t.color) : "#1d4ed8"; tcol.set(t.layer + "|" + t.color, fc); } ctx.fillStyle = fc; ctx.fillText(t.s.split("\n")[0], 0, 0); ctx.restore(); });
   ctx.restore();
   // hörnpunkter och längdetiketter
-  if (sel.length && sel.length <= 6) sel.forEach(e => { e.pts.forEach(p => { const q = mToPx(p), r = Math.max(3, fontPx * 0.28); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(1.5, r / 3); ctx.beginPath(); ctx.rect(q[0] - r, q[1] - r, r * 2, r * 2); ctx.fill(); ctx.stroke(); });
+  if (part !== "base" && sel.length && sel.length <= 6) sel.forEach(e => { e.pts.forEach(p => { const q = mToPx(p), r = Math.max(3, fontPx * 0.28); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(1.5, r / 3); ctx.beginPath(); ctx.rect(q[0] - r, q[1] - r, r * 2, r * 2); ctx.fill(); ctx.stroke(); });
     for (let i = 1; i < e.pts.length; i++) { const a2 = mToPx(e.pts[i - 1]), b2 = mToPx(e.pts[i]), px = (a2[0] + b2[0]) / 2, py = (a2[1] + b2[1]) / 2, r = Math.max(3, fontPx * 0.26); if (Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) < r * 5) continue; ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.2, r / 3); ctx.beginPath(); ctx.moveTo(px - r * 0.55, py); ctx.lineTo(px + r * 0.55, py); ctx.moveTo(px, py - r * 0.55); ctx.lineTo(px, py + r * 0.55); ctx.stroke(); }   // + mitt på varje sträcka: lägg till en punkt
     const a = mToPx(e.pts[0]), b = mToPx(e.pts[e.pts.length - 1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, txt = `${cdeFmt(cdeLen(e.pts))} m`; ctx.font = `700 ${fontPx}px "Segoe UI", Arial`; const w = ctx.measureText(txt).width + fontPx * 0.8;
     ctx.fillStyle = "#7c3aed"; ctx.fillRect(mx - w / 2, my - fontPx * 1.9, w, fontPx * 1.3); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, mx, my - fontPx * 1.25); });
-  if ((cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length) { ctx.save(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(2.5, fontPx * 0.22); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); const P = cde.drawPts.concat(cde.mouse ? [cde.mouse] : []); P.forEach((p, i) => { const q = mToPx(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.setLineDash([]); cde.drawPts.forEach((p, i) => { const q = mToPx(p); ctx.fillStyle = i ? "#7c3aed" : "#dc2626"; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(4, fontPx * (i ? 0.28 : 0.4)), 0, 7); ctx.fill(); }); ctx.restore(); }
-  if (cde.trimPrev) { ctx.save(); ctx.strokeStyle = cde.tool === "extend" ? "#16a34a" : "#dc2626"; ctx.lineWidth = Math.max(3, fontPx * 0.3); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); cde.trimPrev.forEach((p, i) => { const q = mToPx(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore(); }
-  if (cde.box) { const a = cde.box.a, b = cde.box.b, cross = b[0] < a[0]; ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = cross ? "#16a34a" : "#2563eb"; ctx.fillStyle = cross ? "rgba(22,163,74,.1)" : "rgba(37,99,235,.1)"; ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); ctx.restore(); }
+  if (part !== "base" && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length) { ctx.save(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(2.5, fontPx * 0.22); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); const P = cde.drawPts.concat(cde.mouse ? [cde.mouse] : []); P.forEach((p, i) => { const q = mToPx(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.setLineDash([]); cde.drawPts.forEach((p, i) => { const q = mToPx(p); ctx.fillStyle = i ? "#7c3aed" : "#dc2626"; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(4, fontPx * (i ? 0.28 : 0.4)), 0, 7); ctx.fill(); }); ctx.restore(); }
+  if (part !== "base" && cde.trimPrev) { ctx.save(); ctx.strokeStyle = cde.tool === "extend" ? "#16a34a" : "#dc2626"; ctx.lineWidth = Math.max(3, fontPx * 0.3); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); cde.trimPrev.forEach((p, i) => { const q = mToPx(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore(); }
+  if (part !== "base" && cde.box) { const a = cde.box.a, b = cde.box.b, cross = b[0] < a[0]; ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = cross ? "#16a34a" : "#2563eb"; ctx.fillStyle = cross ? "rgba(22,163,74,.1)" : "rgba(37,99,235,.1)"; ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); ctx.restore(); }
 }
 /* ---- Verktygsrad och tangenter ------------------------------------------------------------------------------------- */
 /* Markerade linjers lager lyfts fram i lagerlistan (Victor 2026-11-30): raden får orange kant, DXF:ens lagerlista fälls ut och scrollas dit. */
@@ -265,16 +309,16 @@ function cdeDoCopy(dx, dy) {
 function cdeFinishDraw() {
   const pts = cde.drawPts; cde.drawPts = null; cde.mouse = null;
   if (cde.tool === "cont") {
-    const c = cde.contSel; cde.contSel = null; if (!c || !pts || pts.length < 2) { renderZonesSoon(); if (c) setSaveStatus("✎ Rita minst en punkt till efter linjens ände."); return; }
+    const c = cde.contSel; cde.contSel = null; if (!c || !pts || pts.length < 2) { cdeSoon(); if (c) setSaveStatus("✎ Rita minst en punkt till efter linjens ände."); return; }
     const old = c.en.pts.map(q => q.slice()), add = pts.slice(1).map(q => [cdeR(q[0]), cdeR(q[1])]), en0 = c.en, now = c.end === "end" ? old.concat(add) : add.slice().reverse().concat(old);
     cdeOp2("fortsatt linje", () => { en0.pts = now.map(q => q.slice()); cde.sel = new Set([en0.id]); }, () => { en0.pts = old.map(q => q.slice()); });
     setSaveStatus(`✎ Linjen fortsatte ${add.length} punkt${add.length > 1 ? "er" : ""} (${cdeFmt(cdeLen(en0.pts))} m totalt). Klicka nära en ände för att fortsätta igen, eller Esc.`); return;
-  } if (!pts || pts.length < 2) { renderZonesSoon(); return; }
+  } if (!pts || pts.length < 2) { cdeSoon(); return; }
   const layer = cde.curLayer || (cde.rec.layers[0] || {}).name || "0", col = cde.newLayers.has(layer) ? cde.newLayers.get(layer) : ((cde.rec.layers.find(l => l.name === layer) || {}).color || "#1d4ed8"), en = { id: cde.next++, layer, color: col, pts: pts.map(p => [cdeR(p[0]), cdeR(p[1])]) };
   cdeOp2("ritad linje", () => { if (!cde.ents.includes(en)) cde.ents.push(en); cde.sel = new Set([en.id]); }, () => { cde.ents = cde.ents.filter(e => e !== en); cde.sel = new Set(); });
   setSaveStatus(`Linje ritad på lagret ${layer}: ${cdeFmt(cdeLen(en.pts))} m. Rita fler eller tryck Esc.`);
 }
-function cdeRefresh() { cdeHiSync(); cdeBarSync(); if (typeof renderZones === "function") renderZones(); }
+function cdeRefresh() { cdeHiSync(); cdeBarSync(); cdeRenderCanvas(); }   // bara DXF-duken ritas om (zoner, objekt och etablering rörs inte av en DXF-ändring)
 function cdeBar() {
   if (cde.bar) return;
   const b = document.createElement("div"); b.id = "cdeBar";   // högerpanel (stilen i lagesplan.html: #cdeBar)
@@ -304,10 +348,10 @@ function cdeBar() {
     cdeDoLayer(v); cdeBarSync(); };
   q("#cdeCopy").onclick = () => cdeDoCopy(num("#cdeDx") || 0, num("#cdeDy") || 0);
   q("#cdeDl").onclick = () => cdeDownload();
-  q("#cdeCont").onclick = () => { cde.tool = cde.tool === "cont" ? null : "cont"; cde.trimPrev = null; cde.drawPts = null; cde.contSel = null; cdeBarSync(); renderZonesSoon(); if (cde.tool === "cont") setSaveStatus("✎ Fortsätt linje: klicka nära änden av en linje, rita sedan vidare. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter."); };
-  q("#cdeDraw").onclick = () => { cde.tool = cde.tool === "draw" ? null : "draw"; cde.trimPrev = null; cde.drawPts = null; cde.contSel = null; cdeBarSync(); renderZonesSoon(); if (cde.tool === "draw") setSaveStatus("✎ Rita linje: klicka punkt för punkt. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter."); };
-  q("#cdeTrim").onclick = () => { cde.tool = cde.tool === "trim" ? null : "trim"; cde.trimPrev = null; cdeBarSync(); renderZonesSoon(); };
-  q("#cdeExt").onclick = () => { cde.tool = cde.tool === "extend" ? null : "extend"; cde.trimPrev = null; cdeBarSync(); renderZonesSoon(); };
+  q("#cdeCont").onclick = () => { cde.tool = cde.tool === "cont" ? null : "cont"; cde.trimPrev = null; cde.drawPts = null; cde.contSel = null; cdeBarSync(); cdeSoon(); if (cde.tool === "cont") setSaveStatus("✎ Fortsätt linje: klicka nära änden av en linje, rita sedan vidare. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter."); };
+  q("#cdeDraw").onclick = () => { cde.tool = cde.tool === "draw" ? null : "draw"; cde.trimPrev = null; cde.drawPts = null; cde.contSel = null; cdeBarSync(); cdeSoon(); if (cde.tool === "draw") setSaveStatus("✎ Rita linje: klicka punkt för punkt. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter."); };
+  q("#cdeTrim").onclick = () => { cde.tool = cde.tool === "trim" ? null : "trim"; cde.trimPrev = null; cdeBarSync(); cdeSoon(); };
+  q("#cdeExt").onclick = () => { cde.tool = cde.tool === "extend" ? null : "extend"; cde.trimPrev = null; cdeBarSync(); cdeSoon(); };
   q("#cdeDel").onclick = cdeDoDelete; q("#cdeUndo").onclick = cdeUndo; q("#cdeRedo").onclick = cdeRedo;
   q("#cdeSave").onclick = async () => { const bt = q("#cdeSave"); bt.disabled = true; try { await cdeSave(); } catch (e) { alert("Kunde inte spara: " + e.message); } if (bt.isConnected) bt.disabled = false; };
   q("#cdeEnd").onclick = () => cdeEnd();
@@ -331,9 +375,9 @@ function cdeBindKeys() {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { stop(); cdeUndo(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) { stop(); cdeRedo(); return; }
     if ((cde.tool === "draw" || cde.tool === "cont") && e.key === "Enter") { stop(); cdeFinishDraw(); return; }
-    if ((cde.tool === "draw" || cde.tool === "cont") && e.key === "Backspace" && cde.drawPts && cde.drawPts.length) { stop(); cde.drawPts.pop(); if (!cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; } renderZonesSoon(); return; }
+    if ((cde.tool === "draw" || cde.tool === "cont") && e.key === "Backspace" && cde.drawPts && cde.drawPts.length) { stop(); cde.drawPts.pop(); if (!cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; } cdeSoon(); return; }
     if (e.key === "Delete" || e.key === "Backspace") { if (cdeSelAll().length) { stop(); cdeDoDelete(); } return; }
-    if (e.key === "Escape") { stop(); if (cde.drawPts && cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; cde.mouse = null; renderZonesSoon(); setSaveStatus("Linjen avbröts."); return; } if (cde.tool) { cde.tool = null; cde.trimPrev = null; cdeBarSync(); renderZonesSoon(); return; } if (cde.sel.size) { cde.sel = new Set(); cdeRefresh(); } else cdeEnd(); return; }
+    if (e.key === "Escape") { stop(); if (cde.drawPts && cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; cde.mouse = null; cdeSoon(); setSaveStatus("Linjen avbröts."); return; } if (cde.tool) { cde.tool = null; cde.trimPrev = null; cdeBarSync(); cdeSoon(); return; } if (cde.sel.size) { cde.sel = new Set(); cdeRefresh(); } else cdeEnd(); return; }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
     if (arrows[e.key] && cdeSelAll().length) { stop(); const st = e.ctrlKey || e.metaKey ? 0.01 : e.shiftKey ? 1 : 0.1; cdeDoMove(arrows[e.key][0] * st, arrows[e.key][1] * st); }
   };
@@ -396,14 +440,25 @@ function cdeCanvasEl(create) {
   if (!c && create) { c = document.createElement("canvas"); c.id = "cdeCanvas"; c.style.cssText = "position:absolute;pointer-events:none;z-index:99990"; const st = document.getElementById("stage"); if (!st) return null; st.appendChild(c); }
   return c;
 }
+/* Synliga ytan i modellmeter (för att hoppa över texter utanför bilden) */
+function cdeViewBoxM() {
+  try { const [x0, y0, x1, y1] = visibleStageBox(), P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => pdfToModel(toPdf(q))); return [Math.min(...P.map(q => q[0])), Math.min(...P.map(q => q[1])), Math.max(...P.map(q => q[0])), Math.max(...P.map(q => q[1]))]; } catch (e) { return null; }
+}
 function cdeRenderCanvas() {
   const c = cdeCanvasEl(!!cde.rec); if (!cde.rec) { if (c) c.remove(); return; }
   if (!c || !plan || !plan.calib || !viewport) return;
   const [x0, y0, x1, y1] = visibleStageBox(), dpr = window.devicePixelRatio || 1, s = view.scale * dpr, w = Math.max(1, Math.ceil((x1 - x0) * s)), h = Math.max(1, Math.ceil((y1 - y0) * s));
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   Object.assign(c.style, { left: x0 + "px", top: y0 + "px", width: (x1 - x0) + "px", height: (y1 - y0) + "px" });
-  const ctx = c.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
-  cdeDraw(ctx, planFontPx());
+  const ctx = c.getContext("2d"); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+  // Bakgrunden (allt utom markeringen) cachas som bild: markering, drag, ruta och verktygsförhandsvisning ritar bara det dynamiska ovanpå.
+  const key = [w, h, x0, y0, s, cde.ver, cdeSelSig(), cdeLaySig(), view.rot || 0].join("|");
+  if (!cde.baseCv || cde.baseKey !== key) {
+    const bc = cde.baseCv && cde.baseCv.width === w && cde.baseCv.height === h ? cde.baseCv : (cde.baseCv = document.createElement("canvas"), cde.baseCv.width = w, cde.baseCv.height = h, cde.baseCv), bx = bc.getContext("2d");
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, w, h); bx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); cdeDraw(bx, planFontPx(), "base"); cde.baseKey = key;
+  }
+  ctx.drawImage(cde.baseCv, 0, 0);
+  ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); cdeDraw(ctx, planFontPx(), "dyn");
 }
 window.addEventListener("load", () => { if (typeof renderCad !== "function") return; const orig = renderCad; renderCad = async function () { const r = await orig.apply(this, arguments); try { cdeRenderCanvas(); } catch (e) { /* */ } return r; }; });
 
