@@ -1087,6 +1087,8 @@ function l3PreviewMark(g) { if (!g) return; g.traverse(m => { if (m.isMesh) { m.
 const l3Surfaces = (exceptId) => [l3.planMesh, l3.objMesh, ...l3.groups.bldg.children, ...[...l3.placeMeshes.entries()].filter(([id]) => !(exceptId instanceof Set ? exceptId.has(id) : id === exceptId)).map(([, g]) => g), ...l3PreviewObjs()].filter(o => o && o.visible !== false);
 function l3PlaceAt(e) {
   const hit = l3Ray(e, [...l3.placeMeshes.values()])[0];
+  // Det som ligger närmast kameran markeras (Victor 2026-12-03, som i Trimble Connect): ligger en IFC-del framför objektet vinner den.
+  if (hit && !l3.preferPlaced) { const bt = [l3.objMesh, ...l3.groups.bldg.children].filter(Boolean); if (bt.length) { const hb = l3Ray(e, bt)[0]; if (hb && hb.distance < hit.distance - 0.02) return null; } }
   let o = hit && hit.object;
   while (o && !o.userData.placeId) o = o.parent;
   return o ? o.userData.placeId : null;
