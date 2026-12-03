@@ -1869,7 +1869,7 @@ async function l3NotifyOpener() { try { await askOpener("placementsChanged", {},
 async function l3DownloadIfc(opts = {}) {
   const b = document.getElementById("v3DlIfc"); if (b) b.disabled = true;
   try {
-    const ids = [...l3.sel].filter(id => placements.some(p => p.id === id)), only = ids.length ? new Set(ids) : null, proj = typeof projectName !== "undefined" && projectName ? projectName : "";
+    const ids = (opts.ids || [...l3.sel]).filter(id => placements.some(p => p.id === id)), only = ids.length ? new Set(ids) : null, proj = typeof projectName !== "undefined" && projectName ? projectName : "";
     if (typeof placeModelsPrepare === "function") { try { await placeModelsPrepare(); } catch (e) { /* GLB-modeller utan nät hoppas över */ } }
     const r = buildPlacementsIfc(proj, only), stamp = placeStamp();
     let extra = []; if (typeof placeModelIfcFiles === "function") { try { extra = await placeModelIfcFiles(stamp, only); } catch (e) { console.warn("Egna IFC-modeller kunde inte tas med", e); } }
@@ -1896,18 +1896,21 @@ async function l3SaveIfc() {
     await l3DownloadIfc(); b.disabled = false; return;
   }
   l3Status("Sparar etableringen och skapar IFC i Trimble Connect…");
+  let dl = false;
   try {
     await placeSaveNow();
     const ids = [...l3.sel].filter(id => placements.some(p => p.id === id)), one = ids.length === 1 ? placements.find(p => p.id === ids[0]) : null;
     const dflt = one ? one.name : ids.length ? `Etablering urval ${ids.length} objekt` : "Etablering " + (typeof projectName !== "undefined" && projectName ? projectName : "");
     fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect" });
     if (fileName == null) { l3Status("Sparandet avbröts."); b.disabled = false; return; }
+    // Säkerhetskopia (Victor 2026-12-03): IFC-filen laddas alltid ner till datorn också, så den finns kvar även om Trimble Connect inte svarar.
+    try { await l3DownloadIfc({ name: fileName }); dl = true; } catch (e) { console.warn("Nedladdning", e); }
     const r = await askOpener("placeSaveIfc", ids.length ? { ids, fileName: String(fileName).trim(), placementData: ids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))) } : { fileName: String(fileName).trim() }, 0);
-    const msg = r && r.n ? `✓ ${r.n} objekt sparade som IFC i Trimble Connect${r.files ? ` (${r.files.join(", ")})` : ""}.` : "Inget att spara." + (r && r.why ? ` (${r.why})` : r && r.n === undefined ? " (4D-planering svarade inte som väntat – ladda om tillägget i Trimble Connect så att det får den senaste versionen)" : "");
+    const msg = r && r.n ? `✓ ${r.n} objekt sparade som IFC i Trimble Connect${r.files ? ` (${r.files.join(", ")})` : ""}${dl ? " och på datorn" : ""}.` : "Inget att spara." + (r && r.why ? ` (${r.why})` : r && r.n === undefined ? " (4D-planering svarade inte som väntat – ladda om tillägget i Trimble Connect så att det får den senaste versionen)" : "");
     l3Status(msg); l3Toast(msg);
   } catch (e) {
-    if (l3NoOpener(e)) { l3Status("Det gick inte att spara i Trimble Connect (" + e.message.split(".")[0] + ") – IFC-filen laddas ner till datorn i stället."); try { await l3DownloadIfc(fileName != null ? { name: fileName } : {}); } catch (e2) { l3Status("Kunde inte skapa IFC-filen: " + e2.message, true); } }
-    else l3Status("Kunde inte spara som IFC: " + e.message, true);
+    if (l3NoOpener(e)) { if (dl) l3Status("Det gick inte att spara i Trimble Connect (" + e.message.split(".")[0] + ") – men IFC-filen ligger nedladdad på datorn.", true); else { l3Status("Det gick inte att spara i Trimble Connect (" + e.message.split(".")[0] + ") – IFC-filen laddas ner till datorn i stället."); try { await l3DownloadIfc(fileName != null ? { name: fileName } : {}); } catch (e2) { l3Status("Kunde inte skapa IFC-filen: " + e2.message, true); } } }
+    else l3Status("Kunde inte spara som IFC i Trimble Connect: " + e.message + (dl ? " – men IFC-filen ligger nedladdad på datorn." : ""), true);
   }
   b.disabled = false;
 }

@@ -407,13 +407,18 @@ async function l3bsExportIfc(opts = {}) {
         const g = ifcGraft(sub.text, opts.graft);
         if (g.text) { sub.text = g.text; out.merged = g.added; name = l3bmFileName(m, `urval ${guids.size} objekt + ${g.added} etablering`); } else out.graftWhy = g.why;
       }
+      // Säkerhetskopia (Victor 2026-12-03): filen laddas alltid ner till datorn först, så den finns kvar även om Trimble Connect inte svarar.
+      const bytes = l3bmStrBytes(sub.text);
+      try { downloadBlob(new File([bytes], name, { type: "application/x-step" }), name); } catch (e) { console.warn("Nedladdning", e); }
       busyProgress(key, `${lbl}: laddar upp`, f0 + fw * 0.75);
-      const up = await l3bmUpload(m, l3bmStrBytes(sub.text), name);
-      out.push({ name, folder: up && up.folder, found: sub.found.length, missing: sub.missing.length });
+      let up = null, tcFailed = null;
+      try { up = await l3bmUpload(m, bytes, name); } catch (e) { tcFailed = String(e && e.message || e).split(".")[0]; }
+      out.push({ name, folder: up && up.folder, found: sub.found.length, missing: sub.missing.length, tcFailed });
     }
     busyProgress(key, "", null);
     const miss = out.reduce((a, x) => a + x.missing, 0);
-    l3Toast(`Sparad som ny fil i Trimble Connect: ${out.map(x => `${x.name}${x.folder ? ` (${x.folder})` : ""}`).join(", ")} – ${out.reduce((a, x) => a + x.found, 0)} objekt${miss ? `, ${miss} hittades inte i filen` : ""}. Originalet är orört.`);
+    const bad = out.filter(x => x.tcFailed);
+    l3Toast(bad.length ? `Kunde inte spara i Trimble Connect (${bad[0].tcFailed}) – men filen ligger nedladdad på datorn: ${bad.map(x => x.name).join(", ")}.` : `Sparad som ny fil i Trimble Connect och på datorn: ${out.map(x => `${x.name}${x.folder ? ` (${x.folder})` : ""}`).join(", ")} – ${out.reduce((a, x) => a + x.found, 0)} objekt${miss ? `, ${miss} hittades inte i filen` : ""}. Originalet är orört.`);
     l3Status(`Exporterad: ${out.map(x => x.name).join(", ")}`);
     return out;
   } catch (e) {
@@ -461,6 +466,7 @@ async function l3ExportSelected() {
     try {
       const r = await l3bsExportIfc(graft ? { graft } : {});
       (r || []).forEach(x => done.push(x.name));
+      (r || []).filter(x => x.tcFailed).forEach(x => fail.push(`${x.name}: Trimble Connect svarade inte (${x.tcFailed}) – filen ligger på datorn.`));
       if (graft && r && r.merged) pending = []; // sitter nu i IFC-filen
       else if (graft) fail.push(`Etableringsobjekten kunde inte läggas in i IFC-filen (${r && r.graftWhy ? r.graftWhy : "okänd orsak"}) – de sparas som en egen fil.`);
     } catch (e) { fail.push("IFC-objekten: " + e.message); pending = pids.slice(); if (!graft) pending = pids.slice(); }
@@ -471,10 +477,11 @@ async function l3ExportSelected() {
       if (typeof placeSaveNow === "function") await placeSaveNow();
       const fileName = await uiPrompt("Namn på IFC-filen med etableringsobjekten (datum och klockslag läggs till):", "Etablering urval " + pending.length + " objekt", { ok: "Exportera" });
       if (fileName == null) throw new Error("exporten avbröts (inget namn angavs).");
+      try { await l3DownloadIfc({ name: String(fileName).trim(), ids: pending }); } catch (e) { console.warn("Nedladdning", e); }   // alltid även till datorn
       const r = await askOpener("placeSaveIfc", { ids: pending, fileName: String(fileName).trim(), placementData: pending.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean) }, 0);
       if (r && r.n) (r.files || [r.name]).filter(Boolean).forEach(x => done.push(x)); else fail.push("Etableringsobjekten: ingenting att spara" + (r && r.why ? ` (${r.why})` : " (saknar form)") + ".");
     } catch (e) { fail.push("Etableringsobjekten: " + e.message); }
   }
-  const msg = done.length ? `✓ Exporterat som nya IFC-filer i Trimble Connect: ${done.join(", ")}.${fail.length ? ` Men: ${fail.join(" ")}` : ""}` : `Kunde inte exportera. ${fail.join(" ")}`;
+  const msg = done.length ? `✓ Exporterat som nya IFC-filer (även nedladdade till datorn): ${done.join(", ")}.${fail.length ? ` Men: ${fail.join(" ")}` : ""}` : `Kunde inte exportera. ${fail.join(" ")}`;
   l3Status(msg, !done.length || !!fail.length); if (done.length) l3Toast(msg);
 }
