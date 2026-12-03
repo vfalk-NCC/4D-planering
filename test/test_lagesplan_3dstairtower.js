@@ -58,7 +58,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     const bb = new THREE.Box3().setFromObject(g); out.meshes = meshes; out.tris = Math.round(tris); out.h = Math.round((bb.max.z - bb.min.z) * 10) / 10; out.w = Math.round((bb.max.x - bb.min.x) * 10) / 10;
     // kamera mot tornet för skärmbild
     const cx = A[0] - O[0] + 2.1, cy = A[1] - O[1];
-    if (l3.orbit) { l3.orbit.target.set(cx, cy, 4); l3.camera.position.set(cx - 9, cy - 11, 9); l3.orbit.update(); } l3Render();
+    if (l3.orbit) { l3.orbit.target.set(cx - 1.6, cy, 3.5); l3.camera.position.set(cx - 5.5, cy - 7, 7.5); l3.orbit.update(); } l3Render();
     return out;
   });
   const ok = (c, m) => { if (!c) fail(m + ' ' + JSON.stringify(R)); };
