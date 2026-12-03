@@ -8,7 +8,7 @@ const SM_TT_VH = [["1.5", "1,5 m"], ["2", "2,0 m"], ["2.5", "2,5 m"]], SM_TT_BR 
 
 /* Delar som både byggaren och beräkningen behöver. */
 function trapptornGeo(p) {
-  const L = Math.max(2, Number(p.L) || 3.07), B = Math.max(1.2, Number(p.B) || 1.5), vh = Math.max(1, smN(p, "vh", 2)), H = Math.max(vh, Number(p.H) || 8), nl = Math.max(1, Math.round(H / vh)), lh = nl * vh / nl;
+  const L = Math.max(2, Number(p.L) || 3.07), B = Math.max(1.0, Number(p.B) || 1.5), vh = Math.max(1, smN(p, "vh", 2)), H = Math.max(vh, Number(p.H) || 8), nl = Math.max(1, Math.round(H / vh)), lh = nl * vh / nl;
   const sw = Math.max(0.4, Math.min(smN(p, "tbr", 0.75), (B - 0.14) / 2)), land = Math.max(0.7, Math.min(1.0, L * 0.3)), x0 = -L / 2, x1 = L / 2;
   const span = L - land - 0.1, nst = Math.max(6, Math.round(vh / 0.19)), rise = vh / nst, run = span / nst, deg = Math.atan2(vh, span) * 180 / Math.PI;
   return { L, B, vh, H: nl * vh, nl, sw, land, x0, x1, span, nst, rise, run, deg, lh };
@@ -27,13 +27,14 @@ function trapptornBuild(p, c) {
   let nDeck = 0, nStd = 0;
   // stolpar: fyra hörn (och mellanstolpar om längden kräver det) med fotplatta, ställbar fot och rosett vid varje nivå
   const xs = [x0]; { const m = Math.max(1, Math.ceil(L / 3.2)); for (let i = 1; i < m; i++) xs.push(x0 + L * i / m); xs.push(x1); }
-  xs.forEach(x => [yF, yB].forEach(y => { nStd++; c.rod(STE, [x, y, 0.1], [x, y, topRail + (tak ? 0.12 : 0)], 0.024, 0.024, 8, SMM);
+  const ys = [yF]; { const m = Math.max(1, Math.ceil(B / 3.2)); for (let i = 1; i < m; i++) ys.push(yF + B * i / m); ys.push(yB); }
+  xs.forEach(x => ys.forEach(y => { nStd++; c.rod(STE, [x, y, 0.1], [x, y, topRail + (tak ? 0.12 : 0)], 0.024, 0.024, 8, SMM);
     c.box("#6b7280", x, y, fot ? 0.045 : 0.005, 0.16, 0.16, 0.01, null, 0.004, SMM); if (fot) c.box(WOOD, x, y, 0.02, 0.5, 0.5, 0.04, null, 0.006, { rough: 0.9 }); c.cyl("#dc2626", "z", x, y, 0.06, 0.018, 0.018, 0.12, 8, null, SMM);
     for (let k = 0; k <= nl; k++) c.cyl("#9aa4b0", "z", x, y, zl(k), 0.058, 0.058, 0.01, 12, null, SMM); }));
   // regelverk vid varje nivå (långsidor mellan stolparna + tvärregel i ändarna)
   for (let k = 0; k <= nl; k++) { const z = zl(k);
-    for (let i = 0; i + 1 < xs.length; i++) [yF, yB].forEach(y => rod([xs[i], y, z], [xs[i + 1], y, z], 0.02));
-    xs.forEach(x => rod([x, yF, z], [x, yB, z], 0.02, STE2)); }
+    for (let i = 0; i + 1 < xs.length; i++) ys.forEach(y => rod([xs[i], y, z], [xs[i + 1], y, z], 0.02));
+    xs.forEach(x => { for (let j = 0; j + 1 < ys.length; j++) rod([x, ys[j], z], [x, ys[j + 1], z], 0.02, STE2); }); }
   // vilplan (däck med kantprofiler och plåtar) – ritas som ett fack i änden där flygningen slutar, helt bredd
   const deck = (xa, xb, z) => { const cx = (xa + xb) / 2, w = xb - xa, np = Math.max(1, Math.round((B - 0.1) / 0.32)), pw = (B - 0.1) / np;
     c.box(EDGE, cx, yF + 0.025, z + 0.02, w - 0.02, 0.05, 0.08, null, 0.008, SMM); c.box(EDGE, cx, yB - 0.025, z + 0.02, w - 0.02, 0.05, 0.08, null, 0.008, SMM);
@@ -79,7 +80,7 @@ function trapptornBuild(p, c) {
     [yF + 0.12, yB - 0.12].forEach(y => { rod([xe, y, z + 0.04], [xe + sg * (br + 0.12), y, z + 0.04], 0.022, EDGE); c.box("#6b7280", xe + sg * (br + 0.12), y, z + 0.04, 0.06, 0.09, 0.09, null, 0.004, SMM); });   // koppling mot grannen
     if (br > 0.05) { const cx = xe + sg * br / 2; c.box(DECK, cx, 0, z + 0.045, br, B - 0.1, 0.03, null, 0.006, { metal: 0.7, rough: 0.45 }); [0.5, 1.0].forEach((h, hi) => { rod([xe, yF, z + h], [xe + sg * br, yF, z + h], 0.016, hi ? acc : STE); rod([xe, yB, z + h], [xe + sg * br, yB, z + h], 0.016, hi ? acc : STE); }); } } });
   // förankring mot fasaden (baksidan) vid var 2:a nivå
-  if (ank) for (let k = 2; k <= nl; k += 2) [x0, x1].forEach(x => { const z = zl(k); rod([x, yB, z], [x, yB + 0.5, z], 0.016, "#6b7280"); c.box("#6b7280", x, yB + 0.5, z, 0.14, 0.012, 0.14, null, 0.003, SMM); });
+  if (ank) for (let k = 2; k <= nl; k += 2) [x0, x1].forEach(x => smTie(c, x, yB, zl(k), smN(p, "avst", 0.5)));
   // skydd på de utsatta sidorna
   if (skydd !== "Inget") { const col = skydd === "Nät" ? "#16a34a" : "#e5e7eb", mat = skydd === "Nät" ? { transp: 0.55, rough: 1 } : { transp: 0.25, rough: 1 }, hh = H + 1.05, zc = hh / 2;
     c.box(col, 0, yF - 0.05, zc, L + 0.05, 0.01, hh, null, 0, mat);
@@ -94,13 +95,13 @@ function trapptornBuild(p, c) {
 const trapptornCalc = p => {
   const G = trapptornGeo(p), stege = smF(p, "trapptyp", "Trapp") === "Stege", off = smDeckOff(p); let nd = 0; for (let k = 1; k <= G.nl; k++) if (!off(k, 1)) nd++;
   return [["Höjd", smFmt(G.H, 1) + " m"], ["Våningar", `${G.nl} st à ${smFmt(G.vh, 1)} m`], ...(stege ? [["Upp-/nedgång", "Stege"]] : [["Steg", `${G.nl * G.nst} st à ${Math.round(G.rise * 1000)} mm`], ["Stegdjup", Math.round(G.run * 1000) + " mm"], ["Lutning", Math.round(G.deg) + "°" + (G.deg > 45 ? " – brant, förläng tornet" : "")], ["Trappbredd", smFmt(G.sw, 2) + " m"]]),
-    ["Vilplan", `${nd} st (${smFmt(nd * G.land * G.B, 1)} m²)`], ["Stolpar", `${(Math.max(1, Math.ceil(G.L / 3.2)) + 1) * 2} st`]];
+    ["Vilplan", `${nd} st (${smFmt(nd * G.land * G.B, 1)} m²)`], ["Stolpar", `${(Math.max(1, Math.ceil(G.L / 3.2)) + 1) * (Math.max(1, Math.ceil(G.B / 3.2)) + 1)} st`]];
 };
 if (typeof SM !== "undefined") SM.trapptorn = { group: "Etablering", label: "Trapptorn", color: "#eab308", L: 3.07, B: 1.5, H: 8, icon: "box", calc: trapptornCalc, build: trapptornBuild,
-  fields: [["H", "Höjd", "range", 8, { min: 2, max: 60, step: 0.5, unit: "m", dim: true }], ["L", "Längd", "range", 3.07, { min: 2, max: 6, step: 0.07, unit: "m", dim: true }], ["B", "Bredd (djup)", "range", 1.5, { min: 1.2, max: 3, step: 0.05, unit: "m", dim: true }],
+  fields: [["H", "Höjd", "range", 8, { min: 2, max: 60, step: 0.5, unit: "m", dim: true }], ["L", "Längd", "range", 3.07, { min: 2, max: 20, step: 0.07, unit: "m", dim: true }], ["B", "Bredd (djup)", "range", 1.5, { min: 1, max: 12, step: 0.05, unit: "m", dim: true }],
     ["anslut", "Ansluter mot ställning/hiss", [["Ingen", "Ingen"], ["Vänster", "Vänster"], ["Höger", "Höger"], ["Båda", "Båda"]], "Ingen", { seg: true }], ["anplan", "Anslutningsplan", [["alla", "Alla våningar"], ["var2", "Varannan"], ["topp", "Bara överst"]], "alla"], ["brygga", "Brygga till grannen", "range", 0.4, { min: 0, max: 1.5, step: 0.05, unit: "m" }],
     ["vh", "Våningshöjd", SM_TT_VH, "2"], ["trapptyp", "Upp-/nedgång", ["Trapp", "Stege"], "Trapp", { seg: true }], ["tbr", "Trappbredd", SM_TT_BR, "0.75"], ["skydd", "Skydd", [["Inget", "Inget"], ["Nät", "Nät"], ["Presenning", "Presenning"]], "Nät", { seg: true }],
-    ["ank", "Förankring mot vägg", ["Ja", "Nej"], "Ja", { seg: true }], ["grind", "Grind i entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["skylt", "Skylt vid entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["ljus", "Belysning", ["Ja", "Nej"], "Nej", { seg: true }],
+    ["ank", "Förankring mot vägg", ["Ja", "Nej"], "Ja", { seg: true }], ["avst", "Avstånd till vägg", "range", 0.5, { min: 0.2, max: 3, step: 0.05, unit: "m" }], ["grind", "Grind i entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["skylt", "Skylt vid entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["ljus", "Belysning", ["Ja", "Nej"], "Nej", { seg: true }],
     ["spark", "Sparkplåt", ["Ja", "Nej"], "Ja", { seg: true }], ["diag", "Diagonalstag", ["Ja", "Nej"], "Ja", { seg: true }], ["tak", "Skyddstak överst", ["Inget", "Tak"], "Inget", { seg: true }], ["fot", "Lastfördelande plankor", ["Inget", "Plankor"], "Inget", { seg: true }],
     ...(typeof SM_UTAN_FIELD !== "undefined" ? [["utan", "Ta bort vilplan (våning – t.ex. 3, 2-4)", "text", ""]] : []), ["_calc", "Beräknat", "calc"]],
-  groups: [["Mått", ["H", "L", "B"]], ["Ansluta", ["anslut", "anplan", "brygga"]], ["Alternativ", ["vh", "trapptyp", "tbr", "skydd", "ank", "grind", "skylt", "ljus", "spark", "diag", "tak", "fot", "utan"], "fold"], ["Beräknat", ["_calc"]]] };
+  groups: [["Mått", ["H", "L", "B"]], ["Ansluta", ["anslut", "anplan", "brygga"]], ["Alternativ", ["vh", "trapptyp", "tbr", "skydd", "ank", "avst", "grind", "skylt", "ljus", "spark", "diag", "tak", "fot", "utan"], "fold"], ["Beräknat", ["_calc"]]] };
