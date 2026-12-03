@@ -128,6 +128,7 @@ function l3AnimClass() { const off = (typeof l3moOK === "function" ? !l3moOK() :
 function l3SetPref(k, v) {
   const p = l3Prefs(); p[k] = v; if (l3) l3.prefs = p;
   try { localStorage.setItem(L3_PREFS_KEY, JSON.stringify(p)); } catch (e) { /* privat läge */ }
+  if ((k === "pcEdl" || k === "sceneEdl") && typeof l3EdlBtn === "function") l3EdlBtn();
 }
 
 // ---------------------------------------------------------------------
@@ -376,7 +377,7 @@ function l3Dom() {
       <span class="v3-status" id="v3Status"></span><a class="v3-status-link hidden" id="v3StatusLink" target="_blank" rel="noopener" title="Öppna mappen i Trimble Connect">Öppna i TC ↗</a>
       <label class="v3-chk" title="Objektet ställer sig på ytan under sig när du släpper handtagen"><input type="checkbox" id="v3Snap" ${P.snap ? "checked" : ""} /> Fäst mot ytor</label>
       <select id="v3Step" title="Steg för piltangenterna – och för handtagen medan Skift hålls ned (annars flyttar och vrider de fritt)">${[["0", "fritt"], ["0.1", "0,1 m · 5°"], ["0.5", "0,5 m · 15°"], ["1", "1 m · 45°"]].map(([v, l]) => `<option value="${v}" ${P.step === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <span class="v3-ft-tg"><button type="button" id="v3FtLegend" class="v3-ft-t ${P.legend ? "on" : ""}" aria-pressed="${!!P.legend}" title="Visa/dölj statusförklaringen (antal objekt per status)">Status</button><button type="button" id="v3FtNav" class="v3-ft-t ${P.navHelp !== false ? "on" : ""}" aria-pressed="${P.navHelp !== false}" title="Visa/dölj navigeringshjälpen (musens och tangenternas funktioner)">${typeof L3_NAV_ICO === "string" ? L3_NAV_ICO : ""}Navigering</button></span>
+      <span class="v3-ft-tg"><button type="button" id="v3FtLegend" class="v3-ft-t ${P.legend ? "on" : ""}" aria-pressed="${!!P.legend}" title="Visa/dölj statusförklaringen (antal objekt per status)">Status</button><button type="button" id="v3FtNav" class="v3-ft-t ${P.navHelp !== false ? "on" : ""}" aria-pressed="${P.navHelp !== false}" title="Visa/dölj navigeringshjälpen (musens och tangenternas funktioner)">${typeof L3_NAV_ICO === "string" ? L3_NAV_ICO : ""}Navigering</button><button type="button" id="v3FtEdl" class="v3-ft-t ${typeof l3pcEdlStr === "function" && l3pcEdlStr() > 0 ? "on" : ""}" aria-pressed="${typeof l3pcEdlStr === "function" && l3pcEdlStr() > 0}" title="Slå på/av djupskuggning (Eye-Dome Lighting) – gäller både modell och punktmoln">${typeof L3_EDL_ICO === "string" ? L3_EDL_ICO : ""}Djupskuggning</button></span>
       <label class="v3-date" title="Datum för statusfärgerna (samma som i lägesplanen)">Datum <input type="date" id="v3Date" /></label>
       <span class="v3-dsl" title="Tidsreglage – alltid tillgängligt. ‹ › flyttar en dag."><button type="button" id="v3DPrev" aria-label="Backa en dag">‹</button><input type="range" id="v3DSlider" min="0" max="1" value="0" aria-label="Datum" /><button type="button" id="v3DNext" aria-label="Fram en dag">›</button></span>
       <span class="v3-ft-tg"><button type="button" id="v3FtPlan" class="v3-ft-t on" aria-pressed="true" title="Visa/dölj ritningen (PDF) som mark">Ritning</button></span>
@@ -458,6 +459,7 @@ function l3Dom() {
     $3("v3BgReset").onclick = () => { l3SetPref("bgGrad", null); l3SetPref("bgColor2", null); const g = $3("v3BgGrad"); if (g) g.checked = false; col2(); bg(null); };
   }
   $3("v3FtLegend").onclick = () => legendShow(!l3Prefs().legend);
+  $3("v3FtEdl").onclick = () => { if (typeof l3EdlToggle === "function") l3EdlToggle(); };
   $3("v3FtNav").onclick = () => { l3SetPref("navHelp", l3Prefs().navHelp === false); if (typeof l3NavHelp === "function") l3NavHelp(); };
   const pal = on => { l3SetPref("pal", on); $3("v3Pal").classList.toggle("hidden", !on); $3("v3PalOpen").classList.toggle("hidden", on); $3("v3PalChk").checked = on; setTimeout(() => { l3Resize(); l3Render(); }, 0); };
   $3("v3PalChk").onchange = e => pal(e.target.checked);

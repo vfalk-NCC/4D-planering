@@ -366,6 +366,20 @@ function l3pcPickZ() {
    pixlar som ligger bakom sina grannar. Då får tätt packade punkter konturer och form i stället för en platt färgmatta. Bara när ett moln
    är tänt och styrkan (Djupskuggning i punktmolnspanelen) är över 0; annars ritas scenen direkt som förut. ---- */
 let l3pcE = null;
+/* Snabbknapp längst ned (Victor 2026-12-03): slår djupskuggningen av/på för både modell (sceneEdl) och punktmoln (pcEdl) i ett tryck. Förra styrkan minns och läggs tillbaka. */
+const L3_EDL_ICO = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M12 12v9M12 12 4 7.5M12 12l8-4.5" opacity=".6"/><path d="m12 12 8 4.5v-9z" fill="currentColor" opacity=".25" stroke="none"/></svg>';
+function l3EdlToggle() {
+  const P = l3Prefs(), on = l3pcEdlStr() > 0;
+  if (on) { l3SetPref("edlLastPc", Number(l3pcPref("pcEdl", 60)) || 60); l3SetPref("edlLastScene", Number(P.sceneEdl) || 50); l3SetPref("pcEdl", 0); l3SetPref("sceneEdl", 0); }
+  else { l3SetPref("pcEdl", Number(P.edlLastPc) || 60); l3SetPref("sceneEdl", Number(P.edlLastScene) || 50); }
+  // reglagen i Visa-menyn och punktmolnspanelen följer med
+  const sw = document.getElementById("v3SceneEdl"), rg = document.getElementById("v3SceneEdlR"), row = document.getElementById("v3SceneEdlRow"), v = Number(l3Prefs().sceneEdl) || 0;
+  if (sw) { sw.checked = v > 0; if (rg && v) { rg.value = v; const lbl = document.getElementById("v3SceneEdlV"); if (lbl) lbl.textContent = v + " %"; } if (row) row.classList.toggle("hidden", !(v > 0)); }
+  const pc = document.getElementById("v3PcEdlOn"); if (pc) pc.checked = (Number(l3Prefs().pcEdl) || 0) > 0;
+  l3EdlBtn(); l3Render();
+  if (typeof l3Status === "function") l3Status(l3pcEdlStr() > 0 ? "Djupskuggning på (modell och punktmoln)." : "Djupskuggning av.");
+}
+function l3EdlBtn() { const b = document.getElementById("v3FtEdl"); if (!b) return; const on = l3pcEdlStr() > 0; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
 const l3pcEdlStr = () => Math.max(l3pc.clouds.some(c => c.visible) ? Number(l3pcPref("pcEdl", 60)) || 0 : 0, Number(l3Prefs().sceneEdl) || 0);   // moln tänt: molnets styrka; Djupskuggning i Visa-menyn gäller hela scenen (även utan moln)
 const l3pcEdlOn = () => l3pcEdlStr() > 0;   // alltid på när den är tänd (Victor 2026-10-30: att den släcks under rotation/zoom sinkar grafiken och flimrar)
 function l3pcEdlInit(r) {
