@@ -20,7 +20,8 @@ function trapptornBuild(p, c) {
     grind = smF(p, "grind", "Ja") !== "Nej", diag = smF(p, "diag", "Ja") !== "Nej", spark = smF(p, "spark", "Ja") !== "Nej", fot = smF(p, "fot", "Inget") !== "Inget", skylt = smF(p, "skylt", "Ja") !== "Nej",
     conn = smF(p, "anslut", "Ingen"), cL = conn === "Vänster" || conn === "Båda", cR = conn === "Höger" || conn === "Båda", plan = smF(p, "anplan", "alla"), br = Math.max(0, smN(p, "brygga", 0.4)), off = smDeckOff(p);
   const rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMM), zl = k => k * vh, topRail = H + 1.05;
-  const connAt = (k, right) => (right ? cR : cL) && k >= 1 && (plan === "alla" || (plan === "var2" && k % 2 === 0) || (plan === "topp" && k === nl));
+  const only = String(smF(p, "anvan", "")).trim() ? smDeckOff({ f: { utan: smF(p, "anvan", "") } }) : null;   // valda våningar går före Anslutningsplan
+  const connAt = (k, right) => (right ? cR : cL) && k >= 1 && (only ? only(k, 1) : plan === "alla" || (plan === "var2" && k % 2 === 0) || (plan === "topp" && k === nl));
   const dirRight = k => k % 2 === 0;                                  // flygning k går mot höger (vilplanet ligger i högra änden) – annars mot vänster
   const landRight = k => dirRight(k - 1);                             // vilplanet på nivå k (k ≥ 1) ligger där flygning k-1 slutar
   const fy = k => (k % 2 === 0 ? -1 : 1) * (B / 2 - sw / 2 - 0.035); // flygningens mitt i sidled – växlar sida för varje våning
@@ -99,9 +100,9 @@ const trapptornCalc = p => {
 };
 if (typeof SM !== "undefined") SM.trapptorn = { group: "Etablering", label: "Trapptorn", color: "#eab308", L: 3.07, B: 1.5, H: 8, icon: "box", calc: trapptornCalc, build: trapptornBuild,
   fields: [["H", "Höjd", "range", 8, { min: 2, max: 60, step: 0.5, unit: "m", dim: true }], ["L", "Längd", "range", 3.07, { min: 2, max: 20, step: 0.07, unit: "m", dim: true }], ["B", "Bredd (djup)", "range", 1.5, { min: 1, max: 12, step: 0.05, unit: "m", dim: true }],
-    ["anslut", "Ansluter mot ställning/hiss", [["Ingen", "Ingen"], ["Vänster", "Vänster"], ["Höger", "Höger"], ["Båda", "Båda"]], "Ingen", { seg: true }], ["anplan", "Anslutningsplan", [["alla", "Alla våningar"], ["var2", "Varannan"], ["topp", "Bara överst"]], "alla"], ["brygga", "Brygga till grannen", "range", 0.4, { min: 0, max: 1.5, step: 0.05, unit: "m" }],
+    ["anslut", "Ansluter mot ställning/hiss", [["Ingen", "Ingen"], ["Vänster", "Vänster"], ["Höger", "Höger"], ["Båda", "Båda"]], "Ingen", { seg: true }], ["anplan", "Anslutningsplan", [["alla", "Alla våningar"], ["var2", "Varannan"], ["topp", "Bara överst"]], "alla"], ["anvan", "Brygga på våningar (t.ex. 1, 3, 5-6 – tomt = enligt plan)", "text", ""], ["brygga", "Brygga till grannen", "range", 0.4, { min: 0, max: 1.5, step: 0.05, unit: "m" }],
     ["vh", "Våningshöjd", SM_TT_VH, "2"], ["trapptyp", "Upp-/nedgång", ["Trapp", "Stege"], "Trapp", { seg: true }], ["tbr", "Trappbredd", SM_TT_BR, "0.75"], ["skydd", "Skydd", [["Inget", "Inget"], ["Nät", "Nät"], ["Presenning", "Presenning"]], "Nät", { seg: true }],
     ["ank", "Förankring mot vägg", ["Ja", "Nej"], "Ja", { seg: true }], ["avst", "Avstånd till vägg", "range", 0.5, { min: 0.2, max: 3, step: 0.05, unit: "m" }], ["grind", "Grind i entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["skylt", "Skylt vid entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["ljus", "Belysning", ["Ja", "Nej"], "Nej", { seg: true }],
     ["spark", "Sparkplåt", ["Ja", "Nej"], "Ja", { seg: true }], ["diag", "Diagonalstag", ["Ja", "Nej"], "Ja", { seg: true }], ["tak", "Skyddstak överst", ["Inget", "Tak"], "Inget", { seg: true }], ["fot", "Lastfördelande plankor", ["Inget", "Plankor"], "Inget", { seg: true }],
     ...(typeof SM_UTAN_FIELD !== "undefined" ? [["utan", "Ta bort vilplan (våning – t.ex. 3, 2-4)", "text", ""]] : []), ["_calc", "Beräknat", "calc"]],
-  groups: [["Mått", ["H", "L", "B"]], ["Ansluta", ["anslut", "anplan", "brygga"]], ["Alternativ", ["vh", "trapptyp", "tbr", "skydd", "ank", "avst", "grind", "skylt", "ljus", "spark", "diag", "tak", "fot", "utan"], "fold"], ["Beräknat", ["_calc"]]] };
+  groups: [["Mått", ["H", "L", "B"]], ["Ansluta", ["anslut", "anplan", "anvan", "brygga"]], ["Alternativ", ["vh", "trapptyp", "tbr", "skydd", "ank", "avst", "grind", "skylt", "ljus", "spark", "diag", "tak", "fot", "utan"], "fold"], ["Beräknat", ["_calc"]]] };
