@@ -109,12 +109,13 @@ function smMakeCtx(p, z, col) {
     rect: (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => W(a, b)),
     oct: (r, n = 8, ox = 0, oy = 0) => Array.from({ length: n }, (_, i) => { const t = Math.PI / n + i * 2 * Math.PI / n; return W(ox + r * Math.cos(t), oy + r * Math.sin(t)); }),
     T: (color, o) => { o = o || {}; const k = color + "|" + (o.unlit ? 1 : 0) + "|" + (o.transp || 0) + "|" + (o.role || "") + "|" + (o.shin == null ? "" : o.shin) + "|" + (o.metal == null ? "" : o.metal) + "|" + (o.rough == null ? "" : o.rough) + "|" + (o.deco ? 1 : 0); if (!Ts.has(k)) Ts.set(k, TK.new({ color, ...o })); return Ts.get(k); },
-    box: (color, cx, cy, cz, sx, sy, sz, rot, b, o) => TK.add(ctx.T(color, Math.min(sx, sy, sz) < 0.06 && [sx, sy, sz].sort((a, b) => a - b)[1] < 0.06 ? { ...(o || {}), deco: true } : o), TK.box(sx, sy, sz, b || 0, (o && o.seg) || 2), cx, cy, cz, rot),
+    box: (color, cx, cy, cz, sx, sy, sz, rot, b, o) => TK.add(ctx.T(color, Math.min(sx, sy, sz) < 0.06 && [sx, sy, sz].sort((a, b) => a - b)[1] < 0.06 && !(o && o.noDeco) ? { ...(o || {}), deco: true } : o), TK.box(sx, sy, sz, b || 0, (o && o.seg) || 2), cx, cy, cz, rot),
     cyl: (color, axis, cx, cy, cz, r0, r1, len, seg, rot, o) => TK.add(ctx.T(color, o), TK.cyl(axis, r0, r1, len, seg || 12), cx, cy, cz, rot),
     sph: (color, cx, cy, cz, rx, ry, rz, seg, rings, rot, o) => TK.add(ctx.T(color, o), TK.sphere(rx, ry, rz, seg || 12, rings || 7), cx, cy, cz, rot),
     ecyl: (color, cx, cy, cz, rx0, ry0, rx1, ry1, len, seg, rot, o) => TK.add(ctx.T(color, o), TK.ecyl(rx0, ry0, rx1, ry1, len, seg || 12), cx, cy, cz, rot),
     lathe: (color, profile, cx, cy, cz, seg, rot, o) => TK.add(ctx.T(color, o), TK.lathe(profile, seg || 14), cx, cy, cz, rot),
-    rod: (color, a, b, r0, r1, seg, o) => TK.add(ctx.T(color, Math.max(r0, r1 == null ? r0 : r1) < 0.02 ? { ...(o || {}), deco: true } : o),   // smala stänger blir linjer i Trimble Connect – de följer inte med i IFC
+    rod: (color, a, b, r0, r1, seg, o) => TK.add(ctx.T(color, Math.max(r0, r1 == null ? r0 : r1) < 0.02 && !(o && o.noDeco) ? { ...(o || {}), deco: true } : o),   // noDeco: stänger som är riktiga byggdelar (ställningsrör, räcken) följer med i IFC även när de är smala
+        // smala stänger blir linjer i Trimble Connect – de följer inte med i IFC
       TK.rod(a, b, r0, r1 == null ? r0 : r1, seg || 8), 0, 0, 0),
     prism: (color, poly, z0, z1, o) => TK.add(ctx.T(color, o), TK.prism(poly, z0, z1), 0, 0, 0),
     mesh: (color, pts, faces, o) => { const g = { pts, faces }; if (!(o && o.keep) && TK.volume(g) < 0) g.faces = g.faces.map(f => [f[0], f[2], f[1]]); return TK.add(ctx.T(color, o), g, 0, 0, 0); },   // fri triangelyta (1-baserade hörnnummer)

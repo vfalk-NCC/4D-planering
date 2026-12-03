@@ -2,6 +2,7 @@
    ledade bommar, glas, belysning, kantband. Varje typ har fält (panelen) och en skylt (smCard). Ritning: build(p, c) där c = smMakeCtx i place-smart.js. */
 const SM_KRAN = () => (typeof L3L_MODELS !== "undefined" ? L3L_MODELS.map(m => m.name) : ["Mobilkran 100 t (exempel)"]);
 const SM_ASPH = "#4b5563", SM_STEEL = "#8b95a1", SM_DARK = "#20252b", SM_GLASS = "#1c2b3a", SM_WHITE = "#f1f4f7", SM_YEL = "#facc15", SM_RED = "#dc2626";
+const SMMK = { metal: 0.85, rough: 0.28, shin: 100, noDeco: true };   // som SMM men följer med i IFC-exporten även för smala rör (räcken, stag, spjälor)
 const SMG = { transp: 0.45, shin: 130, metal: 0.5, rough: 0.12 }, SMM = { metal: 0.85, rough: 0.28, shin: 100 }, SMLIT = { unlit: true };
 /* Hjul (axel längs b): däck, fälg, nav och hjulmuttrar. */
 function smWheel(c, x, y, r, w, rim) {
@@ -271,8 +272,8 @@ const SM_UTAN_FIELD = ["utan", "Ta bort plattformar (våning, våning:fack – t
    som man gör när fasaden ligger långt från ställningen. Antal och placering ska alltid avgöras av ställningsentreprenören. */
 function smTie(c, x, yB, z, d, col) {
   const STE = "#6b7280", dd = Math.max(0.2, Math.min(3, d)), r = dd > 1 ? 0.024 : 0.016, back = yB + dd;
-  c.rod(STE, [x, yB, z], [x, back, z], r, r, 8, SMM); c.box("#4b5563", x, yB + 0.02, z, 0.09, 0.05, 0.09, null, 0.006, SMM);                                   // koppling vid stolpen
-  if (dd > 1) { const h = Math.min(0.9, dd * 0.45); c.rod(STE, [x, yB, z - h], [x, back, z], 0.02, 0.02, 8, SMM); c.rod(STE, [x, yB, z + h], [x, back, z], 0.02, 0.02, 8, SMM); c.rod(STE, [x, yB, z - h], [x, yB, z + h], 0.02, 0.02, 8, SMM);
+  c.rod(STE, [x, yB, z], [x, back, z], r, r, 8, SMMK); c.box("#4b5563", x, yB + 0.02, z, 0.09, 0.05, 0.09, null, 0.006, SMM);                                   // koppling vid stolpen
+  if (dd > 1) { const h = Math.min(0.9, dd * 0.45); c.rod(STE, [x, yB, z - h], [x, back, z], 0.02, 0.02, 8, SMMK); c.rod(STE, [x, yB, z + h], [x, back, z], 0.02, 0.02, 8, SMMK); c.rod(STE, [x, yB, z - h], [x, yB, z + h], 0.02, 0.02, 8, SMMK);
     c.box("#4b5563", x, yB + 0.02, z - h, 0.08, 0.05, 0.08, null, 0.006, SMM); c.box("#4b5563", x, yB + 0.02, z + h, 0.08, 0.05, 0.08, null, 0.006, SMM); }
   const w = dd > 1 ? 0.24 : 0.14; c.box("#6b7280", x, back, z, w, 0.012, w, null, 0.003, SMM); c.box("#374151", x, back + 0.008, z, 0.04, 0.012, 0.04, null, 0, SMM);   // väggplatta + bult
 }
@@ -281,7 +282,7 @@ function stallningBuild(p, c) {
   const L = Math.max(2, Number(p.L) || 10), B = Math.max(0.6, Number(p.B) || 0.75), H = Math.max(1.5, Number(p.H) || 10), fack = Math.max(0.7, smN(p, "fack", 2.57)), vh = Math.max(1, smN(p, "vh", 2)), STE = "#c9d0d8", STE2 = "#aeb7c1", DECK = "#b4bcc6", EDGE = "#6b7684", WOOD = "#c9a15f", acc = p.color || "#eab308";
   const nb = Math.max(1, Math.round(L / fack)), bay = L / nb, nl = Math.max(1, Math.round(H / vh)), lh = H / nl, x0 = -L / 2, yF = -B / 2, yB = B / 2, plat = smF(p, "plats", "alla"), skydd = smF(p, "skydd", "Nät"), trapp = smF(p, "trapp", "Ja") !== "Nej", ank = smF(p, "ank", "Ja") !== "Nej";
   const stege = smF(p, "trapptyp", "Trapp") === "Stege", left = smF(p, "tpos", "Höger") === "Vänster", diag = smF(p, "diag", "Ja") !== "Nej", spark = smF(p, "spark", "Ja") !== "Nej", gavel = smF(p, "gavel", "Inget"), tak = smF(p, "tak", "Inget") !== "Inget", fot = smF(p, "fot", "Inget") !== "Inget", hiss = smF(p, "hiss", "Nej") === "Ja", sb = left ? 0 : nb - 1;
-  const offDeck = smDeckOff(p), noRack = smSideRule(smF(p, "utanrack", "")), noSpark = smSideRule(smF(p, "utanspark", "")), noDiag = smSideRule(smF(p, "utandiag", "")), hasDeck = k => k >= 1 && (plat === "alla" || (plat === "var2" && k % 2 === 0) || (plat === "topp" && k === nl)), rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMM), X = i => x0 + i * bay, zl = k => (k === 0 ? 0.2 : k * lh);
+  const offDeck = smDeckOff(p), noRack = smSideRule(smF(p, "utanrack", "")), noSpark = smSideRule(smF(p, "utanspark", "")), noDiag = smSideRule(smF(p, "utandiag", "")), hasDeck = k => k >= 1 && (plat === "alla" || (plat === "var2" && k % 2 === 0) || (plat === "topp" && k === nl)), rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMMK), X = i => x0 + i * bay, zl = k => (k === 0 ? 0.2 : k * lh);
   // trappans sida per flygning: växlar för varje våning så att man går i sicksack
   const sw = Math.min(0.6, B * 0.5 - 0.04), side = k => (k % 2 === 0 ? -1 : 1), sy = k => side(k) * (B / 2 - sw / 2 - 0.03);
   // en platta (däck) med kantprofiler, tre plåtar med slitsar och sparkplåt – ritas som ett helt fack eller en del av det
@@ -289,7 +290,7 @@ function stallningBuild(p, c) {
     c.box(EDGE, cx, ya + 0.025, z + 0.02, w - 0.02, 0.05, 0.08, null, 0.008, SMM); c.box(EDGE, cx, yb - 0.025, z + 0.02, w - 0.02, 0.05, 0.08, null, 0.008, SMM);              // kantprofiler (U-balk)
     for (let r = 0; r < np; r++) { const py = ya + 0.05 + pw * (r + 0.5); c.box(DECK, cx, py, z + 0.045, w - 0.05, pw - 0.012, 0.03, null, 0.006, { metal: 0.7, rough: 0.45 });
       c.box("#8c96a2", cx, py, z + 0.062, w - 0.14, 0.018, 0.006, null, 0, SMM); }                                                                                                    // slits i plåten
-    [0.18, 0.5, 0.82].forEach(t => c.box(EDGE, xa + w * t, cy, z + 0.03, 0.03, wy - 0.06, 0.045, null, 0.004, SMM));                                                                // tvärstöd under plåtarna
+    [0.18, 0.5, 0.82].forEach(t => c.box(EDGE, xa + w * t, cy, z + 0.03, 0.03, wy - 0.06, 0.045, null, 0.004, SMMK));                                                                // tvärstöd under plåtarna
     nDeck++; };
   let nStd = 0, nLed = 0, nDeck = 0;
   // stolpar med fotplatta, ställbar fot och rosett vid varje våning

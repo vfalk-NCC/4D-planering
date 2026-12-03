@@ -20,7 +20,7 @@ function trapptornBuild(p, c) {
   const stege = smF(p, "trapptyp", "Trapp") === "Stege", skydd = smF(p, "skydd", "Nät"), ank = smF(p, "ank", "Ja") !== "Nej", tak = smF(p, "tak", "Inget") !== "Inget", ljus = smF(p, "ljus", "Nej") === "Ja",
     grind = smF(p, "grind", "Ja") !== "Nej", diag = smF(p, "diag", "Ja") !== "Nej", spark = smF(p, "spark", "Ja") !== "Nej", fot = smF(p, "fot", "Inget") !== "Inget", skylt = smF(p, "skylt", "Ja") !== "Nej",
     conn = smF(p, "anslut", "Ingen"), cL = conn === "Vänster" || conn === "Båda", cR = conn === "Höger" || conn === "Båda", plan = smF(p, "anplan", "alla"), br = Math.max(0, smN(p, "brygga", 0.4)), off = smDeckOff(p), noRack = smSideRule(smF(p, "utanrack", "")), noSpark = smSideRule(smF(p, "utanspark", "")), noDiag = smSideRule(smF(p, "utandiag", ""));
-  const rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMM), zl = k => k * vh, topRail = H + 1.05;
+  const rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMMK), zl = k => k * vh, topRail = H + 1.05;
   // Brygga på valda våningar och sida: "5" = enligt Ansluter mot, "5V"/"5H" = våning 5 åt vänster/höger, "3-4H" = intervall. Tomt = enligt Anslutningsplan.
   const rules = String(smF(p, "anvan", "")).trim().split(/[,;\s]+/).filter(Boolean).map(t => { const m = t.match(/^(\d+)(?:[-–](\d+))?([vVhH])?(?:[=:](\d+(?:[.,]\d+)?))?$/); if (!m) return null; const a0 = +m[1], b0 = m[2] ? +m[2] : a0; return { lo: Math.min(a0, b0), hi: Math.max(a0, b0), side: m[3] ? m[3].toUpperCase() : null, len: m[4] ? parseFloat(m[4].replace(",", ".")) : null }; }).filter(Boolean);
   const connAt = (k, right) => { if (k < 1) return false; if (rules.length) return rules.some(r => k >= r.lo && k <= r.hi && (r.side ? (r.side === "H") === right : (right ? cR : cL))); return (right ? cR : cL) && (plan === "alla" || (plan === "var2" && k % 2 === 0) || (plan === "topp" && k === nl)); };
@@ -44,7 +44,7 @@ function trapptornBuild(p, c) {
   const deck = (xa, xb, z) => { const cx = (xa + xb) / 2, w = xb - xa, np = Math.max(1, Math.round((B - 0.1) / 0.32)), pw = (B - 0.1) / np;
     c.box(EDGE, cx, yF + 0.025, z + 0.02, w - 0.02, 0.05, 0.08, null, 0.008, SMM); c.box(EDGE, cx, yB - 0.025, z + 0.02, w - 0.02, 0.05, 0.08, null, 0.008, SMM);
     for (let r = 0; r < np; r++) { const py = yF + 0.05 + pw * (r + 0.5); c.box(DECK, cx, py, z + 0.045, w - 0.05, pw - 0.012, 0.03, null, 0.006, { metal: 0.7, rough: 0.45 }); c.box("#8c96a2", cx, py, z + 0.062, Math.max(0.1, w - 0.14), 0.018, 0.006, null, 0, SMM); }
-    [0.2, 0.5, 0.8].forEach(t => c.box(EDGE, xa + w * t, 0, z + 0.03, 0.03, B - 0.06, 0.045, null, 0.004, SMM)); nDeck++; };
+    [0.2, 0.5, 0.8].forEach(t => c.box(EDGE, xa + w * t, 0, z + 0.03, 0.03, B - 0.06, 0.045, null, 0.004, SMMK)); nDeck++; };
   for (let k = 1; k <= nl; k++) for (const right of [true, false]) {
     const lands = landRight(k) === right, open = connAt(k, right); if (!lands && !open) continue;     // vilplan där flygningen slutar – plus ett tillträdesplan där en brygga ska ut åt andra hållet
     const z = zl(k), xa = right ? x1 - land : x0, xb = right ? x1 : x0 + land; if (off(k, 1)) continue;
