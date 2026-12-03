@@ -81,7 +81,7 @@ function l3PalItems(t) {
     if (/^[⋯＋]$/.test(txt) || b.classList.contains("v3-ldd-b") || b.hasAttribute("data-pc-more")) return;
     const label = cut(tl || txt); if (label) items.push([label, () => b.click(), { danger: /ta bort|radera/i.test(label) || b.classList.contains("v3-lr-del") }]);
   });
-  if (pick) items.unshift(["Markera i modellen", () => pick.click()]);
+  if (pick) items.unshift(["Markera hela modellen", () => pick.click()]);
   if (pid) { items.push(null, ["Zooma till molnet", () => l3pcZoom(pid)], ["Visa bara detta moln", () => l3pcSolo(pid), { disabled: l3pc.clouds.length < 2 }], ["Justera höjd…", () => l3pcSetDz(pid)]); }
   if (!items.length) return null;
   return { title: name ? cut(name.textContent) : "", items };

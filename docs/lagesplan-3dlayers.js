@@ -63,6 +63,20 @@ function l3lMaster(kind, on) {
   l3Render(); l3LayersRender();
 }
 /* Klick på en modells namn: markera den och låt dess objekt glöda i blått (puls och sedan ett svagt sken) tills man väljer något annat. */
+/* Markera hela IFC-modellen som en markering (Victor 2026-12-03): egenskaper, Flytta/Vrid, Kopiera, Dölj … gäller då hela modellen i ett stycke. Tryck igen släpper markeringen. */
+async function l3lSelectModel(id) {
+  const m = l3b && l3b.models.find(x => x.id === id); if (!m) return;
+  if (l3lay.glow) l3lGlow(null);
+  const all = []; m.meshes.forEach(mesh => { const u = mesh.userData.l3b; if (u) u.ranges.forEach((r, ri) => all.push({ mesh, ri })); });
+  const live = all.filter(e => !l3bsDead(e.mesh, e.ri));
+  if (!live.length) { l3Status(`${m.name || "Modellen"} har inga synliga delar att markera (tänd den först).`); return; }
+  const same = l3bs.sel.length === live.length && live.every((e, i) => l3bs.sel[i] && l3bs.sel[i].mesh === e.mesh && l3bs.sel[i].ri === e.ri);
+  if (same) { l3bsClear(); l3Status(`${m.name || "Modellen"} avmarkerades.`); return; }
+  if (live.length > 6000 && !(await uiConfirm(`${m.name || "Modellen"} har ${live.length.toLocaleString("sv-SE")} delar. Att markera alla kan gå trögt. Markera ändå?`, { ok: "Markera hela modellen" }))) return;
+  if (typeof l3SelectIds === "function" && l3.sel && l3.sel.size) l3SelectIds([]);
+  l3bsSet(live);
+  l3Status(`✓ Hela ${m.name || "modellen"} är markerad (${live.length.toLocaleString("sv-SE")} delar) – egenskaper och Flytta/Vrid i panelen till höger gäller hela modellen.`);
+}
 function l3lGlow(id) {
   if (!l3b) return; const off = !id || l3lay.glow === id; l3lay.glow = off ? null : id; cancelAnimationFrame(l3lay.glowRaf || 0);
   const mats = []; l3b.models.forEach(m => m.meshes.forEach(x => { const mt = x.material; if (!mt || !mt.emissive) return; const on = !off && m.id === id; mt.emissive.set(on ? 0x2f7bff : 0x000000); mt.emissiveIntensity = on ? 0.3 : 0; if (on) mats.push(mt); (x.userData.l3b && x.userData.l3b.ghosts || []).forEach(g => { if (g.material && g.material.emissive) { g.material.emissive.set(on ? 0x2f7bff : 0); g.material.emissiveIntensity = on ? 0.3 : 0; } }); }));
@@ -211,7 +225,7 @@ function l3LayersRender() {
     const c = new Set(l3Prefs().layClosed || []); if (c.has(id)) c.delete(id); else c.add(id); l3SetPref("layClosed", [...c]); l3LayersRender();
   }; });
   host.querySelectorAll("[data-lsw]").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => l3lMaster(c.dataset.lsw, c.checked); });
-  host.querySelectorAll("[data-l3l-model]").forEach(b => { const n = b.closest(".v3-lr") && b.closest(".v3-lr").querySelector(".v3-lr-n"); if (n) { n.classList.add("v3-lr-pick2"); n.onclick = () => l3lGlow(b.dataset.l3lModel); b.closest(".v3-lr").classList.toggle("glow", l3lay.glow === b.dataset.l3lModel); } });
+  host.querySelectorAll("[data-l3l-model]").forEach(b => { const n = b.closest(".v3-lr") && b.closest(".v3-lr").querySelector(".v3-lr-n"); if (n) { n.classList.add("v3-lr-pick2"); n.onclick = () => l3lSelectModel(b.dataset.l3lModel); b.closest(".v3-lr").classList.toggle("glow", l3lay.glow === b.dataset.l3lModel); } });
   host.querySelectorAll("[data-pcfile2]").forEach(b => { b.onclick = () => { if (typeof l3pcFromFile === "function") l3pcFromFile(); }; });
   host.querySelectorAll("[data-lsub-t]").forEach(b => { b.onclick = () => { const c = new Set(l3Prefs().layClosed || []), k = "sub:" + b.dataset.lsubT; if (c.has(k)) c.delete(k); else c.add(k); l3SetPref("layClosed", [...c]); l3LayersRender(); }; });
   { const b = host.querySelector("#v3IfcLocal"); if (b) b.onclick = () => { if (typeof lokalFilVal === "function") lokalFilVal(".ifc,.ifczip", true, f => lokalFilOppna(f)); }; }
