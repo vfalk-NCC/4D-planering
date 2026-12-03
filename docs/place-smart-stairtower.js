@@ -18,7 +18,7 @@ function trapptornBuild(p, c) {
   const STE = "#c9d0d8", STE2 = "#aeb7c1", DECK = "#b4bcc6", EDGE = "#6b7684", WOOD = "#c9a15f", acc = p.color || "#eab308", DK = "#334155";
   const stege = smF(p, "trapptyp", "Trapp") === "Stege", skydd = smF(p, "skydd", "Nät"), ank = smF(p, "ank", "Ja") !== "Nej", tak = smF(p, "tak", "Inget") !== "Inget", ljus = smF(p, "ljus", "Nej") === "Ja",
     grind = smF(p, "grind", "Ja") !== "Nej", diag = smF(p, "diag", "Ja") !== "Nej", spark = smF(p, "spark", "Ja") !== "Nej", fot = smF(p, "fot", "Inget") !== "Inget", skylt = smF(p, "skylt", "Ja") !== "Nej",
-    conn = smF(p, "anslut", "Ingen"), cL = conn === "Vänster" || conn === "Båda", cR = conn === "Höger" || conn === "Båda", plan = smF(p, "anplan", "alla"), br = Math.max(0, smN(p, "brygga", 0.4)), off = smDeckOff(p);
+    conn = smF(p, "anslut", "Ingen"), cL = conn === "Vänster" || conn === "Båda", cR = conn === "Höger" || conn === "Båda", plan = smF(p, "anplan", "alla"), br = Math.max(0, smN(p, "brygga", 0.4)), off = smDeckOff(p), noRack = smSideRule(smF(p, "utanrack", "")), noSpark = smSideRule(smF(p, "utanspark", "")), noDiag = smSideRule(smF(p, "utandiag", ""));
   const rod = (a, b, r, col) => c.rod(col || STE, a, b, r, r, 6, SMM), zl = k => k * vh, topRail = H + 1.05;
   // Brygga på valda våningar och sida: "5" = enligt Ansluter mot, "5V"/"5H" = våning 5 åt vänster/höger, "3-4H" = intervall. Tomt = enligt Anslutningsplan.
   const rules = String(smF(p, "anvan", "")).trim().split(/[,;\s]+/).filter(Boolean).map(t => { const m = t.match(/^(\d+)(?:[-–](\d+))?([vVhH])?$/); if (!m) return null; const a0 = +m[1], b0 = m[2] ? +m[2] : a0; return { lo: Math.min(a0, b0), hi: Math.max(a0, b0), side: m[3] ? m[3].toUpperCase() : null }; }).filter(Boolean);
@@ -47,13 +47,13 @@ function trapptornBuild(p, c) {
     const lands = landRight(k) === right, open = connAt(k, right); if (!lands && !open) continue;     // vilplan där flygningen slutar – plus ett tillträdesplan där en brygga ska ut åt andra hållet
     const z = zl(k), xa = right ? x1 - land : x0, xb = right ? x1 : x0 + land; if (off(k, 1)) continue;
     deck(xa, xb, z);
-    if (spark) { c.box(WOOD, (xa + xb) / 2, yF - 0.01, z + 0.16, land - 0.04, 0.025, 0.15, null, 0.004, { rough: 0.9 }); c.box(WOOD, (xa + xb) / 2, yB + 0.01, z + 0.16, land - 0.04, 0.025, 0.15, null, 0.004, { rough: 0.9 }); }
+    if (spark) { if (!noSpark(k, "F")) c.box(WOOD, (xa + xb) / 2, yF - 0.01, z + 0.16, land - 0.04, 0.025, 0.15, null, 0.004, { rough: 0.9 }); if (!noSpark(k, "B")) c.box(WOOD, (xa + xb) / 2, yB + 0.01, z + 0.16, land - 0.04, 0.025, 0.15, null, 0.004, { rough: 0.9 }); }
     // räcken runt planet: långsidor, ändkant (öppen där en brygga finns) och kanten mot trapphålet (öppen där nästa flygning börjar)
     const xe = right ? x1 : x0, xi = right ? x1 - land : x0 + land, nextSide = fy(k);
     [0.5, 1.0].forEach((h, hi) => { const col = hi ? acc : STE;
-      rod([xa, yF, z + h], [xb, yF, z + h], 0.02, col); rod([xa, yB, z + h], [xb, yB, z + h], 0.02, col);
-      if (!open) rod([xe, yF, z + h], [xe, yB, z + h], 0.02, col);
-      const ya = lands && nextSide < 0 ? yF + sw + 0.07 : yF, yb = lands && nextSide > 0 ? yB - sw - 0.07 : yB; rod([xi, ya, z + h], [xi, yb, z + h], 0.02, col); });
+      if (!noRack(k, "F")) rod([xa, yF, z + h], [xb, yF, z + h], 0.02, col); if (!noRack(k, "B")) rod([xa, yB, z + h], [xb, yB, z + h], 0.02, col);
+      if (!open && !noRack(k, right ? "H" : "V")) rod([xe, yF, z + h], [xe, yB, z + h], 0.02, col);
+      const ya = lands && nextSide < 0 ? yF + sw + 0.07 : yF, yb = lands && nextSide > 0 ? yB - sw - 0.07 : yB; if (!noRack(k, "I")) rod([xi, ya, z + h], [xi, yb, z + h], 0.02, col); });
   }
   // trappflygningarna (sicksack) – eller stege
   for (let k = 0; k < nl; k++) {
@@ -72,13 +72,13 @@ function trapptornBuild(p, c) {
     c.box("#334155", X[0], yy, z0 + 0.012, 0.08, sw, 0.024, null, 0.004, SMM);                                           // fot på första steget
   }
   // diagonalstag: baksidan och ändarna (framsidan hålls fri så att trappan syns), inte där en anslutning finns
-  if (diag) for (let k = 0; k < nl; k++) { const z0 = zl(k), z1 = zl(k + 1), a = k % 2 === 0;
+  if (diag) for (let k = 0; k < nl; k++) { if (noDiag(k + 1, "D")) continue; const z0 = zl(k), z1 = zl(k + 1), a = k % 2 === 0;
     for (let i = 0; i + 1 < xs.length; i++) rod([a ? xs[i] : xs[i + 1], yB, z0], [a ? xs[i + 1] : xs[i], yB, z1], 0.014, STE2);
     if (!(cL && connAt(k + 1, false))) rod([x0, a ? yF : yB, z0], [x0, a ? yB : yF, z1], 0.014, STE2);
     if (!(cR && connAt(k + 1, true))) rod([x1, a ? yB : yF, z0], [x1, a ? yF : yB, z1], 0.014, STE2); }
   // översta räcket runt hela tornet (skyddar trapphålet)
-  { const z = H; [0.5, 1.0].forEach((h, hi) => { const col = hi ? acc : STE; for (let i = 0; i + 1 < xs.length; i++) [yF, yB].forEach(y => { if (!(off(nl, 1) && ((landRight(nl) && xs[i] >= x1 - land) || (!landRight(nl) && xs[i + 1] <= x0 + land)))) rod([xs[i], y, z + h], [xs[i + 1], y, z + h], 0.02, col); });
-    if (!connAt(nl, false) || landRight(nl)) rod([x0, yF, z + h], [x0, yB, z + h], 0.02, col); if (!connAt(nl, true) || !landRight(nl)) rod([x1, yF, z + h], [x1, yB, z + h], 0.02, col); }); }
+  { const z = H; [0.5, 1.0].forEach((h, hi) => { const col = hi ? acc : STE; for (let i = 0; i + 1 < xs.length; i++) [yF, yB].forEach(y => { if (noRack(nl, y === yF ? "F" : "B")) return; if (!(off(nl, 1) && ((landRight(nl) && xs[i] >= x1 - land) || (!landRight(nl) && xs[i + 1] <= x0 + land)))) rod([xs[i], y, z + h], [xs[i + 1], y, z + h], 0.02, col); });
+    if ((!connAt(nl, false) || landRight(nl)) && !noRack(nl, "V")) rod([x0, yF, z + h], [x0, yB, z + h], 0.02, col); if ((!connAt(nl, true) || !landRight(nl)) && !noRack(nl, "H")) rod([x1, yF, z + h], [x1, yB, z + h], 0.02, col); }); }
   // anslutningsbryggor + kopplingar mot ställning eller hiss
   [[true, x1, 1], [false, x0, -1]].forEach(([right, xe, sg]) => { for (let k = 1; k <= nl; k++) { if (!connAt(k, right)) continue; const z = zl(k);
     [yF + 0.12, yB - 0.12].forEach(y => { rod([xe, y, z + 0.04], [xe + sg * (br + 0.12), y, z + 0.04], 0.022, EDGE); c.box("#6b7280", xe + sg * (br + 0.12), y, z + 0.04, 0.06, 0.09, 0.09, null, 0.004, SMM); });   // koppling mot grannen
@@ -107,5 +107,5 @@ if (typeof SM !== "undefined") SM.trapptorn = { group: "Etablering", label: "Tra
     ["vh", "Våningshöjd", "range", 2, { min: 1, max: 4, step: 0.01, unit: "m" }], ["trapptyp", "Upp-/nedgång", ["Trapp", "Stege"], "Trapp", { seg: true }], ["tbr", "Trappbredd", SM_TT_BR, "0.75"], ["skydd", "Skydd", [["Inget", "Inget"], ["Nät", "Nät"], ["Presenning", "Presenning"]], "Nät", { seg: true }],
     ["ank", "Förankring mot vägg", ["Ja", "Nej"], "Ja", { seg: true }], ["avst", "Avstånd till vägg", "range", 0.5, { min: 0.2, max: 3, step: 0.05, unit: "m" }], ["grind", "Grind i entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["skylt", "Skylt vid entrén", ["Ja", "Nej"], "Ja", { seg: true }], ["ljus", "Belysning", ["Ja", "Nej"], "Nej", { seg: true }],
     ["spark", "Sparkplåt", ["Ja", "Nej"], "Ja", { seg: true }], ["diag", "Diagonalstag", ["Ja", "Nej"], "Ja", { seg: true }], ["tak", "Skyddstak överst", ["Inget", "Tak"], "Inget", { seg: true }], ["fot", "Lastfördelande plankor", ["Inget", "Plankor"], "Inget", { seg: true }],
-    ...(typeof SM_UTAN_FIELD !== "undefined" ? [["utan", "Ta bort vilplan (våning – t.ex. 3, 2-4)", "text", ""]] : []), ["_calc", "Beräknat", "calc"]],
-  groups: [["Mått", ["H", "L", "B"]], ["Ansluta", ["entre", "anslut", "anplan", "anvan", "brygga"]], ["Alternativ", ["vh", "trapptyp", "tbr", "skydd", "ank", "avst", "grind", "skylt", "ljus", "spark", "diag", "tak", "fot", "utan"], "fold"], ["Beräknat", ["_calc"]]] };
+    ...(typeof SM_UTAN_FIELD !== "undefined" ? [["utan", "Ta bort vilplan (våning – t.ex. 3, 2-4)", "text", ""], ...SM_UTAN_EXTRA("F B V H I")] : []), ["_calc", "Beräknat", "calc"]],
+  groups: [["Mått", ["H", "L", "B"]], ["Ansluta", ["entre", "anslut", "anplan", "anvan", "brygga"]], ["Alternativ", ["vh", "trapptyp", "tbr", "skydd", "ank", "avst", "grind", "skylt", "ljus", "spark", "diag", "tak", "fot", "utan", ...(typeof SM_UTAN_KEYS !== "undefined" ? SM_UTAN_KEYS : [])], "fold"], ["Beräknat", ["_calc"]]] };
