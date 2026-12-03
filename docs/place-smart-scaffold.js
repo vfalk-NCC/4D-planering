@@ -35,7 +35,8 @@ function stallningFriBuild(p, c) {
   let nStd = 0, nDeck = 0, nLed = 0, nStd2 = 0;
   const topRail = top + 1.05;
   // stolpar: fotplatta + ställbar fot på markhöjden, rör upp till räckeshöjd, rosetter vid varje nivå som ligger över marken
-  st.forEach(q => [[q.x, q.y, q.zi], [q.ox, q.oy, q.zo]].forEach(([x, y, g]) => { if (topRail <= g + 0.3) return; nStd++; c.rod(STE, [x, y, g + 0.1], [x, y, topRail], 0.024, 0.024, 6, SMM); c.box("#6b7280", x, y, g + 0.005, 0.16, 0.16, 0.01, null, 0, SMM); c.cyl("#dc2626", "z", x, y, g + 0.06, 0.018, 0.018, 0.12, 8, null, SMM);
+  const nm = Math.max(0, Math.ceil(B / 3.2) - 1), midOf = (q, t) => [q.x + (q.ox - q.x) * t, q.y + (q.oy - q.y) * t, q.zi + (q.zo - q.zi) * t];   // mellanrader när bredden är stor
+  st.forEach(q => [[q.x, q.y, q.zi], [q.ox, q.oy, q.zo], ...Array.from({ length: nm }, (_, i) => midOf(q, (i + 1) / (nm + 1)))].forEach(([x, y, g]) => { if (topRail <= g + 0.3) return; nStd++; c.rod(STE, [x, y, g + 0.1], [x, y, topRail], 0.024, 0.024, 6, SMM); c.box("#6b7280", x, y, g + 0.005, 0.16, 0.16, 0.01, null, 0, SMM); c.cyl("#dc2626", "z", x, y, g + 0.06, 0.018, 0.018, 0.12, 8, null, SMM);
     lev.forEach(z => { if (z > g + 0.25) c.cyl("#9aa4b0", "z", x, y, z, 0.058, 0.058, 0.01, 8, null, SMM); }); }));
   for (let j = 0; j < nb; j++) {
     const A0 = st[j], B0 = st[j + 1], a = A0, b = B0, ang = Math.atan2(b.y - a.y, b.x - a.x), len = Math.hypot(b.x - a.x, b.y - a.y), gA = Math.max(a.zi, b.zi, a.zo, b.zo), gI = Math.min(a.zi, b.zi), gO = Math.min(a.zo, b.zo);
@@ -43,6 +44,7 @@ function stallningFriBuild(p, c) {
     lev.forEach((z, k) => {
       if (z > Math.max(a.zi, b.zi) + 0.25) { rod([a.x, a.y, z], [b.x, b.y, z], 0.02); nLed++; }   // stänger/plattformar bara mellan två stolpar som står under nivån – inget svävar
       if (z > Math.max(a.zo, b.zo) + 0.25) { rod([a.ox, a.oy, z], [b.ox, b.oy, z], 0.02); nLed++; }
+      for (let m = 1; m <= nm; m++) { const t = m / (nm + 1), pa = midOf(a, t), pb = midOf(b, t); if (z > Math.max(pa[2], pb[2]) + 0.25) rod([pa[0], pa[1], z], [pb[0], pb[1], z], 0.02); }   // regel i mellanraderna
       if (j === nb - 1 && z > b.zi + 0.25 && z > b.zo + 0.25) rod([b.x, b.y, z], [b.ox, b.oy, z], 0.02, STE2);
       if (j === 0 && z > a.zi + 0.25 && z > a.zo + 0.25) rod([a.x, a.y, z], [a.ox, a.oy, z], 0.02, STE2);
       const e0 = Math.max(a.zi, a.zo) + 0.25 - z, e1 = Math.max(b.zi, b.zo) + 0.25 - z; let t0 = 0, t1 = 1;   // plattformen ritas bara där marken ligger under nivån (kapas vid markens skärning, annars svävar den utan stolpar)
@@ -96,7 +98,7 @@ function stallningFriMirror(p) {
   return `Ställningen står nu på ${p.f.sida.toLowerCase()} sida om linjen${n ? " (markhöjden vid yttre raden hämtad ur punktmolnet)" : ""}.`;
 }
 if (typeof SM !== "undefined") SM.stallningfri = { group: "Etablering", label: "Ställning (följer berget)", color: "#eab308", path: true, H: 6, B: 0.75, icon: "box", calc: stallningFriCalc, build: stallningFriBuild,
-  fields: [["H", "Höjd över högsta marken", "range", 6, { min: -10, max: 20, step: 0.5, unit: "m", dim: true }], ["B", "Bredd (djup)", "range", 0.75, { min: 0.6, max: 2, step: 0.05, unit: "m", dim: true }], ["sida", "Ställningen står", ["Vänster", "Höger"], "Vänster", { seg: true }], ["spegla", "Spegelvänd (andra sidan av linjen)", "action", "", { tip: "Flyttar ställningen till andra sidan av den klickade linjen" }], ["folj", "Följ markytan (punktmoln)", ["Ja", "Nej"], "Ja", { seg: true }],
-    ["fack", "Fackbredd", SM_SCF_FACK, "2.57"], ["vh", "Våningshöjd", SM_SCF_VH, "2"], ["skydd", "Skydd", ["Nät", "Inget"], "Nät", { seg: true }], ["stege", "Stege", ["Ja", "Nej"], "Ja", { seg: true }], ["diag", "Diagonalstag", ["Ja", "Nej"], "Ja", { seg: true }], ["spark", "Sparkplåt", ["Ja", "Nej"], "Ja", { seg: true }], ...(typeof SM_UTAN_FIELD !== "undefined" ? [SM_UTAN_FIELD] : []), ["_calc", "Beräknat", "calc"]],
+  fields: [["H", "Höjd över högsta marken", "range", 6, { min: -10, max: 20, step: 0.5, unit: "m", dim: true }], ["B", "Bredd (djup)", "range", 0.75, { min: 0.6, max: 12, step: 0.05, unit: "m", dim: true }], ["sida", "Ställningen står", ["Vänster", "Höger"], "Vänster", { seg: true }], ["spegla", "Spegelvänd (andra sidan av linjen)", "action", "", { tip: "Flyttar ställningen till andra sidan av den klickade linjen" }], ["folj", "Följ markytan (punktmoln)", ["Ja", "Nej"], "Ja", { seg: true }],
+    ["fack", "Fackbredd", SM_SCF_FACK, "2.57"], ["vh", "Våningshöjd", "range", 2, { min: 1, max: 4, step: 0.01, unit: "m" }], ["skydd", "Skydd", ["Nät", "Inget"], "Nät", { seg: true }], ["stege", "Stege", ["Ja", "Nej"], "Ja", { seg: true }], ["diag", "Diagonalstag", ["Ja", "Nej"], "Ja", { seg: true }], ["spark", "Sparkplåt", ["Ja", "Nej"], "Ja", { seg: true }], ...(typeof SM_UTAN_FIELD !== "undefined" ? [SM_UTAN_FIELD] : []), ["_calc", "Beräknat", "calc"]],
   act: { spegla: stallningFriMirror },
   groups: [["Mått", ["H", "B", "sida", "spegla", "folj"]], ["Alternativ", ["fack", "vh", "skydd", "stege", "diag", "spark", "utan"], "fold"], ["Beräknat", ["_calc"]]] };

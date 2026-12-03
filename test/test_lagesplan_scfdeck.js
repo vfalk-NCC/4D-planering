@@ -34,6 +34,13 @@ const PORT = 9096;
       return { none: cnt({ anslut: 'Höger', brygga: '0.6' }), sel: cnt({ anslut: 'Höger', brygga: '0.6', anvan: '2' }), sel2: cnt({ anslut: 'Höger', brygga: '0.6', anvan: '1, 3-4' }), no: cnt({ brygga: '0.6', anvan: '2' }) }; });
     if (!(V.sel === 1 && V.sel2 === 3 && V.none === 4 && V.no === 0)) fail('Brygga på valda våningar: ' + JSON.stringify(V));
     console.log('OK: brygga på valda våningar', JSON.stringify(V));
+    const Q = await page.evaluate(() => { const r = (k, n) => SM[k].fields.find(f => f[0] === n);
+      const cnt = (b, p) => { let rods = 0; const c = new Proxy({ z: 0 }, { get: (t, k) => k in t ? t[k] : (...a) => { if (k === 'rod') rods++; return null; } }); b(p, c); return rods; };
+      const w = (b, B) => cnt(b, { L: 10, B, H: 8, f: {}, pts: [[0, 0, 0, 0], [8, 0, 0, 0], [16, 0, 0, 0]], x: 0, y: 0, dz: 0 });
+      return { t: r('trapptorn', 'vh')[2], s: r('stallning', 'vh')[2], f: r('stallningfri', 'vh')[2], smax: r('stallningfri', 'B')[4].max, nmax: r('stallning', 'B')[4].max,
+        g: [trapptornGeo({ H: 8, f: { vh: '2.37' } }).vh, trapptornGeo({ H: 8, f: { vh: '1.13' } }).vh], wide: w(stallningFriBuild, 8) > w(stallningFriBuild, 0.75) * 1.15 }; });
+    if (Q.t !== 'range' || Q.s !== 'range' || Q.f !== 'range' || Q.smax !== 12 || Q.nmax !== 12 || Q.g[0] !== 2.37 || Q.g[1] !== 1.13 || !Q.wide) fail('Steglös våningshöjd och bredare ställning: ' + JSON.stringify(Q));
+    console.log('OK: våningshöjd steglös (1–4 m) och ställning upp till 12 m bred', JSON.stringify(Q));
     if (!(T.s15.rods > T.s05.rods && T.s15.far > 0 && T.s05.far === 0 && T.t2.rods > T.t05.rods && T.t2.far > 0)) fail('Avstånd till vägg: ' + JSON.stringify(T));
     console.log('OK: förankring på valt avstånd – långt avstånd får triangelstag', JSON.stringify(T));
     const ok = (c, m) => { if (!c) fail(m + ' ' + JSON.stringify(R)); };
