@@ -36,7 +36,7 @@ function stallningFriBuild(p, c) {
   const topRail = top + 1.05;
   // stolpar: fotplatta + ställbar fot på markhöjden, rör upp till räckeshöjd, rosetter vid varje nivå som ligger över marken
   const nm = Math.max(0, Math.ceil(B / 3.2) - 1), midOf = (q, t) => [q.x + (q.ox - q.x) * t, q.y + (q.oy - q.y) * t, q.zi + (q.zo - q.zi) * t];   // mellanrader när bredden är stor
-  st.forEach(q => [[q.x, q.y, q.zi], [q.ox, q.oy, q.zo], ...Array.from({ length: nm }, (_, i) => midOf(q, (i + 1) / (nm + 1)))].forEach(([x, y, g]) => { if (topRail <= g + 0.3) return; nStd++; c.rod(STE, [x, y, g + 0.1], [x, y, topRail], 0.024, 0.024, 6, SMM); c.box("#6b7280", x, y, g + 0.005, 0.16, 0.16, 0.01, null, 0, SMM); c.cyl("#dc2626", "z", x, y, g + 0.06, 0.018, 0.018, 0.12, 8, null, SMM);
+  st.forEach(q => [[q.x, q.y, q.zi], [q.ox, q.oy, q.zo], ...Array.from({ length: nm }, (_, i) => [...midOf(q, (i + 1) / (nm + 1)), true])].forEach(([x, y, g, mid]) => { if (topRail <= g + 0.3) return; nStd++; c.rod(STE, [x, y, g + 0.1], [x, y, mid ? Math.max(g + 0.2, top) : topRail], 0.024, 0.024, 6, SMM);   // mellanrader slutar vid översta plattformen (ingen stolpe ska sticka upp mitt på planet) c.box("#6b7280", x, y, g + 0.005, 0.16, 0.16, 0.01, null, 0, SMM); c.cyl("#dc2626", "z", x, y, g + 0.06, 0.018, 0.018, 0.12, 8, null, SMM);
     lev.forEach(z => { if (z > g + 0.25) c.cyl("#9aa4b0", "z", x, y, z, 0.058, 0.058, 0.01, 8, null, SMM); }); }));
   for (let j = 0; j < nb; j++) {
     const A0 = st[j], B0 = st[j + 1], a = A0, b = B0, ang = Math.atan2(b.y - a.y, b.x - a.x), len = Math.hypot(b.x - a.x, b.y - a.y), gA = Math.max(a.zi, b.zi, a.zo, b.zo), gI = Math.min(a.zi, b.zi), gO = Math.min(a.zo, b.zo);

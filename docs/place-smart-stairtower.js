@@ -32,7 +32,7 @@ function trapptornBuild(p, c) {
   // stolpar: fyra hörn (och mellanstolpar om längden kräver det) med fotplatta, ställbar fot och rosett vid varje nivå
   const xs = [x0]; { const m = Math.max(1, Math.ceil(L / 3.2)); for (let i = 1; i < m; i++) xs.push(x0 + L * i / m); xs.push(x1); }
   const ys = [yF]; { const m = Math.max(1, Math.ceil(B / 3.2)); for (let i = 1; i < m; i++) ys.push(yF + B * i / m); ys.push(yB); }
-  xs.forEach(x => ys.forEach(y => { nStd++; c.rod(STE, [x, y, 0.1], [x, y, topRail + (tak ? 0.12 : 0)], 0.024, 0.024, 8, SMM);
+  xs.forEach(x => ys.forEach(y => { nStd++; c.rod(STE, [x, y, 0.1], [x, y, (y === yF || y === yB) ? topRail + (tak ? 0.12 : 0) : H], 0.024, 0.024, 8, SMM);   // stolpar mitt i tornet (stor bredd) slutar vid översta planet
     c.box("#6b7280", x, y, fot ? 0.045 : 0.005, 0.16, 0.16, 0.01, null, 0.004, SMM); if (fot) c.box(WOOD, x, y, 0.02, 0.5, 0.5, 0.04, null, 0.006, { rough: 0.9 }); c.cyl("#dc2626", "z", x, y, 0.06, 0.018, 0.018, 0.12, 8, null, SMM);
     for (let k = 0; k <= nl; k++) c.cyl("#9aa4b0", "z", x, y, zl(k), 0.058, 0.058, 0.01, 12, null, SMM); }));
   // regelverk vid varje nivå (långsidor mellan stolparna + tvärregel i ändarna)
