@@ -56,8 +56,8 @@ async function l3TcViewsFetch(force) {
   if (l3tcv.loading || (l3tcv.list && !force)) return;
   if (!l3tcvAvail()) { l3tcv.err = "Öppna lägesplanen via 4D-planering i Trimble Connect för att se TC-vyerna."; return; }
   l3tcv.loading = true; l3tcv.err = ""; l3TcViewsRender();
-  try { const r = await askOpener("tcViewsList", {}, 30000); l3tcv.list = ((r && r.views) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "sv", { numeric: true })); }
-  catch (e) { l3tcv.err = "Kunde inte hämta vyerna från Trimble Connect: " + e.message; l3tcv.list = null; }
+  try { const r = await askOpener("tcViewsList", {}, 20000); l3tcv.list = ((r && r.views) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "sv", { numeric: true })); }
+  catch (e) { l3tcv.err = /Inget svar/.test(e.message) ? "4D-planering i Trimble Connect svarade inte på vyförfrågan – panelen där kan vara en äldre version. Ladda om Trimble Connect (Ctrl+Skift+R), öppna 3D-vyn igen och tryck ↻." : "Kunde inte hämta vyerna från Trimble Connect: " + e.message; l3tcv.list = null; }
   l3tcv.loading = false; l3TcViewsRender();
 }
 function l3TcViewsRender() {
