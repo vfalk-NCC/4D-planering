@@ -44,34 +44,42 @@ async function tcvyGuids(modelId, ids) {
   return out;
 }
 
-/* Vänta tills visaren har lagt på vyn: antalet färgade objekt slutar ändras (högst ~10 s). */
+/* Vänta tills visaren har lagt på vyn: antalet färgade objekt har slutat ändras. Stora modeller kan ta flera sekunder på sig att färga (Victor 2026-12-08: "den läser in färgerna
+   ibland men inte varje gång") – därför räcker det inte att antalet är oförändrat en gång, särskilt inte när det är noll: finns inga färger efter 1,5 s kan de fortfarande vara på väg.
+   Med färger: stabilt två avläsningar i rad. Utan färger: väntar upp till ~6 s på att något dyker upp. Högst ~25 s. */
 async function tcvyVanta() {
   await tcvySleep(1500);
-  let forra = -1;
-  for (let i = 0; i < 12; i++) {
+  const t0 = Date.now(); let forra = -1, stabil = 0;
+  while (Date.now() - t0 < 25000) {
     let n = 0;
     try { (await API.viewer.getColoredObjects() || []).forEach(m => { n += (m.objects || []).length; }); } catch (e) { return; }
-    if (n === forra) return;
+    if (n === forra && (n > 0 || Date.now() - t0 > 6000)) { stabil++; if (stabil >= 2) return; } else stabil = 0;
     forra = n;
-    await tcvySleep(700);
+    await tcvySleep(800);
   }
 }
 
 async function tcvyLasVy(v) {
   await API.view.selectView(v.id);
   await tcvyVanta();
-  // Färger: grupperas per färg och modell
-  const perFarg = new Map();
-  try {
-    (await API.viewer.getColoredObjects() || []).forEach(m => (m.objects || []).forEach(o => {
-      if (!o || !o.color) return;
-      const c = String(o.color).toLowerCase();
-      if (!perFarg.has(c)) perFarg.set(c, new Map());
-      const mm = perFarg.get(c);
-      if (!mm.has(m.modelId)) mm.set(m.modelId, []);
-      mm.get(m.modelId).push(o.id);
-    }));
-  } catch (e) { /* inga färger */ }
+  // Färger: grupperas per färg och modell. Tom läsning efter väntan tas om en gång (visaren kan ha varit sen).
+  let perFarg = new Map();
+  const lasFarger = async () => {
+    const m2 = new Map();
+    try {
+      (await API.viewer.getColoredObjects() || []).forEach(m => (m.objects || []).forEach(o => {
+        if (!o || !o.color) return;
+        const c = String(o.color).toLowerCase();
+        if (!m2.has(c)) m2.set(c, new Map());
+        const mm = m2.get(c);
+        if (!mm.has(m.modelId)) mm.set(m.modelId, []);
+        mm.get(m.modelId).push(o.id);
+      }));
+    } catch (e) { /* inga färger */ }
+    return m2;
+  };
+  perFarg = await lasFarger();
+  if (!perFarg.size) { await tcvySleep(3000); perFarg = await lasFarger(); }
   const farger = [];
   for (const [color, mm] of perFarg) {
     let guids = [];
