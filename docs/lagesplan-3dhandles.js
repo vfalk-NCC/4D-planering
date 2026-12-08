@@ -14,12 +14,21 @@ function l3SbHandles(p) {
   const O = l3.O, free = p.type === "sm:gjutform", poly = free ? gjutFreePoly(p) : gjutPoly(p); if (!poly) return [];
   const gone = new Set(String((p.f || {}).sbx || "").split(",").filter(Boolean)), t = (Number(p.rot) || 0) * Math.PI / 180, cs = Math.cos(t), sn = Math.sin(t), dz = Number(p.dz) || 0;
   const z0 = free ? ((p.pts || [])[0] || [])[2] || 0 : Number(p.z) || 0;
-  return gjutStuds(p, poly, free).filter(s => !gone.has(s.id)).map(s => ({ key: "sb", sid: s.id, title: "Tryck för att ta bort stödbenet", pos: new THREE.Vector3((free ? p.x + s.x : p.x + s.x * cs - s.y * sn) - O[0], (free ? p.y + s.y : p.y + s.x * sn + s.y * cs) - O[1], z0 + dz + s.z - O[2]) }));
+  const stat = typeof gjutStats === "function" ? gjutStats(p, poly) : null, sdGone = new Set(String((p.f || {}).sdx || "").split(",").filter(Boolean)), H = stat ? stat.H : 1, n = poly.length, ccw = TK.area2(poly) >= 0, sides = [];
+  // ett × mitt på varje formsida: tryck för att ta bort den sidans form (t.ex. där man gjuter mot berg)
+  for (let i = 0; i < n; i++) { if (sdGone.has(String(i))) continue; const a = poly[i], b = poly[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], dd = Math.hypot(dx, dy); if (dd < 0.3) continue; const nx = (ccw ? dy : -dy) / dd, ny = (ccw ? -dx : dx) / dd, lx = (a[0] + b[0]) / 2 + nx * 0.22, ly = (a[1] + b[1]) / 2 + ny * 0.22;
+    sides.push({ key: "sd", sid: String(i), title: "Tryck för att ta bort formen på den här sidan", pos: new THREE.Vector3((free ? p.x + lx : p.x + lx * cs - ly * sn) - O[0], (free ? p.y + ly : p.y + lx * sn + ly * cs) - O[1], z0 + dz + Math.max(0.3, H * 0.6) - O[2]) }); }
+  return sides.concat(gjutStuds(p, poly, free).filter(s => !gone.has(s.id)).map(s => ({ key: "sb", sid: s.id, title: "Tryck för att ta bort stödbenet", pos: new THREE.Vector3((free ? p.x + s.x : p.x + s.x * cs - s.y * sn) - O[0], (free ? p.y + s.y : p.y + s.x * sn + s.y * cs) - O[1], z0 + dz + s.z - O[2]) })));
 }
 function l3SbRemove(id, sid) {
   const p = placements.find(x => x.id === id); if (!p) return;
   placeSnapshot(); p.f = p.f || {}; p.f.sbx = [...String(p.f.sbx || "").split(",").filter(Boolean), sid].join(",");
   placeTouch(p); l3RebuildOne(p); l3HandlesBuild(); l3Changed(); l3RenderSide(); l3Status("Stödbenet borttaget (ångra med Ctrl+Z).");
+}
+function l3SdRemove(id, sid) {
+  const p = placements.find(x => x.id === id); if (!p) return;
+  placeSnapshot(); p.f = p.f || {}; p.f.sdx = [...String(p.f.sdx || "").split(",").filter(Boolean), sid].join(",");
+  placeTouch(p); l3RebuildOne(p); l3HandlesBuild(); l3Changed(); l3RenderSide(); l3Status("Formsidan borttagen (ångra med Ctrl+Z, eller rensa Borttagna formsidor under Formvirke och stöttor).");
 }
 function l3HandleDefs(p) {
   const lib = placeLib(p.type) || {};
@@ -52,7 +61,7 @@ function l3HandleDefs(p) {
   if (lib.R != null && R > 0) out.push({ key: "R", sign: 1, dir: v.clone(), pos: c.clone().addScaledVector(v, R).add(new THREE.Vector3(0, 0, 0.05)), title: "Dra för att ändra räckvidden" });
   return out.concat(l3SbHandles(p));
 }
-const l3HandleLabel = { L: "Längd", B: "Bredd", H: "Höjd", R: "Räckvidd", cut: "Utskärning", sb: "Stödben" };
+const l3HandleLabel = { L: "Längd", B: "Bredd", H: "Höjd", R: "Räckvidd", cut: "Utskärning", sb: "Stödben", sd: "Formsida" };
 
 /* Bygger handtagen för markeringen (anropas när markeringen eller objektet ändras). */
 function l3HandlesBuild() {
@@ -121,6 +130,7 @@ function l3HandleDown(e, id, k) {
   if (!h) return;
   if (p.locked && typeof l3LockWarn === "function") { l3LockWarn([p]); return; }
   if (h.key === "sb") { l3SbRemove(id, h.sid); return; }
+  if (h.key === "sd") { l3SdRemove(id, h.sid); return; }
   // Dubbeltryck på en punkt = ta bort den (egen räkning: handtagen kan ha byggts om mellan trycken).
   const now = Date.now(), last = l3HandleDown.last;
   l3HandleDown.last = { id, k, t: now };
