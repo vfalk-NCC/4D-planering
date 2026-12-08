@@ -273,32 +273,35 @@ function l3Dom() {
       <div class="v3-dd">
         <button type="button" id="v3ViewsBtn" class="v3-ghost" title="Standardvyer">${I.cube}<span>Vyer</span></button>
         <div class="v3-pop hidden" id="v3Views">
-          <button type="button" data-v3view="iso">3D-översikt</button>
-          <button type="button" data-v3view="top">Uppifrån (plan)</button>
-          <button type="button" data-v3view="n">Från norr</button>
-          <button type="button" data-v3view="s">Från söder</button>
-          <button type="button" data-v3view="e">Från öster</button>
-          <button type="button" data-v3view="w">Från väster</button>
+          <div class="v3-vgrid">
+            <button type="button" data-v3view="iso" title="3D-översikt">3D</button>
+            <button type="button" data-v3view="top" title="Uppifrån (plan)">Uppifrån</button>
+            <button type="button" data-v3view="n">Norr</button>
+            <button type="button" data-v3view="s">Söder</button>
+            <button type="button" data-v3view="e">Öster</button>
+            <button type="button" data-v3view="w">Väster</button>
+          </div>
           <button type="button" data-v3view="sel">Zooma till markerat (F)</button>
-          <hr/>
           <button type="button" data-v3view="plan">Plan ↔ 3D <kbd>Ctrl+P</kbd></button>
-          <button type="button" id="v3ClBtn" class="v3-pop-row" style="text-align:left" title="Tillfälliga linjer att förhålla sig till (construction lines)">📐 Hjälplinjer…</button>
-          <button type="button" id="v3RebarBtn" class="v3-pop-row" style="text-align:left" title="Armeringsförslag och manuell armering – experimentell funktion">🧱 Armering (experimentell)…</button>
-          <label class="v3-chk v3-pop-row" title="Små rörelser vid markering, mått, snitt och paneler. Stängs av automatiskt med Minska rörelser i systemet."><input type="checkbox" id="v3Anim" ${P.anim !== false ? "checked" : ""} /> Animationer</label>
-          <label class="v3-chk v3-pop-row"><input type="checkbox" id="v3Ortho" ${P.ortho ? "checked" : ""} /> Parallell projektion</label>
-          <button type="button" data-v3view="center">Rotationscentrum… <kbd>V</kbd></button>
-          <button type="button" data-v3view="walk" title="Släpp ner kameran i ögonhöjd och gå runt med W/A/S/D">Gå runt (WASD)…</button>
-          <button type="button" data-v3view="mont" title="Planera och spela upp en montageordning här i editorn och exportera den som HTML – utan Trimble Connect">Montageordning…</button>
-          <hr/>
-          <div class="v3-pop-l">Sparade vyer</div>
-          <div id="v3SavedViews"></div>
-          <div class="v3-sv-new"><input type="text" id="v3SvName" placeholder="Namn, t.ex. Infart" maxlength="40" /><button type="button" id="v3SvSave" title="Direktspar – sparar med senast valda delar">Spara vy</button><button type="button" id="v3SvOpt" title="Välj vad som ska sparas: snitt, mått, modeller, punktmoln, datum…">Val…</button></div>
-          <div class="v3-pop-l v3-tcv-h">Vyer från Trimble Connect<span class="v3-tcv-b"><button type="button" id="v3TcvAll" title="Hämta alla TC-vyer till Sparade vyer">Alla</button><button type="button" id="v3TcvRef" title="Läs om listan från Trimble Connect">↻</button></span></div>
-          <div id="v3TcViews"></div>
-          <hr/>
-          <div class="v3-pop-l">Startvy</div>
-          <div class="v3-sv-new"><button type="button" id="v3SvStart" title="Sparar exakt det du ser och har ikryssat nu: kamera, snitt, vad som syns, datum, 3D-läge, tidplan, färger, bubblor, film och Gantt – och lägger tillbaka det varje gång 3D-editorn öppnas">Spara som startvy</button><button type="button" id="v3SvStartClr" title="Ta bort startvyn">Ta bort</button></div>
-          <div class="v3-pal-hint" id="v3SvStartInfo"></div>
+          <div class="v3-vchk"><label class="v3-chk v3-pop-row" title="Små rörelser vid markering, mått, snitt och paneler. Stängs av automatiskt med Minska rörelser i systemet."><input type="checkbox" id="v3Anim" ${P.anim !== false ? "checked" : ""} /> Animationer</label><label class="v3-chk v3-pop-row"><input type="checkbox" id="v3Ortho" ${P.ortho ? "checked" : ""} /> Parallell projektion</label></div>
+          <details class="v3-vd"><summary>Verktyg</summary>
+            <button type="button" id="v3ClBtn" class="v3-pop-row" style="text-align:left" title="Tillfälliga linjer att förhålla sig till (construction lines)">📐 Hjälplinjer…</button>
+            <button type="button" id="v3RebarBtn" class="v3-pop-row" style="text-align:left" title="Armeringsförslag och manuell armering – experimentell funktion">🧱 Armering (experimentell)…</button>
+            <button type="button" data-v3view="center">Rotationscentrum… <kbd>V</kbd></button>
+            <button type="button" data-v3view="walk" title="Släpp ner kameran i ögonhöjd och gå runt med W/A/S/D">Gå runt (WASD)…</button>
+            <button type="button" data-v3view="mont" title="Planera och spela upp en montageordning här i editorn och exportera den som HTML – utan Trimble Connect">Montageordning…</button>
+          </details>
+          <details class="v3-vd" open><summary>Sparade vyer</summary>
+            <div id="v3SavedViews"></div>
+            <div class="v3-sv-new"><input type="text" id="v3SvName" placeholder="Namn, t.ex. Infart" maxlength="40" /><button type="button" id="v3SvSave" title="Direktspar – sparar med senast valda delar">Spara vy</button><button type="button" id="v3SvOpt" title="Välj vad som ska sparas: snitt, mått, modeller, punktmoln, datum…">Val…</button></div>
+          </details>
+          <details class="v3-vd" id="v3TcvD"><summary>Vyer från Trimble Connect<span class="v3-tcv-b"><button type="button" id="v3TcvAll" title="Hämta alla TC-vyer till Sparade vyer">Alla</button><button type="button" id="v3TcvRef" title="Läs om listan från Trimble Connect">↻</button></span></summary>
+            <div id="v3TcViews"></div>
+          </details>
+          <details class="v3-vd"><summary>Startvy</summary>
+            <div class="v3-sv-new"><button type="button" id="v3SvStart" title="Sparar exakt det du ser och har ikryssat nu: kamera, snitt, vad som syns, datum, 3D-läge, tidplan, färger, bubblor, film och Gantt – och lägger tillbaka det varje gång 3D-editorn öppnas">Spara som startvy</button><button type="button" id="v3SvStartClr" title="Ta bort startvyn">Ta bort</button></div>
+            <div class="v3-pal-hint" id="v3SvStartInfo"></div>
+          </details>
         </div>
       </div>
       <div class="v3-dd">

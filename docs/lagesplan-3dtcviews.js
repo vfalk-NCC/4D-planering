@@ -70,8 +70,10 @@ function l3TcViewsRender() {
     : l3tcv.list.length ? l3tcv.list.map((v, i) => `<div class="v3-sv"><button type="button" data-tcvgo="${i}" title="Hämta in vyn från Trimble Connect (kamera, dolda objekt och färger) och gå dit">${escHtml(v.name || v.id)}${have.has(String(v.name).toLowerCase()) ? ` <em>✓ hämtad</em>` : ""}</button></div>`).join("")
     : `<div class="v3-pop-hint">Inga sparade vyer i Trimble Connect-projektet.</div>`;
   host.querySelectorAll("[data-tcvgo]").forEach(b => { b.onclick = () => l3TcViewOne(l3tcv.list[+b.dataset.tcvgo]); });
-  const r = document.getElementById("v3TcvRef"); if (r) r.onclick = () => { l3tcv.tried = true; l3TcViewsFetch(true); };
-  const a = document.getElementById("v3TcvAll"); if (a) a.onclick = () => l3TcViewAll();
+  const sm = document.querySelector("#v3TcvD > summary"); if (sm && sm.firstChild) sm.firstChild.nodeValue = "Vyer från Trimble Connect" + (l3tcv.list ? ` (${l3tcv.list.length})` : "");
+  const stop = e => { e.preventDefault(); e.stopPropagation(); };   // knapparna ligger i rubriken – de ska inte fälla ihop/ut avsnittet
+  const r = document.getElementById("v3TcvRef"); if (r) r.onclick = e => { stop(e); l3tcv.tried = true; l3TcViewsFetch(true); };
+  const a = document.getElementById("v3TcvAll"); if (a) a.onclick = e => { stop(e); l3TcViewAll(); };
 }
 async function l3TcViewOne(v) {
   if (!v || l3tcv.busy) return; l3tcv.busy = true; l3HideMenus();
