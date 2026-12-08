@@ -653,6 +653,7 @@ function l3bRecolor(opts) {
       // Ganttens 3D-läge (lagesplan-3dmode.js): Kopplade / Okopplade / Tid – null i läget Alla.
       const gm = typeof l3gmRange === "function" ? l3gmRange(rows, at, { mesh: x, ri }) : null;
       if (gm) { if (gm.off) off.add(ri); else if (gm.alpha != null) gA.set(ri, gm.alpha); }
+      { const va = u.vAlpha && u.vAlpha.get(ri); if (va != null && !off.has(ri)) gA.set(ri, va); }   // genomskinlighet från en TC-vy
       const live = rows.filter(x => x.temporary !== true); // temporära: sin riktiga färg (Victor 2026-10-12)
       const c = live.length ? new THREE.Color(phaseColor(live.length > 1 && typeof zonePhase === "function" ? zonePhase(live, at) : l3Phase(live[0]))) : null;
       const cb = typeof l3pColorFor === "function" ? l3pColorFor(m, r, !!l3b.orig) : null; // Färga efter värde (Egenskaper)

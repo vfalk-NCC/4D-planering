@@ -32,13 +32,13 @@ async function l3TcViewsGet(ids, onProg) {
   return { saved: out.length, bad };
 }
 /* Färger från en TC-vy: tillfälliga (u.vtint) – de rör inte de sparade utseendena (ifc_looks) eller statusfärgerna, och tas bort när man går till en annan vy. */
-function l3TcColorsClear() { let any = false; (typeof l3b !== "undefined" ? l3b.models : []).forEach(m => m.meshes.forEach(x => { const u = x.userData.l3b; if (u && u.vtint && u.vtint.size) { u.vtint = null; any = true; } })); return any; }
+function l3TcColorsClear() { let any = false; (typeof l3b !== "undefined" ? l3b.models : []).forEach(m => m.meshes.forEach(x => { const u = x.userData.l3b; if (u && ((u.vtint && u.vtint.size) || (u.vAlpha && u.vAlpha.size))) { u.vtint = null; u.vAlpha = null; any = true; } })); return any; }
 function l3TcColorsApply(v) {
   const had = l3TcColorsClear(); let n = 0;
   if (v && Array.isArray(v.tcColors) && v.tcColors.length && typeof l3b !== "undefined") {
     const byGuid = new Map();
-    v.tcColors.forEach(f => { const h = String(f.color || "").replace("#", ""); if (h.length < 6) return; const rgb = [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16) / 255); if (rgb.some(x => !Number.isFinite(x))) return; (f.guids || []).forEach(g => byGuid.set(String(g), rgb)); });
-    l3b.models.forEach(m => m.meshes.forEach(x => { const u = x.userData.l3b; if (!u) return; u.ranges.forEach((r, ri) => { const c = r.guid && byGuid.get(String(r.guid)); if (c) { (u.vtint || (u.vtint = new Map())).set(ri, c); n++; } }); }));
+    v.tcColors.forEach(f => { const h = String(f.color || "").replace("#", ""); if (h.length < 6) return; const rgb = [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16) / 255); if (rgb.some(x => !Number.isFinite(x))) return; const al = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1; (f.guids || []).forEach(g => byGuid.set(String(g), { rgb, al: Number.isFinite(al) ? al : 1 })); });
+    l3b.models.forEach(m => m.meshes.forEach(x => { const u = x.userData.l3b; if (!u) return; u.ranges.forEach((r, ri) => { const c = r.guid && byGuid.get(String(r.guid)); if (c) { (u.vtint || (u.vtint = new Map())).set(ri, c.rgb); if (c.al < 0.98) (u.vAlpha || (u.vAlpha = new Map())).set(ri, Math.max(0.05, c.al)); n++; } }); }));
   }
   if (had || n) { if (typeof l3bRecolor === "function") l3bRecolor(); if (typeof l3Render === "function") l3Render(); }
   return n;

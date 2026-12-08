@@ -67,6 +67,11 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     // en vanlig sparad vy rensar också
     const v1 = l3SavedViews().find(v => v.name === 'Infart'); l3GoView(v1); await new Promise(r => setTimeout(r, 500)); out.col1c = col(0);
     l3SaveView('Egen vy'); l3GoView(l3SavedViews().findIndex(v => v.name === 'Egen vy')); await new Promise(r => setTimeout(r, 500)); out.col1d = col(0);
+    // genomskinlighet (8-siffrig färg): G1 halvt genomskinlig
+    const vA = { name: 'Glas', p: [l3.O[0] + 5, l3.O[1] + 5, l3.O[2] + 5], t: [l3.O[0], l3.O[1], l3.O[2]], ortho: false, zoom: 1, asp: 0, parts: ['farg'], from: 'tc', tcColors: [{ color: '#00ff0080', guids: ['G1'] }, { color: '#ff0000', guids: ['G2'] }] };
+    l3GoView(vA); await new Promise(r => setTimeout(r, 500));
+    const uu = mesh.userData.l3b; out.alpha = [uu.vAlpha && uu.vAlpha.get(0), uu.vAlpha && uu.vAlpha.get(1)]; out.glasCol = col(0);
+    l3GoView(l3SavedViews().find(v => v.name === 'Egen vy')); await new Promise(r => setTimeout(r, 500)); out.alphaGone = !(uu.vAlpha && uu.vAlpha.size);
     // Alla
     await l3TcViewAll(); out.all = l3SavedViews().filter(v => v.from === 'tc').length;
     out.calls = calls.join(',');
@@ -79,6 +84,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(R.col1b[0] === 160 && !R.vt, 'En annan vy tar bort TC-färgerna');
   ok(R.col1c[0] === 255, 'Öppnas vyn igen kommer färgerna tillbaka');
   ok(R.col1d[0] === 160, 'Egen sparad vy utan TC-färger rensar dem');
+  ok(R.alpha[0] > 0.45 && R.alpha[0] < 0.55 && R.alpha[1] === undefined && R.glasCol[1] === 255 && R.alphaGone, 'Genomskinlighet i TC-färgen (#rrggbbaa) följer med och tas bort igen');
   ok(R.all === 2, 'Alla hämtar de vyer som har kamera');
   ok(!errors.length, 'JS-fel: ' + errors.join(' | '));
   console.log('OK: TC-vyer listas automatiskt, hämtas med ett tryck, med kamera, dolda objekt och färger', JSON.stringify(R));
