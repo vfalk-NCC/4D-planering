@@ -51,6 +51,11 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     l3SdRemove(g.id, '2'); out.after2 = count(g);
     g.f.sdx = ''; out.restored = count(g);
     const poly = gjutPoly(g), st = gjutStats(g, poly); g.f.sdx = '0'; const st1 = gjutStats(g, poly); out.side = [Math.round(st.side * 100) / 100, Math.round(st1.side * 100) / 100];
+    // pills: markanspråk och stöttor av/på
+    const orange = q => { let n = 0; smartParts(q, 0).forEach(x => { if (x.color === '#f97316' || x.color === '#fb923c' || x.color === '#fdba74') n += x.tris ? x.tris.faces.length : (x.poly ? 1 : 0); }); return n; };
+    g.f.sdx = ''; out.markOn = orange(g); g.f.mark = 'Av'; out.markOff = orange(g); out.claimStat = [gjutStats({ ...g, f: {} }, poly).claim, gjutStats(g, poly).claim]; g.f.mark = 'På';
+    out.stotOn = count(g); g.f.stot = 'Av'; out.stotOff = count(g); out.studsOff = l3HandleDefs(g).filter(h => h.key === 'sb').length; g.f.stot = 'På';
+    out.fields = ['mark', 'stot'].map(k => { const f = SM.gjutetapp.fields.find(x => x[0] === k); return !!f && f[4] && f[4].seg === true; });
     return out;
   });
   const ok = (c, m) => { if (!c) fail(m + ' ' + JSON.stringify(R)); };
@@ -60,6 +65,9 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(R.fld === '0', 'Sparas i Borttagna formsidor');
   ok(R.restored === R.base, 'Rensa fältet ger tillbaka formen');
   ok(R.side[1] < R.side[0], 'Formsidans yta räknas utan borttagna sidor');
+  ok(R.markOn > 0 && R.markOff === 0 && R.claimStat[1] < R.claimStat[0], 'Markanspråk Av tar bort den orange ytan och arealen');
+  ok(R.stotOff < R.stotOn && R.studsOff === 0, 'Stöttor Av tar bort stöttor och snedstag');
+  ok(R.fields.every(Boolean), 'Pills (På/Av) finns som val');
   ok(!errors.length, 'JS-fel: ' + errors.join(' | '));
   console.log('OK: formsidor kan tas bort med × per sida', JSON.stringify(R));
   await browser.close(); server.close();
