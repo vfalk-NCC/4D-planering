@@ -56,7 +56,7 @@ const l3tcv = { list: null, loading: false, err: "", busy: false };
 const l3tcvAvail = () => typeof bridgeWin === "function" && !!bridgeWin();
 async function l3TcViewsFetch(force) {
   if (l3tcv.loading || (l3tcv.list && !force)) return;
-  if (!l3tcvAvail()) { l3tcv.err = "Öppna lägesplanen via 4D-planering i Trimble Connect för att se TC-vyerna."; return; }
+  if (!l3tcvAvail()) { l3tcv.err = "Trimble Connect är inte ansluten (öppna lägesplanen via 4D-planering i Trimble Connect för att läsa/uppdatera TC-vyerna)."; l3TcViewsRender(); return; }
   l3tcv.loading = true; l3tcv.err = ""; l3TcViewsRender();
   try { const r = await askOpener("tcViewsList", {}, 20000); l3tcv.list = ((r && r.views) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "sv", { numeric: true })); }
   catch (e) { l3tcv.err = /Inget svar/.test(e.message) ? "4D-planering i Trimble Connect svarade inte på vyförfrågan – panelen där kan vara en äldre version. Ladda om Trimble Connect (Ctrl+Skift+R), öppna 3D-vyn igen och tryck ↻." : "Kunde inte hämta vyerna från Trimble Connect: " + e.message; l3tcv.list = null; }
@@ -64,30 +64,40 @@ async function l3TcViewsFetch(force) {
 }
 function l3TcViewsRender() {
   const host = document.getElementById("v3TcViews"); if (!host) return;
-  const have = new Map(l3SavedViews().filter(v => v.from === "tc").map(v => [v.name.toLowerCase(), v]));
+  const nm = x => String(x || "").slice(0, 40).toLowerCase();
+  const saved = new Map(l3SavedViews().filter(v => v.from === "tc").map(v => [nm(v.name), v]));
   if (!l3tcv.list && !l3tcv.loading && !l3tcv.err && !l3tcv.tried) { l3tcv.tried = true; setTimeout(() => l3TcViewsFetch(false), 0); }
-  host.innerHTML = l3tcv.loading ? `<div class="v3-pop-hint">Hämtar vyerna från Trimble Connect…</div>`
-    : l3tcv.err ? `<div class="v3-pop-hint">${escHtml(l3tcv.err)}</div>`
-    : !l3tcv.list ? `<div class="v3-pop-hint">Läser TC-vyerna…</div>`
-    : l3tcv.list.length ? l3tcv.list.map((v, i) => `<div class="v3-sv"><button type="button" data-tcvgo="${i}" title="Hämta in vyn från Trimble Connect (kamera, dolda objekt och färger) och gå dit">${escHtml(v.name || v.id)}${have.has(String(v.name).toLowerCase()) ? ` <em>✓ hämtad</em>` : ""}</button></div>`).join("")
-    : `<div class="v3-pop-hint">Inga sparade vyer i Trimble Connect-projektet.</div>`;
-  host.querySelectorAll("[data-tcvgo]").forEach(b => { b.onclick = () => l3TcViewOne(l3tcv.list[+b.dataset.tcvgo]); });
-  const sm = document.querySelector("#v3TcvD > summary"); if (sm && sm.firstChild) sm.firstChild.nodeValue = "Vyer från Trimble Connect" + (l3tcv.list ? ` (${l3tcv.list.length})` : "");
+  // Raderna: TC-vyerna (när TC svarar) plus de som redan är hämtade – hämtade vyer ligger kvar som sparade och öppnas utan TC (Victor 2026-12-08).
+  const rows = []; const seen = new Set();
+  (l3tcv.list || []).forEach(v => { rows.push({ name: v.name || v.id, tc: v, have: saved.get(nm(v.name)) || null }); seen.add(nm(v.name)); });
+  saved.forEach((v, k) => { if (!seen.has(k)) rows.push({ name: v.name, tc: null, have: v }); });
+  rows.sort((a, b) => String(a.name).localeCompare(String(b.name), "sv", { numeric: true }));
+  const live = !!l3tcv.list;
+  const head = l3tcv.loading ? `<div class="v3-pop-hint">Hämtar vyerna från Trimble Connect…</div>` : l3tcv.err ? `<div class="v3-pop-hint">${escHtml(l3tcv.err)}${rows.length ? " Hämtade vyer finns kvar nedan." : ""}</div>` : !l3tcv.list && !rows.length ? `<div class="v3-pop-hint">Läser TC-vyerna…</div>` : "";
+  host.innerHTML = head + (rows.length ? rows.map((r, i) => `<div class="v3-sv"><button type="button" data-tcvgo="${i}" title="${r.have ? "Öppna den hämtade vyn (kamera, dolda objekt och färger) – ingen kontakt med Trimble Connect behövs" : "Hämta in vyn från Trimble Connect (kamera, dolda objekt och färger), spara den och gå dit"}">${escHtml(r.name)}${r.have ? ` <em>✓ sparad${r.have.upd || r.have.at ? " " + String(r.have.upd || r.have.at).slice(0, 10) : ""}</em>` : ""}</button>${r.have && r.tc ? `<button type="button" class="v3-sv-x" data-tcvup="${i}" title="Uppdatera vyn från Trimble Connect (läser om kamera, dolda objekt och färger)">↻</button>` : ""}</div>`).join("")
+    : l3tcv.list ? `<div class="v3-pop-hint">Inga sparade vyer i Trimble Connect-projektet.</div>` : "");
+  l3tcv.rows = rows;
+  host.querySelectorAll("[data-tcvgo]").forEach(b => { b.onclick = () => { const r = rows[+b.dataset.tcvgo]; if (r.have) { l3HideMenus(); l3GoView(r.have); } else l3TcViewOne(r.tc, true); }; });
+  host.querySelectorAll("[data-tcvup]").forEach(b => { b.onclick = e => { e.stopPropagation(); const r = rows[+b.dataset.tcvup]; l3TcViewOne(r.tc, false); }; });
+  const sm = document.querySelector("#v3TcvD > summary"); if (sm && sm.firstChild) sm.firstChild.nodeValue = "Vyer från Trimble Connect" + (rows.length ? ` (${rows.length})` : "");
   const stop = e => { e.preventDefault(); e.stopPropagation(); };   // knapparna ligger i rubriken – de ska inte fälla ihop/ut avsnittet
-  const r = document.getElementById("v3TcvRef"); if (r) r.onclick = e => { stop(e); l3tcv.tried = true; l3TcViewsFetch(true); };
-  const a = document.getElementById("v3TcvAll"); if (a) a.onclick = e => { stop(e); l3TcViewAll(); };
+  const r = document.getElementById("v3TcvRef"); if (r) { r.title = "Läs om listan från Trimble Connect"; r.onclick = e => { stop(e); l3tcv.tried = true; l3TcViewsFetch(true); }; }
+  const a = document.getElementById("v3TcvAll"); if (a) { a.textContent = "Uppdatera alla"; a.title = "Läs om alla TC-vyer från Trimble Connect och spara dem (skriver över tidigare hämtade)"; a.onclick = e => { stop(e); l3TcViewAll(); }; }
 }
-async function l3TcViewOne(v) {
+/* go = gå till vyn när den är hämtad (nytt tryck); annars bara uppdatera den sparade. */
+async function l3TcViewOne(v, go) {
   if (!v || l3tcv.busy) return; l3tcv.busy = true; l3HideMenus();
   try {
-    l3Status(`Hämtar vyn ${v.name} från Trimble Connect…`);
+    l3Status(`${go ? "Hämtar" : "Uppdaterar"} vyn ${v.name} från Trimble Connect…`);
     const r = await l3TcViewsGet([v]);
-    if (r.saved) { const saved = l3SavedViews().find(x => x.name.toLowerCase() === String(v.name).slice(0, 40).toLowerCase()); if (saved) l3GoView(saved); }
-    else l3Status("Kunde inte hämta vyn: " + (r.bad[0] || "okänt fel"), true);
+    if (r.saved) {
+      const saved = l3SavedViews().find(x => x.from === "tc" && x.name.toLowerCase() === String(v.name).slice(0, 40).toLowerCase());
+      if (go && saved) l3GoView(saved); else l3Status(`Vyn ${v.name} är uppdaterad från Trimble Connect.`);
+    } else l3Status("Kunde inte hämta vyn: " + (r.bad[0] || "okänt fel"), true);
   } finally { l3tcv.busy = false; l3TcViewsRender(); }
 }
 async function l3TcViewAll() {
-  if (!l3tcv.list || !l3tcv.list.length || l3tcv.busy) return; l3tcv.busy = true;
+  if (!l3tcv.list || !l3tcv.list.length || l3tcv.busy) { if (!l3tcv.list) l3Status("Trimble Connect svarar inte just nu – kan inte uppdatera vyerna. Hämtade vyer ligger kvar.", true); return; } l3tcv.busy = true;
   try {
     const r = await l3TcViewsGet(l3tcv.list, (i, n, nm) => l3Status(`Hämtar vy ${i + 1} av ${n}: ${nm}…`));
     const msg = `${r.saved} vyer hämtade från Trimble Connect – de finns under Sparade vyer.${r.bad.length ? " Men: " + r.bad.join("; ") : ""}`;

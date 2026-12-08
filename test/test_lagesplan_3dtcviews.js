@@ -60,7 +60,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     // tryck på Infart: hämtas, sparas och öppnas – med färger
     document.querySelector('#v3TcViews [data-tcvgo="0"]').click(); await new Promise(r => setTimeout(r, 900));
     const col = i => { const c = mesh.geometry.getAttribute('color').array; const o = mesh.userData.l3b.ranges[i].start * 3; return [c[o], c[o + 1], c[o + 2]]; };
-    out.col1 = col(0); out.col2 = col(1); out.saved = !!l3SavedViews().find(v => v.name === 'Infart' && v.from === 'tc'); out.tick = /hämtad/.test(document.getElementById('v3TcViews').textContent);
+    out.col1 = col(0); out.col2 = col(1); out.saved = !!l3SavedViews().find(v => v.name === 'Infart' && v.from === 'tc'); out.tick = /sparad/.test(document.getElementById('v3TcViews').textContent);
     // en annan vy utan färger tar bort dem
     document.querySelector('#v3TcViews [data-tcvgo="1"]').click(); await new Promise(r => setTimeout(r, 900));
     out.col1b = col(0); out.vt = !!(mesh.userData.l3b.vtint && mesh.userData.l3b.vtint.size);
@@ -79,6 +79,16 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     l3GoView(vNo); await new Promise(r => setTimeout(r, 500)); out.tcFlag = l3b.tcView; out.tcCol = col(1); out.statusCol = statusCol;
     l3GoView(l3SavedViews().find(v => v.name === 'Egen vy')); await new Promise(r => setTimeout(r, 500)); out.flagOff = !l3b.tcView; out.afterCol = col(1);
     items = items0;
+    // hämtade vyer ligger kvar: tryck öppnar den sparade utan TC; ↻ uppdaterar; utan TC finns de kvar i listan
+    const nBefore = calls.length;
+    document.querySelector('#v3TcViews [data-tcvgo="0"]').click(); await new Promise(r => setTimeout(r, 600));
+    out.noFetch = calls.length === nBefore; out.upBtns = document.querySelectorAll('#v3TcViews [data-tcvup]').length;
+    document.querySelector('#v3TcViews [data-tcvup="0"]').click(); await new Promise(r => setTimeout(r, 900));
+    out.refetched = calls.length > nBefore;
+    window.bridgeWin = () => false; l3tcv.list = null; l3tcv.err = ''; l3tcv.tried = true; await l3TcViewsFetch(true);
+    out.offRows = document.querySelectorAll('#v3TcViews [data-tcvgo]').length; out.offUp = document.querySelectorAll('#v3TcViews [data-tcvup]').length; out.offMsg = /inte ansluten/.test(document.getElementById('v3TcViews').textContent);
+    const nOff = calls.length; document.querySelector('#v3TcViews [data-tcvgo="0"]').click(); await new Promise(r => setTimeout(r, 500)); out.offGo = calls.length === nOff;
+    window.bridgeWin = () => true; l3tcv.list = null; await l3TcViewsFetch(true);
     // Alla
     await l3TcViewAll(); out.all = l3SavedViews().filter(v => v.from === 'tc').length;
     out.calls = calls.join(',');
@@ -93,6 +103,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(R.col1d[0] === 160, 'Egen sparad vy utan TC-färger rensar dem');
   ok(R.alpha[0] > 0.45 && R.alpha[0] < 0.55 && R.alpha[1] === undefined && R.glasCol[1] === 255 && R.alphaGone, 'Genomskinlighet i TC-färgen (#rrggbbaa) följer med och tas bort igen');
   ok(R.tcFlag && R.tcCol[0] === 160 && R.statusCol.join() !== '160,160,160' && R.afterCol.join() === R.statusCol.join() && R.flagOff, 'TC-vy: objekt utan färg visar IFC-färgen, flaggan släpps när du lämnar vyn');
+  ok(R.noFetch && R.upBtns >= 2 && R.refetched, 'Hämtad vy öppnas utan TC; ↻ per vy uppdaterar från TC');
+  ok(R.offRows >= 2 && R.offUp === 0 && R.offMsg && R.offGo, 'Utan TC: hämtade vyer finns kvar i listan och går att öppna');
   ok(R.all === 2, 'Alla hämtar de vyer som har kamera');
   ok(!errors.length, 'JS-fel: ' + errors.join(' | '));
   console.log('OK: TC-vyer listas automatiskt, hämtas med ett tryck, med kamera, dolda objekt och färger', JSON.stringify(R));
