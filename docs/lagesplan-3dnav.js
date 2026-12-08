@@ -697,6 +697,7 @@ function l3RenderSavedViews() {
   host.querySelectorAll("[data-svgo]").forEach(b => { b.onclick = () => { l3HideMenus(); l3GoView(+b.dataset.svgo); }; });
   host.querySelectorAll("[data-svdel]").forEach(b => { b.onclick = e => { e.stopPropagation(); l3DelView(+b.dataset.svdel); }; });
   l3QvRender();
+  if (typeof l3TcViewsRender === "function") l3TcViewsRender();
 }
 
 /* ---- Snabbknapp för sparade vyer (mobil) --------------------------------------------------------------------------------------------------

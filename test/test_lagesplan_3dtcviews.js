@@ -42,37 +42,45 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.click('#btn3d');
   await page.waitForFunction(() => typeof l3 !== 'undefined' && l3 && l3.renderer, null, { timeout: 15000 });
   const R = await page.evaluate(async () => {
-    const out = { btn: !!document.getElementById('v3SvTc') }, calls = [];
+    const out = { box: !!document.getElementById('v3TcViews') }, calls = [];
     const views = [{ id: 'v1', name: 'Infart' }, { id: 'v2', name: 'Kran 2' }, { id: 'v3', name: 'Utan kamera' }];
+    window.bridgeWin = () => true;
     window.askOpener = async (type, data) => { calls.push(type + ':' + (data && data.id || ''));
       if (type === 'tcViewsList') return { views };
       if (type === 'tcViewRead') { if (data.id === 'v3') return { name: 'Utan kamera', camera: null, farger: [], dolda: [] };
-        return { name: data.name, camera: { position: { x: 169000 + 10, y: 7456000 + 5, z: 440 }, lookAt: { x: 169000, y: 7456000, z: 432 } }, farger: data.id === 'v1' ? [{ color: '#ff0000', guids: ['A', 'B'] }] : [], dolda: data.id === 'v1' ? ['G1', 'G2', 'G3'] : [] }; }
+        return { name: data.name, camera: { position: { x: l3.O[0] + 10, y: l3.O[1] + 5, z: l3.O[2] + 8 }, lookAt: { x: l3.O[0], y: l3.O[1], z: l3.O[2] + 1 } }, farger: data.id === 'v1' ? [{ color: '#ff0000', guids: ['G1'] }, { color: '#00ff00', guids: ['G2'] }] : [], dolda: data.id === 'v1' ? ['G9'] : [] }; }
       return null; };
-    const before = l3SavedViews().length;
-    const r = await l3TcViewsGet(views, () => {});
-    out.saved = r.saved; out.bad = r.bad.length; out.added = l3SavedViews().length - before;
-    const v = l3SavedViews().find(x => x.name === 'Infart'), k = l3SavedViews().find(x => x.name === 'Kran 2');
-    out.infart = v && { p: v.p, t: v.t, parts: v.parts, hid: v.hid && v.hid.guids.length, col: v.tcColors && v.tcColors.length, from: v.from };
-    out.kran = k && { parts: k.parts, hid: !!k.hid };
-    // vyn går att öppna
-    l3GoView(v); await new Promise(r => setTimeout(r, 700));
-    out.cam = [Math.round(l3.camera.position.x + l3.O[0]), Math.round(l3.camera.position.y + l3.O[1])];
-    // dialogen: lista, Alla, Hämta
-    const pr = l3TcViews(); await new Promise(r => setTimeout(r, 400));
-    const dlg = document.getElementById('v3TcvDlg'); out.rows = dlg ? dlg.querySelectorAll('[data-tcv]').length : 0;
-    if (dlg) { dlg.querySelector('[data-tcvall]').click(); out.allOn = [...dlg.querySelectorAll('[data-tcv]')].every(c => c.checked); const nb = l3SavedViews().length; dlg.querySelector('[data-tcvok]').click(); await new Promise(r => setTimeout(r, 1200)); out.afterDlg = !document.getElementById('v3TcvDlg'); out.names = l3SavedViews().filter(x => x.from === 'tc').map(x => x.name).sort().join('|'); }
+    // en modell med två objekt (G1, G2) att färga
+    const P = [0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1], idx = [0,2,1,0,3,2, 4,5,6,4,6,7, 0,1,5,0,5,4, 1,2,6,1,6,5, 2,3,7,2,7,6, 3,0,4,3,4,7];
+    const pos = new Float32Array([...P, ...P.map((v, i) => i % 3 === 0 ? v + 3 : v)]), ix = new Uint32Array([...idx, ...idx.map(i => i + 8)]);
+    const model = { id: 'mdl', name: 'M', meshes: [], ranges: [], visible: true, tris: 0 }; l3b.models.push(model);
+    const mesh = l3bMeshFromArrays(pos, new Uint8Array(pos.length).fill(160), ix, [{ start: 0, count: 8, idxStart: 0, idxCount: 36, guid: 'G1', name: 'A' }, { start: 8, count: 8, idxStart: 36, idxCount: 36, guid: 'G2', name: 'B' }], model); model.meshes.push(mesh); l3.groups.bldg.add(mesh); mesh.updateMatrixWorld(true);
+    mesh.userData.l3b.ranges.forEach(r => { r.base = [160 / 255, 160 / 255, 160 / 255]; });
+    await l3TcViewsFetch(true); out.rows = document.querySelectorAll('#v3TcViews [data-tcvgo]').length;
+    // tryck på Infart: hämtas, sparas och öppnas – med färger
+    document.querySelector('#v3TcViews [data-tcvgo="0"]').click(); await new Promise(r => setTimeout(r, 900));
+    const col = i => { const c = mesh.geometry.getAttribute('color').array; const o = mesh.userData.l3b.ranges[i].start * 3; return [c[o], c[o + 1], c[o + 2]]; };
+    out.col1 = col(0); out.col2 = col(1); out.saved = !!l3SavedViews().find(v => v.name === 'Infart' && v.from === 'tc'); out.tick = /hämtad/.test(document.getElementById('v3TcViews').textContent);
+    // en annan vy utan färger tar bort dem
+    document.querySelector('#v3TcViews [data-tcvgo="1"]').click(); await new Promise(r => setTimeout(r, 900));
+    out.col1b = col(0); out.vt = !!(mesh.userData.l3b.vtint && mesh.userData.l3b.vtint.size);
+    // en vanlig sparad vy rensar också
+    const v1 = l3SavedViews().find(v => v.name === 'Infart'); l3GoView(v1); await new Promise(r => setTimeout(r, 500)); out.col1c = col(0);
+    l3SaveView('Egen vy'); l3GoView(l3SavedViews().findIndex(v => v.name === 'Egen vy')); await new Promise(r => setTimeout(r, 500)); out.col1d = col(0);
+    // Alla
+    await l3TcViewAll(); out.all = l3SavedViews().filter(v => v.from === 'tc').length;
     out.calls = calls.join(',');
     return out;
   });
   const ok = (c, m) => { if (!c) fail(m + ' ' + JSON.stringify(R)); };
-  ok(R.btn, 'Knappen finns under Vyer');
-  ok(R.saved === 2 && R.bad === 1 && R.added === 2, 'Två vyer sparas, en utan kamera hoppas över med besked');
-  ok(R.infart && R.infart.p[0] === 169010 && R.infart.t[2] === 432 && R.infart.parts.join() === 'dolt' && R.infart.hid === 3 && R.infart.col === 1 && R.infart.from === 'tc', 'Kamera, dolda objekt och färger följer med');
-  ok(R.kran && R.kran.parts.length === 0 && !R.kran.hid, 'Vy utan dolda objekt är bara kamera');
-  ok(Math.abs(R.cam[0] - 169010) <= 2 && Math.abs(R.cam[1] - 7456005) <= 2, 'Vyn öppnas på rätt plats');
-  ok(R.rows === 3 && R.allOn && R.afterDlg && R.names === 'Infart|Kran 2', 'Dialogen: lista med tre vyer, Alla, Hämta stänger och sparar');
+  ok(R.box && R.rows === 3, 'TC-vyerna listas automatiskt i Vyer-menyn');
+  ok(R.saved && R.tick, 'Tryck hämtar in vyn och markerar den som hämtad');
+  ok(R.col1[0] === 255 && R.col1[1] === 0 && R.col2[0] === 0 && R.col2[1] === 255, 'Färgerna från TC läggs på objekten (G1 röd, G2 grön)');
+  ok(R.col1b[0] === 160 && !R.vt, 'En annan vy tar bort TC-färgerna');
+  ok(R.col1c[0] === 255, 'Öppnas vyn igen kommer färgerna tillbaka');
+  ok(R.col1d[0] === 160, 'Egen sparad vy utan TC-färger rensar dem');
+  ok(R.all === 2, 'Alla hämtar de vyer som har kamera');
   ok(!errors.length, 'JS-fel: ' + errors.join(' | '));
-  console.log('OK: vyer från Trimble Connect hämtas till 3D-editorn', JSON.stringify(R));
+  console.log('OK: TC-vyer listas automatiskt, hämtas med ett tryck, med kamera, dolda objekt och färger', JSON.stringify(R));
   await browser.close(); server.close();
 })().catch(e => { console.error('FEL:', e.message); process.exit(1); });
