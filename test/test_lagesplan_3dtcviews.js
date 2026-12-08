@@ -72,6 +72,13 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     l3GoView(vA); await new Promise(r => setTimeout(r, 500));
     const uu = mesh.userData.l3b; out.alpha = [uu.vAlpha && uu.vAlpha.get(0), uu.vAlpha && uu.vAlpha.get(1)]; out.glasCol = col(0);
     l3GoView(l3SavedViews().find(v => v.name === 'Egen vy')); await new Promise(r => setTimeout(r, 500)); out.alphaGone = !(uu.vAlpha && uu.vAlpha.size);
+    // objekt utan egen färg i TC-vyn visar sina IFC-färger (inte planeringens statusfärger) medan en TC-vy är aktiv
+    const items0 = items; items = [{ id: 'it1', object_id: 'G2', start_date: '2020-01-01', end_date: '2020-01-02', progress: 100, status: 'done', name: 'Test' }];
+    const vNo = { name: 'Bara kamera', p: [l3.O[0] + 5, l3.O[1] + 5, l3.O[2] + 5], t: [l3.O[0], l3.O[1], l3.O[2]], ortho: false, zoom: 1, asp: 0, parts: [], from: 'tc' };
+    l3b.tcView = false; l3bRecolor(); const statusCol = col(1);
+    l3GoView(vNo); await new Promise(r => setTimeout(r, 500)); out.tcFlag = l3b.tcView; out.tcCol = col(1); out.statusCol = statusCol;
+    l3GoView(l3SavedViews().find(v => v.name === 'Egen vy')); await new Promise(r => setTimeout(r, 500)); out.flagOff = !l3b.tcView; out.afterCol = col(1);
+    items = items0;
     // Alla
     await l3TcViewAll(); out.all = l3SavedViews().filter(v => v.from === 'tc').length;
     out.calls = calls.join(',');
@@ -85,6 +92,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(R.col1c[0] === 255, 'Öppnas vyn igen kommer färgerna tillbaka');
   ok(R.col1d[0] === 160, 'Egen sparad vy utan TC-färger rensar dem');
   ok(R.alpha[0] > 0.45 && R.alpha[0] < 0.55 && R.alpha[1] === undefined && R.glasCol[1] === 255 && R.alphaGone, 'Genomskinlighet i TC-färgen (#rrggbbaa) följer med och tas bort igen');
+  ok(R.tcFlag && R.tcCol[0] === 160 && R.statusCol.join() !== '160,160,160' && R.afterCol.join() === R.statusCol.join() && R.flagOff, 'TC-vy: objekt utan färg visar IFC-färgen, flaggan släpps när du lämnar vyn');
   ok(R.all === 2, 'Alla hämtar de vyer som har kamera');
   ok(!errors.length, 'JS-fel: ' + errors.join(' | '));
   console.log('OK: TC-vyer listas automatiskt, hämtas med ett tryck, med kamera, dolda objekt och färger', JSON.stringify(R));

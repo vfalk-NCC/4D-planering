@@ -35,12 +35,14 @@ async function l3TcViewsGet(ids, onProg) {
 function l3TcColorsClear() { let any = false; (typeof l3b !== "undefined" ? l3b.models : []).forEach(m => m.meshes.forEach(x => { const u = x.userData.l3b; if (u && ((u.vtint && u.vtint.size) || (u.vAlpha && u.vAlpha.size))) { u.vtint = null; u.vAlpha = null; any = true; } })); return any; }
 function l3TcColorsApply(v) {
   const had = l3TcColorsClear(); let n = 0;
+  // En TC-vy visar objekt utan egen färg med sina IFC-färger (som i TC) – inte statusfärgerna från planeringen. Gäller bara medan vyn är aktiv.
+  const tcv = !!(v && v.from === "tc"), flip = tcv !== !!(typeof l3b !== "undefined" && l3b.tcView); if (typeof l3b !== "undefined") l3b.tcView = tcv;
   if (v && Array.isArray(v.tcColors) && v.tcColors.length && typeof l3b !== "undefined") {
     const byGuid = new Map();
     v.tcColors.forEach(f => { const h = String(f.color || "").replace("#", ""); if (h.length < 6) return; const rgb = [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16) / 255); if (rgb.some(x => !Number.isFinite(x))) return; const al = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1; (f.guids || []).forEach(g => byGuid.set(String(g), { rgb, al: Number.isFinite(al) ? al : 1 })); });
     l3b.models.forEach(m => m.meshes.forEach(x => { const u = x.userData.l3b; if (!u) return; u.ranges.forEach((r, ri) => { const c = r.guid && byGuid.get(String(r.guid)); if (c) { (u.vtint || (u.vtint = new Map())).set(ri, c.rgb); if (c.al < 0.98) (u.vAlpha || (u.vAlpha = new Map())).set(ri, Math.max(0.05, c.al)); n++; } }); }));
   }
-  if (had || n) { if (typeof l3bRecolor === "function") l3bRecolor(); if (typeof l3Render === "function") l3Render(); }
+  if (had || n || flip) { if (typeof l3bRecolor === "function") l3bRecolor(); if (typeof l3Render === "function") l3Render(); }
   return n;
 }
 window.addEventListener("load", () => {

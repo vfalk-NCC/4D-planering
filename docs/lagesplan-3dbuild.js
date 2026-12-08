@@ -645,9 +645,9 @@ function l3bRecolor(opts) {
     const off = new Set(), gA = new Map();
     u.ranges.forEach((r, ri) => {
       // Slås upp på nytt varje gång: kopplad efter att modellen lästes, eller planeringen har lästs om.
-      const pRows = l3b.orig ? [] : (r.guid && byGuid.get(r.guid)) || (r.itemId && byId.has(r.itemId) ? [byId.get(r.itemId)] : []); // l3b.orig: Original-läget (Återställ) – ingen koppling till tidplanen
+      const pRows = l3b.orig || l3b.tcView ? [] : (r.guid && byGuid.get(r.guid)) || (r.itemId && byId.has(r.itemId) ? [byId.get(r.itemId)] : []); // l3b.orig: Original-läget (Återställ) – ingen koppling till tidplanen
       r.itemId = pRows.length ? pRows[0].id : null;
-      const xRows = l3b.orig ? [] : (xGuid && r.guid && xGuid.get(r.guid)) || [];
+      const xRows = l3b.orig || l3b.tcView ? [] : (xGuid && r.guid && xGuid.get(r.guid)) || [];
       const rows = csrc === "excel" ? xRows : pRows.length ? pRows : xRows;
       if (rows.length && typeof rowTempOffAt === "function" && rows.every(x => rowTempOffAt(x, at))) off.add(ri); // temporär utanför sin tid: syns inte
       // Ganttens 3D-läge (lagesplan-3dmode.js): Kopplade / Okopplade / Tid – null i läget Alla.
@@ -656,7 +656,7 @@ function l3bRecolor(opts) {
       { const va = u.vAlpha && u.vAlpha.get(ri); if (va != null && !off.has(ri)) gA.set(ri, va); }   // genomskinlighet från en TC-vy
       const live = rows.filter(x => x.temporary !== true); // temporära: sin riktiga färg (Victor 2026-10-12)
       const c = live.length ? new THREE.Color(phaseColor(live.length > 1 && typeof zonePhase === "function" ? zonePhase(live, at) : l3Phase(live[0]))) : null;
-      const cb = typeof l3pColorFor === "function" ? l3pColorFor(m, r, !!l3b.orig) : null; // Färga efter värde (Egenskaper)
+      const cb = typeof l3pColorFor === "function" ? l3pColorFor(m, r, !!(l3b.orig || l3b.tcView)) : null; // Färga efter värde (Egenskaper)
       const tint = (u.vtint && u.vtint.get(ri)) || (u.tint && u.tint.get(ri)); // vyns färger (från en TC-vy) och tillfällig färg (bara sessionen) går före allt
       // Flerfärgade objekt (ett IFC-objekt med flera ytfärger, t.ex. en exporterad mobilkran) behåller sina egna färger – annars blev hela objektet första delens färg (kranen svart).
       // Upptäcks första gången objektet färgas; statusfärg, vald färg och färg efter värde gäller som förut.
