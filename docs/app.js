@@ -9,7 +9,7 @@
 // Uppdateras för hand till aktuellt klockslag/datum (Europa/Stockholm) varje
 // gång en ny version pushas till GitHub, så man kan se i appen när den
 // senast uppdaterades.
-const APP_VERSION = "2026-12-08 13:27";
+const APP_VERSION = "2026-12-08 13:48";
 
 let API = null;              // Workspace API-instans
 let projectId = null;        // Aktuellt Trimble Connect-projekt
@@ -401,6 +401,15 @@ async function lagesplanHandle(msg, reply, progress) {
       const list = (ms || []).filter(m => (!m.state || m.state === "loaded") && /\.ifc(zip)?$/i.test(m.name || ""))
         .map(m => ({ id: m.id, name: m.name, etab: /^Etablering /.test(m.name || ""), version: m.versionId || m.version || "" }));
       reply({ models: list });
+    } else if (msg.type === "tcViewsList") {
+      // Lägesplanens 3D-vy: projektets sparade TC-vyer (namn och id) – för Vyer › Hämta vyer från Trimble Connect.
+      const v = await API.view.getViews();
+      reply({ views: (v || []).filter(x => x && x.id).map(x => ({ id: x.id, name: x.name || "" })) });
+    } else if (msg.type === "tcViewRead") {
+      // En vy aktiveras kort i visaren och det den visar läses av (kamera, färger, dolda objekt – tc-vyer.js). Aktiv vy återställs efteråt.
+      let prev = null; try { prev = await API.view.getCurrentView(); } catch (er) { prev = null; }
+      try { reply(await tcvyLasVy({ id: msg.id, name: msg.name })); }
+      finally { if (prev && prev.id && prev.id !== msg.id) { try { await API.view.selectView(prev.id); } catch (er) { /* lämnas */ } } }
     } else if (msg.type === "ifcModelPlacement") {
       // Lägesplanens 3D-vy: TC:s placering (flytt och vridning) av en modell som är tänd i TC, hittad på filnamnet – för IFC-filer som hämtas ur mapparna.
       const ms = await API.viewer.getModels(), nm = String(msg.name || "").toLowerCase();
