@@ -25,6 +25,7 @@ Samma översikt finns överst i appen (📚 *Guide – alla funktioner*) och i e
 | **Övrigt i editorn** | Förhandsobjekt (pålar, byggvägar, text) kan snappas och orbitas redan i redigeringsläget; extra bekräftelse vid papperskorg för modeller och punktmoln; ”Armera”-genväg på betongobjekt. |
 | **Gantt i 3D** | Tavla/Staplar/Lista, 3D-lägen Alla · Kopplade · Okopplade · ⏱ Tid, dragstreck, pulsera/markera pågående, Ctrl-markering, redigering, Powerproject-export |
 | **Samspel** | 4D-dashboardens Gantt har företräde i TC:s 3D-vy mot 4D-planering |
+| **Tekla** | Reglaget **Tekla** i tidslinjen färgar också objekten som Tekla-verktyget (NSV Tidplan › ⋯ › 4D-data › Skicka) kopplat, från `tekla_items.json`. Bara läsning, egna kopplingar går före. |
 
 ## Vad det gör
 
