@@ -9,7 +9,7 @@
 // Uppdateras för hand till aktuellt klockslag/datum (Europa/Stockholm) varje
 // gång en ny version pushas till GitHub, så man kan se i appen när den
 // senast uppdaterades.
-const APP_VERSION = "2026-12-08 14:42";
+const APP_VERSION = "2026-12-09 11:24";
 
 let API = null;              // Workspace API-instans
 let projectId = null;        // Aktuellt Trimble Connect-projekt
@@ -3130,7 +3130,11 @@ async function applyTimelineColors() {
   if (typeof mgaOn === "function" && !mgaOn()) return; // huvudbrytaren: 4D-planering rör inte modellen
   if (typeof dashboardOwns === "function" && dashboardOwns()) return; // dashboardens Gantt styr 3D-vyn (dashboard-link.js)
   const selectedDate = document.getElementById("timelineDate").value;
-  if (!selectedDate || items.length === 0) return;
+  if (!selectedDate) return;
+  // Teklas kopplingar (tekla-link.js): bara när reglaget "Tekla" är på, aldrig inblandade i items
+  let teklaItems = [];
+  if (typeof tklItems === "function" && typeof tkl !== "undefined" && tkl.on) { try { teklaItems = await tklItems(); } catch (e) { console.warn("Tekla-kopplingar", e); } }
+  if (items.length === 0 && teklaItems.length === 0) return;
 
   const warningDays = settings.warningDaysBeforeEnd || 0;
   const byModel = {}; // modelId -> { planerad:[], pagaende:[], forsenad:[], klar:[], pausad:[] }
@@ -3140,7 +3144,7 @@ async function applyTimelineColors() {
   // Ett objekt i flera aktiviteter (montage → rivning) får en gemensam fas (samma regel som zonerna): försenad före pågår/delvis klar före planerad; allt klart = klar.
   const multi = new Map();
   items.forEach(it => { if (it.modelId && it.objectId != null && it.temporary !== true && it.demolition !== true) { const k = it.modelId + "|" + it.objectId; (multi.get(k) || multi.set(k, []).get(k)).push(it); } });
-  for (const it of items) {
+  for (const it of teklaItems.length ? items.concat(teklaItems) : items) {
     let phase = computeItemPhase(it, selectedDate, warningDays, true); // tidslinjen: verkligt datum spelar ingen roll
     if (!phase) continue;
     const grp = it.modelId && it.objectId != null ? multi.get(it.modelId + "|" + it.objectId) : null;
