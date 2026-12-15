@@ -97,29 +97,41 @@ function l3kCardDefaults(c) {
 }
 const l3kTextW = () => typeof ifcCanvasTextWidth === "function" && typeof document !== "undefined" ? ifcCanvasTextWidth
   : (t, h) => (typeof ifcTextStrokes === "function" ? ifcTextStrokes(String(t).toUpperCase()).width / 6 : String(t).length * 0.55) * h;
-/* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet. */
+/* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet.
+   Omgång 2 (Victor 2026-12-15: "ställa skalan på bokstäverna/siffrorna på en texthöjd", "justera status till Pågår, klar och ta bort delen jag pekar på
+   [ringen]. Jag kan styra om den är klar genom att justera färg istället"): status Öppen/Pågår/Klar i kommentarens färg, ringen bara om Nummer bockas i,
+   egna etiketter (t.ex. Entreprenör i stället för Av), en valfri rad, och texthöjden (rubrikens höjd i meter) skalar hela kortet. */
+const L3K_TH = 0.34;   // rubrikens höjd vid skala 1
+const l3kTh = c => { const v = Number(String((c.card || {}).th || l3Prefs().kTextH || L3K_TH).replace(",", ".")); return Number.isFinite(v) && v > 0 ? Math.max(0.05, Math.min(5, v)) : L3K_TH; };
+const l3kStatus = c => (c.done ? "klar" : (c.card || {}).pagar ? "pagar" : "oppen");
+const L3K_STATUS = { oppen: "Öppen", pagar: "Pågår", klar: "Klar" };
+const L3K_LAB = { by: "Av", date: "Datum", obj: "Objekt" };
 function l3kCardSpec(c, nr, look, W1 = l3kTextW()) {
-  const bubble = look === "bubbla";
-  const S = { klar: "#1f9d55", oppen: "#ea7a1a", ink: "#111827", body: "#374151", muted: "#6b7280", rule: "#b6bec8", edge: "#c3cad3",
+  const bubble = look === "bubbla", k = l3kTh(c) / L3K_TH;
+  const w1 = (t, h, w) => W1(t, h * k, w) / k;   // mått i skala 1
+  const S = { ink: "#111827", body: "#374151", muted: "#6b7280", rule: "#b6bec8", edge: "#c3cad3",
     T: 0.07, rim: bubble ? 0.05 : 0.025, rad: bubble ? 0.3 : 0.18, pad: 0.26, tail: 0.5 };
-  const o = c.card || {}, hide = o.hide || {}, d = l3kCardDefaults(c);
-  const val = k => (o[k] != null && String(o[k]).trim() !== "" ? String(o[k]).trim() : d[k]);
-  const stHex = c.done ? S.klar : S.oppen, statusTxt = c.done ? "Klar" : "Öppen";
+  const o = c.card || {}, hide = o.hide || {}, lab = o.lab || {}, d = l3kCardDefaults(c);
+  const val = key => (o[key] != null && String(o[key]).trim() !== "" ? String(o[key]).trim() : d[key]);
+  const labl = key => (lab[key] != null ? String(lab[key]).trim() : L3K_LAB[key]);
+  const stHex = c.color || L3K_COLORS[0], statusTxt = L3K_STATUS[l3kStatus(c)];
   const wrap = (t, n) => (typeof wrapText === "function" ? wrapText(t, n) : t).split("\n").filter(Boolean);
   const head = wrap(val("title"), 26).slice(0, 3).map(t => ({ t, h: 0.34, w: 600, c: S.ink }));
   const body = hide.body ? [] : wrap(val("body"), 36).slice(0, 3).map(t => ({ t, h: 0.22, w: 400, c: S.body }));
-  const obj = hide.obj ? "" : val("obj").slice(0, 44);
   const nRep = (c.replies || []).length;
-  const cols = [!hide.by && ["Av", val("by")], !hide.date && ["Datum", val("date")], !hide.svar && nRep && ["Svar", String(nRep)]].filter(Boolean);
   const LH = 0.16, VH = 0.23, colGap = 0.35;
-  const colW = cols.map(([l, v]) => Math.max(W1(l, LH, 400), W1(v, VH, 400)));
-  const rowW = cols.length ? colW.reduce((a, b) => a + b, 0) + colGap * (cols.length - 1) : 0;
-  const showSt = !hide.status, showNr = !hide.nr, side = showSt || showNr;
-  const leftW = Math.max(side ? 2.4 : 2.0, rowW, obj ? W1(obj, VH, 400) : 0, ...[...head, ...body].map(l => W1(l.t, l.h, l.w)));
-  const chipTW = W1(statusTxt, 0.2, 600), sideW = Math.max(0.95, chipTW + 0.36);
+  const rows = [];
+  const r1 = [!hide.by && [labl("by"), val("by")], !hide.date && [labl("date"), val("date")], !hide.svar && nRep && ["Svar", String(nRep)]].filter(Boolean);
+  if (r1.length) rows.push(r1);
+  const obj = hide.obj ? "" : val("obj").slice(0, 44); if (obj) rows.push([[labl("obj"), obj]]);
+  const extra = String(o.extra || "").trim().slice(0, 60); if (extra && !hide.extra) rows.push([[String(o.extraL || "").trim(), extra]]);
+  rows.forEach(r => { r.colW = r.map(([l, v]) => Math.max(l ? w1(l, LH, 400) : 0, w1(v, VH, 400))); r.w = r.colW.reduce((a, b) => a + b, 0) + colGap * (r.length - 1); r.lab = r.some(([l]) => l); r.h = (r.lab ? LH * 1.25 : 0) + VH * 1.3; });
+  const showSt = !hide.status, showNr = !!o.showNr, side = showSt || showNr;
+  const leftW = Math.max(side ? 2.4 : 2.0, ...rows.map(r => r.w), ...[...head, ...body].map(l => w1(l.t, l.h, l.w)));
+  const chipTW = w1(statusTxt, 0.2, 600), sideW = showNr ? Math.max(0.95, chipTW + 0.36) : chipTW + 0.36;
   const W = S.pad + leftW + S.pad + (side ? 0.01 + S.pad + sideW + S.pad : 0);
-  const meta = cols.length > 0 || !!obj;
-  const metaH = meta ? 0.14 + (LH * 1.25 + VH * 1.3) * ((cols.length ? 1 : 0) + (obj ? 1 : 0)) + (cols.length && obj ? 0.1 : 0) : 0;
+  const meta = rows.length > 0;
+  const metaH = meta ? 0.14 + rows.reduce((a, r) => a + r.h, 0) + 0.1 * (rows.length - 1) : 0;
   const textH = [...head, ...body].reduce((a, l) => a + l.h * 1.22, 0);
   const H = Math.max(S.pad + textH + (meta ? 0.16 + metaH : 0) + S.pad * 0.9, !side ? 0.6 : showNr ? 1.5 : 0.9);
   const base = [{ k: "rrect", w: W + S.rim * 2, h: H + S.rim * 2, rt: S.rad + S.rim, rb: S.rad + S.rim, cx: 0, cy: 0, color: bubble ? stHex : S.edge, label: "Kant", role: "rim" },
@@ -133,32 +145,34 @@ function l3kCardSpec(c, nr, look, W1 = l3kTextW()) {
   [...head, ...body].forEach(l => { T(l.t, l.h, x0, y, l.w, l.c); y -= l.h * 1.22; });
   if (meta) {
     y -= 0.1; L(x0, y, x0 + leftW, y, 0.02); y -= 0.14;
-    if (cols.length) {
+    rows.forEach((r, ri) => {
       let cx = x0;
-      cols.forEach(([l, v], i) => {
-        T(l, LH, cx, y, 400, S.muted); T(v, VH, cx, y - LH * 1.25, 400, S.ink);
-        if (i < cols.length - 1) L(cx + colW[i] + colGap / 2, y + 0.02, cx + colW[i] + colGap / 2, y - LH * 1.25 - VH * 1.2, 0.012);
-        cx += colW[i] + colGap;
+      r.forEach(([l, v], i) => {
+        if (l) T(l, LH, cx, y, 400, S.muted);
+        T(v, VH, cx, y - (r.lab ? LH * 1.25 : 0), 400, S.ink);
+        if (i < r.length - 1) L(cx + r.colW[i] + colGap / 2, y + 0.02, cx + r.colW[i] + colGap / 2, y - r.h + 0.08, 0.012);
+        cx += r.colW[i] + colGap;
       });
-      if (obj) y -= LH * 1.25 + VH * 1.3 + 0.1;
-    }
-    if (obj) { T("Objekt", LH, x0, y, 400, S.muted); T(obj, VH, x0, y - LH * 1.25, 400, S.ink); }
+      y -= r.h + (ri < rows.length - 1 ? 0.1 : 0);
+    });
   }
   if (side) {
     L(xs - S.pad / 2, H / 2 - S.pad * 0.7, xs - S.pad / 2, -H / 2 + S.pad * 0.7, 0.012);
-    const scx = xs + sideW / 2, chipW = chipTW + 0.36, chipH = 0.36, chipY = showNr ? H / 2 - S.pad - chipH / 2 : 0;
+    const scx = xs + sideW / 2, chipW = chipTW + 0.36, chipH = 0.36, chipY = H / 2 - S.pad - chipH / 2;
     if (showSt) {
-      items.push({ k: "rrect", w: chipW, h: chipH, rt: chipH / 2, rb: chipH / 2, cx: scx, cy: chipY, color: stHex, label: "Status" });
+      items.push({ k: "rrect", w: chipW, h: chipH, rt: chipH / 2, rb: chipH / 2, cx: scx, cy: chipY, color: stHex, label: "Status", chip: true });
       T(statusTxt, 0.2, scx - chipTW / 2, chipY + 0.125, 600, "#ffffff");
     }
     if (showNr) {
       const ringR = Math.min(sideW / 2 - 0.04, 0.42), ringY = showSt ? Math.min(chipY - chipH / 2 - 0.16 - ringR, 0) : 0;
       items.push({ k: "ring", cx: scx, cy: ringY, r: ringR, w: 0.085, color: stHex });
-      if (c.done) items.push({ k: "icon", kind: "klar", cx: scx, cy: ringY, size: ringR * 1.05, color: stHex });
-      else { const nt = String(nr); T(nt, 0.3, scx - W1(nt, 0.3, 600) / 2, ringY + 0.19, 600, S.ink); }
+      const nt = String(nr); T(nt, 0.3, scx - w1(nt, 0.3, 600) / 2, ringY + 0.19, 600, S.ink);
     }
   }
-  return { W, H, S, bubble, stHex, base, items, bottom, top: H / 2 + S.rim, half: W / 2 + S.rim, title: head.map(l => l.t).join(" ") };
+  // Skala hela kortet efter texthöjden (tjockleken T ändras inte).
+  const sc = v => v * k, sp = p => { const q = { ...p }; ["w", "h", "rt", "rb", "cx", "cy", "xa", "ya", "xb", "yb", "x0", "yTop", "r", "size"].forEach(f => { if (typeof q[f] === "number") q[f] *= k; }); if (q.pts) q.pts = q.pts.map(([a, b]) => [a * k, b * k]); return q; };
+  const S2 = { ...S, rim: sc(S.rim), rad: sc(S.rad), pad: sc(S.pad), tail: sc(S.tail) };
+  return { W: sc(W), H: sc(H), S: S2, k, bubble, stHex, base: base.map(sp), items: items.map(sp), bottom: sc(bottom), top: sc(H / 2 + S.rim), half: sc(W / 2 + S.rim), title: head.map(l => l.t).join(" ") };
 }
 const l3kRRectPts = (w, h, rt, rb, cx = 0, cy = 0) => {
   const p = [], arc = (x, y, r, a0) => { if (r <= 0) { p.push([x, y]); return; } for (let i = 0; i <= 6; i++) { const a = a0 + i * Math.PI / 12; p.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } };
@@ -167,8 +181,8 @@ const l3kRRectPts = (w, h, rt, rb, cx = 0, cy = 0) => {
   return p;
 };
 /* Skylten i 3D-vyn: samma kort som i IFC-filen, ritat på en canvas (ppm pixlar per meter). */
-function l3kCard(c, nr, look = l3kLook()) {
-  const sp = l3kCardSpec(c, nr, look), ppm = Math.min(150, 2000 / (sp.half * 2));
+function l3kCard(c, nr, look = l3kLook(), sel = false) {
+  const sp = l3kCardSpec(c, nr, look), ppm = Math.min(150 / sp.k, 2000 / (sp.half * 2));
   const wM = sp.half * 2, hM = sp.top - sp.bottom, cv = document.createElement("canvas");
   cv.width = Math.ceil(wM * ppm); cv.height = Math.ceil(hM * ppm);
   const g = cv.getContext("2d"), X = x => (x + sp.half) * ppm, Y = y => (sp.top - y) * ppm;
@@ -188,8 +202,17 @@ function l3kCard(c, nr, look = l3kLook()) {
       g.stroke();
     }
   });
+  if (sel) { const m = 0.05 * sp.k; g.strokeStyle = "#2563eb"; g.lineWidth = m * ppm; g.beginPath(); l3kRRectPts(sp.W + sp.S.rim * 2 - m, sp.H + sp.S.rim * 2 - m, sp.S.rad + sp.S.rim, sp.S.rad + sp.S.rim).forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.stroke(); }   // markerad (Ctrl+klick) för export
   cv.spec = sp; cv.wM = wM; cv.hM = hM;
   return cv;
+}
+/* Knäckt stolpe (Victor 2026-12-15: "knäcka pratbubblorna så att jag kan anpassa dom mot varandra och slipper att dom täcker över varandra"):
+   c.off = [dx, dy] i meter flyttar skylten i sidled. Stolpen går då vågrätt från punkten ut till knät och sedan lodrätt upp till skylten. */
+const l3kOff = c => (Array.isArray(c.off) && c.off.length === 2 && c.off.every(Number.isFinite) ? c.off : [0, 0]);
+function l3kPts(c) {
+  const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), o = l3kOff(c);
+  const knee = base.clone().add(new THREE.Vector3(o[0], o[1], 0)), top = knee.clone().add(new THREE.Vector3(0, 0, l3kLift(c)));
+  return { base, knee, top, pole: o[0] || o[1] ? [base, knee, top] : [base, top] };
 }
 function l3kSignsBuild() {
   if (!l3) return;
@@ -202,18 +225,18 @@ function l3kSignsBuild() {
   l3k.list.forEach((c, i) => {
     if (!l3k.showDone && c.done) return;
     if (!(typeof l3aOn !== "function" || l3aOn(c))) return; // släckt mapp
-    const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), lift = l3kLift(c);
-    const cv = l3kCard(c, i + 1, look), tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const P = l3kPts(c), base = P.base, lift = l3kLift(c);
+    const cv = l3kCard(c, i + 1, look, l3kUi.sel.has(c.id)), tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
     if ("encoding" in tex) tex.encoding = THREE.sRGBEncoding;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: true, depthTest: false, alphaTest: 0.05 }));
     sp.material.userData.noEdl = true;   // skriver djup så att djupskuggningen (EDL) inte mörkar skylten med punktmolnets djup bakom den
     // Samma storlek och läge som i IFC-filen: kortets mitt ligger lika högt över punkten som i exporten (pratbubblan: spetsen mot stolpen).
     const spc = cv.spec, up = lift + (spc.bubble ? spc.S.tail : 0) + spc.H / 2;
     sp.scale.set(cv.wM, cv.hM, 1);
-    sp.center.set(0.5, -spc.bottom / cv.hM); sp.position.copy(base).add(new THREE.Vector3(0, 0, up));
+    sp.center.set(0.5, -spc.bottom / cv.hM); sp.position.copy(P.knee).add(new THREE.Vector3(0, 0, up));
     sp.userData.dz = up - lift;
     sp.userData.commentId = c.id; sp.renderOrder = 1000;   // alltid överst – punktmoln och modeller ska inte skymma skylten (Victor 2026-11-11)
-    const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints([base, base.clone().add(new THREE.Vector3(0, 0, lift))]), new THREE.LineBasicMaterial({ color: new THREE.Color(l3kCol(c)) }));
+    const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.pole), new THREE.LineBasicMaterial({ color: new THREE.Color(l3kCol(c)) }));
     pole.userData.noHit = true; pole.raycast = () => {}; pole.userData.commentId = c.id; pole.userData.kPart = "pole";
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(l3kCol(c)) }));
     dot.position.copy(base); dot.userData.noHit = true; dot.raycast = () => {}; dot.userData.commentId = c.id; dot.userData.kPart = "dot";
@@ -232,6 +255,13 @@ function l3kTap(e) {
   if (front && front.distance < hit.distance - 0.05) return false;
   const c = l3k.list.find(x => x.id === hit.object.userData.commentId);
   if (!c) return false;
+  // Ctrl+klick: markera skylten (tillsammans med objekt) för Exportera markerade som IFC (Victor 2026-12-15).
+  if (e.ctrlKey || e.metaKey) {
+    if (l3kUi.sel.has(c.id)) l3kUi.sel.delete(c.id); else l3kUi.sel.add(c.id);
+    l3kSignsBuild(); l3kRenderTab(); l3Render();
+    l3Status(l3kUi.sel.size ? `${l3kUi.sel.size} kommentarer markerade. Högerklick på ett markerat objekt › Exportera markerade som IFC tar med dem i samma fil.` : "Inga kommentarer markerade.");
+    return true;
+  }
   l3kOpen(c);
   return true;
 }
@@ -310,31 +340,53 @@ function l3kOpen(c, edit) {
   if (rp) rp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) pop.querySelector('[data-k="reply"]').click(); if (e.key === "Escape") l3kClose(); };
   l3kDraw();
 }
-/* Skyltens rutor i popupen (Victor 2026-12-15: "att jag ska kunna justera på alla olika rutor"): text per ruta (tomt = standard) och en
-   bock för att visa eller dölja rutan. Ändringen syns direkt på skylten i 3D-vyn och följer med i IFC-exporten. Dold bakom "Skylt". */
-const L3K_CARD_ROWS = [["title", "Rubrik", null, true], ["body", "Text", "body", true], ["by", "Av", "by", true], ["date", "Datum", "date", true],
-  ["obj", "Objekt", "obj", true], [null, "Svar", "svar", false], [null, "Status", "status", false], [null, "Nummer", "nr", false]];
+/* Skyltens rutor i popupen (Victor 2026-12-15: "att jag ska kunna justera på alla olika rutor"): text och etikett per ruta (tomt = standard),
+   en bock för att visa eller dölja rutan, status Öppen/Pågår/Klar, texthöjd och knäckt stolpe. Ändringen syns direkt på skylten i 3D-vyn
+   och följer med i IFC-exporten. Dold bakom "Skylt". */
 function l3kCardUi(c) {
-  const esc = escHtml, o = c.card || {}, h = o.hide || {}, d = l3kCardDefaults(c), look = l3kLook();
-  const rows = L3K_CARD_ROWS.map(([k, lbl, hk, txt]) => `<div class="v3-ccard-r"><label title="${hk ? "Visa eller dölj rutan" : "Rubriken visas alltid"}"><input type="checkbox" ${hk ? `data-ch="${hk}"` : "disabled"} ${hk && h[hk] ? "" : "checked"} />${lbl}</label>${txt ? `<input type="text" data-cf="${k}" value="${esc(o[k] || "")}" placeholder="${esc(d[k] || "–")}" />` : ""}</div>`).join("");
+  const esc = escHtml, o = c.card || {}, h = o.hide || {}, lab = o.lab || {}, d = l3kCardDefaults(c), look = l3kLook(), stv = l3kStatus(c);
+  const chk = (hk, on, title) => `<input type="checkbox" ${hk ? `data-ch="${hk}"` : "disabled"} ${on ? "checked" : ""} title="${title || "Visa eller dölj rutan"}" />`;
+  const txt = (k, ph, cls = "") => `<input type="text" class="${cls}" data-cf="${k}" value="${esc(o[k] || "")}" placeholder="${esc(ph || "–")}" />`;
+  const labIn = k => `<input type="text" class="lab" data-cl="${k}" value="${esc(lab[k] != null ? lab[k] : "")}" placeholder="${esc(L3K_LAB[k])}" title="Etikett (t.ex. Entreprenör i stället för Av)" />`;
+  const row = (name, inner, ck = "") => `<div class="v3-ccard-r"><span class="ck">${ck}</span><label>${name}</label>${inner}</div>`;
+  const glob = Number(l3Prefs().kTextH) || L3K_TH;
   return `<details class="v3-ccard" ${l3k.cardOpen ? "open" : ""}><summary>Skylt</summary>
-    <div class="v3-ccard-r"><label>Utseende</label><select data-clook><option value="skylt" ${look === "skylt" ? "selected" : ""}>Skylt</option><option value="bubbla" ${look === "bubbla" ? "selected" : ""}>Pratbubbla</option></select></div>
-    ${rows}<div class="v3-ccard-f"><span>Tomt fält = standard. Gäller skylten i vyn och IFC-exporten.</span><button type="button" data-k="cardreset">Återställ</button></div></details>`;
+    ${row("Utseende", `<select data-clook><option value="skylt" ${look === "skylt" ? "selected" : ""}>Skylt</option><option value="bubbla" ${look === "bubbla" ? "selected" : ""}>Pratbubbla</option></select>`)}
+    ${row("Texthöjd", `<input type="text" inputmode="decimal" data-cf="th" value="${esc(o.th || "")}" placeholder="${String(glob).replace(".", ",")} m" title="Rubrikens höjd i meter. Resten av skylten skalas med. Tomt = samma som alla (${String(glob).replace(".", ",")} m)." /><button type="button" data-k="thall" title="Använd den här texthöjden på alla skyltar som inte har en egen">Alla</button>`)}
+    ${row("Status", `<select data-cstat>${Object.entries(L3K_STATUS).map(([k, v]) => `<option value="${k}" ${stv === k ? "selected" : ""}>${v}</option>`).join("")}</select>`, chk("status", !h.status))}
+    ${row("Rubrik", txt("title", d.title), chk(null, true, "Rubriken visas alltid"))}
+    ${row("Text", txt("body", d.body || "Resten av texten"), chk("body", !h.body))}
+    ${["by", "date", "obj"].map(k => `<div class="v3-ccard-r"><span class="ck">${chk(k, !h[k])}</span>${labIn(k)}${txt(k, d[k])}</div>`).join("")}
+    <div class="v3-ccard-r"><span class="ck">${chk("extra", !h.extra)}</span><input type="text" class="lab" data-cf="extraL" value="${esc(o.extraL || "")}" placeholder="Etikett" title="Etikett för den egna raden (får vara tom)" />${txt("extra", "Valfri text")}</div>
+    ${row("Svar", "", chk("svar", !h.svar))}
+    ${row("Nummer", "", `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
+    ${l3kOff(c)[0] || l3kOff(c)[1] ? row("Stolpe", `<button type="button" data-k="cardstraight" title="Skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
+    <div class="v3-ccard-f"><span>Tomt fält = standard. Skylten i sidled: dra i handtaget mitt på stolpen.</span><button type="button" data-k="cardreset">Återställ</button></div></details>`;
 }
 function l3kCardWire(pop, c) {
   const det = pop.querySelector(".v3-ccard"); if (!det) return;
   det.ontoggle = () => { l3k.cardOpen = det.open; };
   let tm = null;
   const redraw = () => { clearTimeout(tm); tm = setTimeout(() => { l3kSignsBuild(); l3Render(); }, 120); };
-  const tidy = () => { const o = c.card || {}; Object.keys(o).forEach(k => { if (k !== "hide" && !String(o[k] || "").trim()) delete o[k]; }); if (o.hide) { Object.keys(o.hide).forEach(k => { if (!o.hide[k]) delete o.hide[k]; }); if (!Object.keys(o.hide).length) delete o.hide; } if (Object.keys(o).length) c.card = o; else delete c.card; };
+  const tidy = () => {
+    const o = c.card || {};
+    Object.keys(o).forEach(k => { if (typeof o[k] === "string" && !o[k].trim()) delete o[k]; if (o[k] === false) delete o[k]; });
+    ["hide", "lab"].forEach(g => { if (o[g]) { Object.keys(o[g]).forEach(k => { if (!o[g][k] && o[g][k] !== "") delete o[g][k]; }); if (!Object.keys(o[g]).length) delete o[g]; } });
+    if (Object.keys(o).length) c.card = o; else delete c.card;
+  };
   const save = async () => { tidy(); redraw(); await l3kWrite(c); };
-  det.querySelectorAll("[data-cf]").forEach(inp => {
-    inp.oninput = () => { c.card = c.card || {}; c.card[inp.dataset.cf] = inp.value; redraw(); };
-    inp.onchange = save;
-  });
-  det.querySelectorAll("[data-ch]").forEach(cb => { cb.onchange = () => { c.card = c.card || {}; c.card.hide = c.card.hide || {}; c.card.hide[cb.dataset.ch] = !cb.checked; save(); }; });
+  const card = () => (c.card = c.card || {});
+  det.querySelectorAll("[data-cf]").forEach(inp => { inp.oninput = () => { card()[inp.dataset.cf] = inp.value; redraw(); }; inp.onchange = save; });
+  // Etikett: tomt fält = standard (Av, Datum, Objekt). Ett mellanslag ger ingen etikett alls.
+  det.querySelectorAll("[data-cl]").forEach(inp => { inp.oninput = () => { const o = card(); o.lab = o.lab || {}; if (inp.value === "") delete o.lab[inp.dataset.cl]; else o.lab[inp.dataset.cl] = inp.value; redraw(); }; inp.onchange = save; });
+  det.querySelectorAll("[data-ch]").forEach(cb => { cb.onchange = () => { const o = card(); o.hide = o.hide || {}; o.hide[cb.dataset.ch] = !cb.checked; save(); }; });
+  const nr = det.querySelector("[data-cnr]"); if (nr) nr.onchange = () => { card().showNr = nr.checked; save(); };
+  const stt = det.querySelector("[data-cstat]"); if (stt) stt.onchange = async () => { const v = stt.value, was = c.done; c.done = v === "klar"; card().pagar = v === "pagar"; tidy(); if (was !== c.done) { l3kOpen(c); l3kDraw(); } else redraw(); await l3kWrite(c); };
   const lk = det.querySelector("[data-clook]"); if (lk) lk.onchange = () => { l3SetPref("kIfcLook", lk.value); redraw(); if (typeof l3kRenderTab === "function") l3kRenderTab(); };
-  const rs = det.querySelector('[data-k="cardreset"]'); if (rs) rs.onclick = async () => { delete c.card; l3kOpen(c); await l3kWrite(c); };
+  const on = (k, fn) => { const b = det.querySelector(`[data-k="${k}"]`); if (b) b.onclick = fn; };
+  on("thall", () => { const v = Number(String((c.card || {}).th || "").replace(",", ".")); if (!(v > 0)) { l3Status("Skriv en texthöjd i meter först, t.ex. 0,6.", true); return; } l3SetPref("kTextH", v); delete c.card.th; save(); l3kOpen(c); l3Status(`Alla skyltar utan egen texthöjd har nu ${String(v).replace(".", ",")} m.`); });
+  on("cardstraight", async () => { delete c.off; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
+  on("cardreset", async () => { delete c.card; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
 }
 function l3kClose() {
   const pop = document.getElementById("v3CPop");
@@ -366,7 +418,7 @@ function l3kActive0() {
 }
 function l3kHandlesPlace() {
   const c = l3kActive(), visible = c && (l3k.showDone || !c.done);
-  if (!visible) { if (l3kH.xy) l3kH.xy.style.display = "none"; if (l3kH.z) l3kH.z.style.display = "none"; return; }
+  if (!visible) { ["xy", "z", "side"].forEach(k => { if (l3kH[k]) l3kH[k].style.display = "none"; }); return; }
   if (!l3kH.xy) {
     const host = l3.renderer.domElement.parentElement, mk = (cls, title, html, kind) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "v3-khandle " + cls; b.title = title; b.innerHTML = html;
@@ -374,24 +426,26 @@ function l3kHandlesPlace() {
       host.appendChild(b); return b;
     };
     l3kH.xy = mk("xy", "Dra för att flytta kommentarens punkt – den glider på ytan av objektet den sitter på", `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>`, "xy");
+    l3kH.side = mk("side", "Dra för att flytta skylten i sidled – stolpen knäcks (Skift: jämna 10 cm). Rak stolpe igen: Skylt › Rak stolpe", `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>`, "side");
     l3kH.z = mk("z", "Dra för att flytta skylten i höjdled (Skift: jämna 10 cm)", `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>`, "z");
   }
-  const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]);
+  const P = l3kPts(c), base = P.base;
   const col = l3kCol(c), put = (el, p, show) => { const q = l3ToScreen(p); el.style.display = show && !q.behind ? "grid" : "none"; el.style.left = q.x + "px"; el.style.top = q.y + "px"; el.style.borderColor = col; el.style.color = col; el.classList.toggle("drag", !!(l3kH.drag && l3kH.drag.kind === el.classList[1])); };
   put(l3kH.xy, base, true);
   // Rakt uppifrån går höjden inte att dra (och handtaget skulle ligga på punktens) – vrid vyn för höjden.
   const look = l3.camera.getWorldDirection(new THREE.Vector3());
-  put(l3kH.z, base.clone().add(new THREE.Vector3(0, 0, l3kLift(c))), l3kSigns() && Math.abs(look.z) < 0.97);
+  put(l3kH.z, P.top, l3kSigns() && Math.abs(look.z) < 0.97);
+  put(l3kH.side, P.knee.clone().add(new THREE.Vector3(0, 0, l3kLift(c) * 0.5)), l3kSigns());
 }
 /* Flyttar skylt, stolpe och punkt för en kommentar utan att bygga om skyltarna (medan man drar). */
 function l3kSignMove(c) {
   const g = l3.groups.csigns; if (!g) return;
-  const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), top = base.clone().add(new THREE.Vector3(0, 0, l3kLift(c)));
+  const P = l3kPts(c), base = P.base, top = P.top;
   g.children.forEach(o => {
     if (o.userData.commentId !== c.id) return;
     if (o.isSprite) o.position.copy(top).add(new THREE.Vector3(0, 0, o.userData.dz || 0));
     else if (o.userData.kPart === "dot") o.position.copy(base);
-    else if (o.userData.kPart === "pole") { o.geometry.dispose(); o.geometry = new THREE.BufferGeometry().setFromPoints([base, top]); }
+    else if (o.userData.kPart === "pole") { o.geometry.dispose(); o.geometry = new THREE.BufferGeometry().setFromPoints(P.pole); }
   });
 }
 /* Samma objekt som kommentaren gäller? (Kommentarer på marken eller en punkt får ligga på vilken yta som helst.) */
@@ -416,7 +470,10 @@ function l3kHDown(e, kind) {
   e.preventDefault(); e.stopPropagation();
   const el = e.currentTarget; el.setPointerCapture(e.pointerId);
   const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]);
-  const d = l3kH.drag = { kind, c, pos0: c.pos.slice(), lift0: l3kLift(c), x0: e.clientX, y0: e.clientY, moved: false };
+  const d = l3kH.drag = { kind, c, pos0: c.pos.slice(), lift0: l3kLift(c), off0: l3kOff(c).slice(), x0: e.clientX, y0: e.clientY, moved: false };
+  // Sidled: vågrätt plan på handtagets höjd; skillnaden mellan träffpunkterna flyttar skylten.
+  const planeHit = ev => { const r = l3.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), l3.camera); return rc.ray.intersectPlane(d.plane, new THREE.Vector3()); };
+  if (kind === "side") { const P = l3kPts(c); d.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(P.knee.z + d.lift0 * 0.5)); d.h0 = planeHit(e); }
   if (kind === "z") {
     const top = base.clone().add(new THREE.Vector3(0, 0, d.lift0)), p0 = l3ToScreen(top), p1 = l3ToScreen(top.clone().add(new THREE.Vector3(0, 0, 1)));
     d.v = [p1.x - p0.x, p1.y - p0.y]; d.vv = d.v[0] * d.v[0] + d.v[1] * d.v[1] || 1;
@@ -430,6 +487,12 @@ function l3kHDown(e, kind) {
       el.classList.toggle("off", !h);
       if (!h) return; // utanför objektet: punkten står kvar på objektet
       c.pos = [r3(h.x + l3.O[0]), r3(h.y + l3.O[1]), r3(h.z + l3.O[2])];
+    } else if (kind === "side") {
+      const h = planeHit(ev); if (!h || !d.h0) return;
+      let ox = d.off0[0] + h.x - d.h0.x, oy = d.off0[1] + h.y - d.h0.y;
+      if (ev.shiftKey) { ox = Math.round(ox * 10) / 10; oy = Math.round(oy * 10) / 10; }
+      c.off = Math.hypot(ox, oy) < 0.05 ? undefined : [r3(ox), r3(oy)];
+      if (!c.off) delete c.off;
     } else {
       let lift = d.lift0 + ((ev.clientX - d.x0) * d.v[0] + (ev.clientY - d.y0) * d.v[1]) / d.vv;
       if (ev.shiftKey) lift = Math.round(lift * 10) / 10;
@@ -443,12 +506,12 @@ function l3kHDown(e, kind) {
     l3kH.drag = null; el.classList.remove("off");
     if (!d.moved) { l3Render(); return; }
     if (c === l3k.draft) { l3Render(); return; }   // ny kommentar: läget följer med när den sparas
-    if (c.pos.join() === d.pos0.join() && l3kLift(c) === d.lift0) { l3Status("Punkten står kvar – den kan bara flyttas på objektet den sitter på."); l3Render(); return; }
-    const now = { pos: c.pos.slice(), lift: c.lift }, was = { pos: d.pos0, lift: d.lift0 };
-    const apply = s => { c.pos = s.pos.slice(); if (kind === "z" || Number.isFinite(c.lift)) c.lift = s.lift; l3kDraw(); l3kWrite(c); };
-    if (typeof l3VPush === "function") l3VPush(() => apply(was), () => apply(now), kind === "xy" ? "flytta kommentaren" : "kommentarens höjd");
+    if (c.pos.join() === d.pos0.join() && l3kLift(c) === d.lift0 && l3kOff(c).join() === d.off0.join()) { l3Status("Punkten står kvar – den kan bara flyttas på objektet den sitter på."); l3Render(); return; }
+    const now = { pos: c.pos.slice(), lift: c.lift, off: l3kOff(c).slice() }, was = { pos: d.pos0, lift: d.lift0, off: d.off0 };
+    const apply = s => { c.pos = s.pos.slice(); if (kind === "z" || Number.isFinite(c.lift)) c.lift = s.lift; if (s.off[0] || s.off[1]) c.off = s.off.slice(); else delete c.off; l3kDraw(); l3kWrite(c); };
+    if (typeof l3VPush === "function") l3VPush(() => apply(was), () => apply(now), kind === "xy" ? "flytta kommentaren" : kind === "side" ? "skylten i sidled" : "kommentarens höjd");
     l3kDraw(); l3kWrite(c);
-    l3Status(kind === "xy" ? "Kommentarens punkt är flyttad (Ctrl+Z ångrar)." : `Skylten står ${String(l3kLift(c).toFixed(2)).replace(".", ",")} m över punkten (Ctrl+Z ångrar).`);
+    l3Status(kind === "xy" ? "Kommentarens punkt är flyttad (Ctrl+Z ångrar)." : kind === "side" ? "Skylten är flyttad i sidled (Ctrl+Z ångrar)." : `Skylten står ${String(l3kLift(c).toFixed(2)).replace(".", ",")} m över punkten (Ctrl+Z ångrar).`);
   };
   el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 }
@@ -552,7 +615,7 @@ function l3kIfcBuild(list) {
   const dir = v => E(`IFCDIRECTION(${ifcPt(v)})`);
   const W1 = (t, h, w) => canvasOk ? ifcCanvasTextWidth(t, h, w) : ifcTextStrokes(String(t).toUpperCase()).width * h / 6;
   const text = (t, h, x0, yTop, weight, color) => canvasOk
-    ? ifcCanvasText(doc, t, { h, t: 0.003, x0, yTop, weight, style: st(color, "Text"), flat: true })
+    ? ifcCanvasText(doc, t, { h, t: 0.008, x0, yTop, weight, style: st(color, "Text"), flat: true })
     : ifcTextSolid(doc, t, { h: h * 0.72, t: 0.012, rx: 1, ry: 0, start: x0, across: yTop - h * 0.5, style: st(color, "Text") });
   const slab = (poly, z0, t, color, label) => {
     const pl = E(`IFCPOLYLINE((${[...poly, poly[0]].map(q => E(`IFCCARTESIANPOINT((${ifcNum(q[0])},${ifcNum(q[1])}))`)).join(",")}))`);
@@ -570,20 +633,23 @@ function l3kIfcBuild(list) {
   list.forEach(({ c, nr }) => {
     const sp = l3kCardSpec(c, nr, look, W1), S = sp.S, T = S.T, W = sp.W, H = sp.H, col = l3kCol(c);
     const first = sp.title || "Kommentar";
-    const P = c.pos, lift = l3kLift(c) + (sp.bubble ? S.tail : 0), up = lift + H / 2;
+    const P = c.pos, lift = l3kLift(c) + (sp.bubble ? S.tail : 0), up = lift + H / 2;   // S.tail är skalad med texthöjden
     const axes = (o, rx, ry, nx, ny) => E(`IFCLOCALPLACEMENT(${doc.sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(o)})`)},${dir([nx, ny, 0])},${dir([rx, ry, 0])})`)})`);
-    const center = [P[0], P[1], P[2] + up];
+    const off = l3kOff(c), center = [P[0] + off[0], P[1] + off[1], P[2] + up];
     // Skyltens koordinatsystem: X = läsriktning, Y = uppåt, Z = mot betraktaren (kortet centrerat i Z).
     const parts = sp.base.map(b => b.role === "board"
       ? slab(l3kRRectPts(b.w, b.h, b.rt, b.rb, b.cx, b.cy), -T / 2 - 0.006, T + 0.012, b.color, b.label)
       : slab(b.k === "poly" ? b.pts : l3kRRectPts(b.w, b.h, b.rt, b.rb, b.cx, b.cy), -T / 2 - 0.004, T + 0.008, b.color, b.label));
     parts.push(rod(0, -up, 0, lift + 0.02, 0.03, "#9aa3ad", "Stolpe"));
-    parts.push(rod(0, -up, 0, 0.05, 0.18, col, "Markering"));
-    parts.push(rod(0, -up + 0.05, 0, 0.03, 0.1, "#ffffff", "Markering"));
+    // Knäckt stolpe: vågrätt från punkten till knät. Punkten i skyltens system: x = −off·r, z = −off·n.
+    const bx = -(off[0] * r[0] + off[1] * r[1]), bz = -(off[0] * n[0] + off[1] * n[1]), oL = Math.hypot(bx, bz);
+    if (oL > 0.01) parts.push(rod(bx, -up, bz, oL + 0.03, 0.03, "#9aa3ad", "Stolpe", [-bx / oL, 0, -bz / oL], [0, 1, 0]));
+    parts.push(rod(bx, -up, bz, 0.05, 0.18, col, "Markering"));
+    parts.push(rod(bx, -up + 0.05, bz, 0.03, 0.1, "#ffffff", "Markering"));
     const name = `Kommentar ${nr}: ${first.slice(0, 60)}`;
     const el = doc.proxy(name, c.text || "", "4D-kommentar", axes(center, r[0], r[1], n[0], n[1]), doc.shape(parts.join(","), "SweptSolid"), c.id);
     elems.push(el);
-    doc.props(el, [["Text", c.text || ""], ["Av", c.by || ""], ["Datum", c.at ? c.at.slice(0, 16).replace("T", " ") : ""], ["Status", c.done ? "Klar" : "Öppen"],
+    doc.props(el, [["Text", c.text || ""], ["Av", c.by || ""], ["Datum", c.at ? c.at.slice(0, 16).replace("T", " ") : ""], ["Status", L3K_STATUS[l3kStatus(c)]],
       ["Svar", (c.replies || []).map(x => `${x.by || ""}: ${x.text}`).join(" | ")], ["Objekt", (c.target && c.target.name) || ""], ["Objektets GUID", (c.target && c.target.guid) || ""],
       ["Nummer", nr], ["Arbetsyta", plan ? plan.name || "" : ""]]);
     // Innehållet: platta ytor strax framför kortet (byggs en gång, används på båda sidor).
@@ -592,7 +658,7 @@ function l3kIfcBuild(list) {
     const items = sp.items.map(p => {
       if (p.k === "text") return text(p.t, p.h, p.x0, p.yTop, p.weight, p.color);
       if (p.k === "line") return line(p);
-      if (p.k === "rrect") return slab(l3kRRectPts(p.w, p.h, p.rt, p.rb, p.cx, p.cy), 0, z, p.color, p.label);
+      if (p.k === "rrect") return slab(l3kRRectPts(p.w, p.h, p.rt, p.rb, p.cx, p.cy), 0, p.chip ? 0.004 : z, p.color, p.label);
       if (p.k === "icon") return icon(p.kind, p.cx, p.cy, p.size, p.color);
       if (p.k === "ring" && canvasOk) {
         const sz = p.r * 2 + 0.02;
@@ -605,7 +671,7 @@ function l3kIfcBuild(list) {
     const its = items.filter(Boolean); if (!its.length) return;
     const shp = doc.shape(its.join(","), "Tessellation");
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
-      const dz = T / 2 + 0.006 + 0.001;
+      const dz = T / 2 + 0.006 + 0.004;   // 4 mm framför kortet (1 mm flimrade i Trimble Connect, Victor 2026-12-15)
       const o = [center[0] + sn * n[0] * dz, center[1] + sn * n[1] * dz, center[2]];
       elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id));
     });
@@ -631,4 +697,16 @@ async function l3kExportIfc(ids) {
     l3Toast(`${r.n} kommentarer sparade som 3D-skyltar i Trimble Connect: ${r.fileName}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 9000);
     return r;
   } catch (e) { busyProgress(key, "", null); l3Status("Kunde inte spara kommentarerna i Trimble Connect: " + e.message, true); throw e; }
+}
+/* Kommentarer som följer med Exportera markerade som IFC (Victor 2026-12-15: "markera både kommentaren och mobilkranen i bilden och tryck på
+   exportera ifc"): de som är markerade (Ctrl+klick på skylten eller i listan) och de som sitter på något av de markerade objekten.
+   Numret är kommentarens nummer i listan. */
+function l3kForExport(pids, guids) {
+  const P = new Set(pids || []), G = new Set(guids || []);
+  return l3k.list.map((c, i) => ({ c, nr: i + 1 })).filter(({ c }) => {
+    if (l3kUi.sel.has(c.id)) return true;
+    if (!(l3k.showDone || !c.done) || !(typeof l3aOn !== "function" || l3aOn(c)) || l3k.hidden) return false;
+    const t = c.target || {};
+    return (t.kind === "place" && P.has(t.id)) || (t.kind === "ifc" && t.guid && G.has(t.guid));
+  });
 }

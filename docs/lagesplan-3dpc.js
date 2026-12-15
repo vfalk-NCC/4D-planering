@@ -404,14 +404,27 @@ function l3pcEdlInit(r) {
 function l3pcRenderScene() {
   const r = l3.renderer;
   if (!l3pcEdlOn()) { r.render(l3.scene, l3.camera); return; }
+  const ks = l3.groups.csigns, ksOn = !!(ks && ks.visible && ks.children.length);
   try {
     const size = r.getDrawingBufferSize(new THREE.Vector2());
     if (!l3pcE) l3pcE = l3pcEdlInit(r);
     if (l3pcE.w !== size.x || l3pcE.h !== size.y) { l3pcE.rt.setSize(size.x, size.y); l3pcE.w = size.x; l3pcE.h = size.y; l3pcE.mat.uniforms.px.value.set(1 / size.x, 1 / size.y); }
     const cam = l3.camera, u = l3pcE.mat.uniforms; u.near.value = cam.near; u.far.value = cam.far; u.ortho.value = cam.isOrthographicCamera ? 1 : 0; u.str.value = l3pcEdlStr() / 100;
+    // Kommentarsskyltarna (ritas alltid överst, utan djup) tas ur djupskuggningen och ritas efteråt: annars mörkade EDL skylten med
+    // punktmolnets djup bakom den, så att bakgrunden lyste igenom det vita och flimrade (Victor 2026-12-15).
+    if (ksOn) ks.visible = false;
     r.setRenderTarget(l3pcE.rt); r.clear(); r.render(l3.scene, cam); r.setRenderTarget(null); r.clear();
     r.render(l3pcE.sc, l3pcE.cam);
-  } catch (e) { r.setRenderTarget(null); l3pcE = null; l3Prefs().pcEdl = 0; l3Prefs().sceneEdl = 0; r.render(l3.scene, l3.camera); }
+    if (ksOn) l3pcOverlay(ks);
+  } catch (e) { if (ksOn) ks.visible = true; r.setRenderTarget(null); l3pcE = null; l3Prefs().pcEdl = 0; l3Prefs().sceneEdl = 0; r.render(l3.scene, l3.camera); }
+}
+/* Ritar en grupp ensam ovanpå bilden (utan bakgrund och utan att rensa): resten av scenen göms under tiden. */
+function l3pcOverlay(grp) {
+  const r = l3.renderer, sc = l3.scene, bg = sc.background, fog = sc.fog, ac = r.autoClear, vis = [];
+  sc.children.forEach(o => { if (o !== grp && o.visible) { vis.push(o); o.visible = false; } });
+  grp.visible = true; sc.background = null; sc.fog = null; r.autoClear = false;
+  try { r.render(sc, l3.camera); }
+  finally { vis.forEach(o => { o.visible = true; }); sc.background = bg; sc.fog = fog; r.autoClear = ac; }
 }
 /* Rund punkt: en liten cirkel som mask (alphaTest) – lika billig som fyrkanten. */
 let l3pcDisc = null;
