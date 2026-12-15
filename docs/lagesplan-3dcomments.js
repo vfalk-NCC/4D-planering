@@ -217,11 +217,12 @@ function l3kImgLayers(img, res, kind) {
     }
     C = C.map((c0, j) => S[j][3] ? [S[j][0] / S[j][3], S[j][1] / S[j][3], S[j][2] / S[j][3]] : c0);
   }
-  // Kantpixlar (kantutjämning) som hamnat i det vita räknas till närmaste färg i stället – annars blir texten tunn och trasig.
+  // Kantpixlar (kantutjämning) som hamnat i det vita men är mörkare än halvvägs räknas till närmaste färg. Gränsen ligger på halva vägen
+  // (128): högre gräns gjorde texten fet och ihopflytande (Victor 2026-12-15, tät tidplan).
   const isW = C.map(c0 => Math.min(...c0) > 232), nonW = C.map((c0, j) => j).filter(j => !isW[j]);
   if (nonW.length) for (let i = 0; i < N; i++) {
     if (!isW[lab[i]]) continue;
-    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; if (Math.min(r, gg, b) > 205) continue;
+    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; if (Math.min(r, gg, b) > 128) continue;
     let bi = nonW[0], bd = 1e12; nonW.forEach(j => { const e = wd(r, gg, b, C[j][0], C[j][1], C[j][2]); if (e < bd) { bd = e; bi = j; } }); lab[i] = bi;
   }
   // Dokument: grå toner från kantutjämnad text slås ihop till textens mörkaste grå – tydligare text och färre lager.
@@ -284,10 +285,12 @@ function l3kImgLayers(img, res, kind) {
 /* Bilden i IFC som färgade platta ytor (texturen, IfcBlobTexture, syntes inte i Trimble Connect – Victor 2026-12-15: "Det som fungerade var
    färgade ytor"). kImgRes = bildpunkter i bredd för dokument; foton får hälften (bruset kostar annars mycket). */
 const L3K_RES = [[1200, "Låg"], [1800, "Medel"], [2400, "Hög"], [3200, "Max"]];
+// Gamla värden (400/700/1000 från första versionen) räknas inte – då gäller Max, som behövs för en tät tidplan (Victor 2026-12-15).
+const l3kImgRes = () => { const v = Number(l3Prefs().kImgRes); return L3K_RES.some(([x]) => x === v) ? v : 3200; };
 function l3kIfcImg(doc, p, st) {
   const img = l3kImg(p.c); if (!img) return null;
-  const kind = l3kImgKind(p.c, img), r0 = Number(l3Prefs().kImgRes) || 2400, res = Math.round(kind === "photo" ? r0 * 0.5 : r0), ppm = res / p.w;
-  return l3kImgLayers(img, res, kind).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: 0.003 + L.k * 0.0008, flat: true, tol: kind === "photo" ? 1.2 : 1.0, style: st(L.color, "Bild"),
+  const kind = l3kImgKind(p.c, img), r0 = l3kImgRes(), res = Math.round(kind === "photo" ? r0 * 0.5 : r0), ppm = res / p.w;
+  return l3kImgLayers(img, res, kind).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: 0.003 + L.k * 0.0008, flat: true, tol: kind === "photo" ? 1.2 : Math.max(1, res / 2000), style: st(L.color, "Bild"),
     draw: g => { g.imageSmoothingEnabled = false; g.drawImage(L.mask, 0, 0, p.w * ppm, p.h * ppm); } }));
 }
 /* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet.
@@ -577,7 +580,7 @@ function l3kCardUi(c) {
     <div class="v3-ccard-r"><span class="ck">${chk("extra", !h.extra)}</span><input type="text" class="lab" data-cf="extraL" value="${esc(o.extraL || "")}" placeholder="Etikett" title="Etikett för den egna raden (får vara tom)" />${txt("extra", "Valfri text")}</div>
     ${row("Bild", `<button type="button" data-k="imgpick" title="En bild, PDF eller SVG längst ner på skylten, t.ex. tidplanen. PDF och SVG blir skarpast. Du kan också klistra in en skärmbild med Ctrl+V när rutan är öppen.">${c.img ? "Byt bild…" : "Välj bild…"}</button>${c.img ? `<button type="button" data-k="imgdel" title="Ta bort bilden från skylten">Ta bort</button>` : ""}<input type="file" accept="image/*,.pdf,.svg,application/pdf,image/svg+xml" data-cimg hidden />`, c.img ? chk("img", !h.img) : "")}
     ${c.img ? row("Bildbredd", `<input type="text" inputmode="decimal" data-cf="imgW" value="${esc(o.imgW || "")}" placeholder="auto (m)" title="Bildens bredd i meter vid texthöjden ${String(L3K_TH).replace(".", ",")} m" />`) : ""}
-    ${c.img ? row("Bild i IFC", `<select data-cikind title="Dokument: få färger och skarp text (tidplan, ritning, PDF). Foto: fler färger och mindre brus (skärmbild av 3D, foto).">${[["", "Auto"], ["doc", "Dokument"], ["photo", "Foto"]].map(([v, l]) => `<option value="${v}" ${(c.img.kind || "") === v ? "selected" : ""}>${l}${v === "" && l3kImg(c) ? ` (${l3kImgKind({ img: {} }, l3kImg(c)) === "photo" ? "foto" : "dokument"})` : ""}</option>`).join("")}</select><select data-cires title="Upplösning: högre ger skarpare text men större fil. Hög räcker för en tidplan på en 4 m bred skylt.">${L3K_RES.map(([v, l]) => `<option value="${v}" ${(Number(l3Prefs().kImgRes) || 2400) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
+    ${c.img ? row("Bild i IFC", `<select data-cikind title="Dokument: få färger och skarp text (tidplan, ritning, PDF). Foto: fler färger och mindre brus (skärmbild av 3D, foto).">${[["", "Auto"], ["doc", "Dokument"], ["photo", "Foto"]].map(([v, l]) => `<option value="${v}" ${(c.img.kind || "") === v ? "selected" : ""}>${l}${v === "" && l3kImg(c) ? ` (${l3kImgKind({ img: {} }, l3kImg(c)) === "photo" ? "foto" : "dokument"})` : ""}</option>`).join("")}</select><select data-cires title="Upplösning: högre ger skarpare text men större fil. Max behövs för en tät tidplan.">${L3K_RES.map(([v, l]) => `<option value="${v}" ${(l3kImgRes()) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
     ${row("Svar", "", chk("svar", !h.svar))}
     ${row("Nummer", "", `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
     ${l3kBent(c) ? row("Stolpe", `<span class="v3-ccard-n">${((n2) => n2 === 0 ? "Sned stolpe" : n2 === 1 ? "1 brytpunkt" : n2 + " brytpunkter")(l3kPole(c).length - 1)}</span><button type="button" data-k="cardstraight" title="Ta bort brytpunkterna: skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
