@@ -259,6 +259,7 @@ function l3kSignsBuild() {
 }
 /* Tryck på en skylt: öppna kommentaren (anropas först i 3D-vyns tryck). */
 function l3kTap(e) {
+  if (l3k.pick) return l3kPickTap(e);
   if (!l3 || !l3.groups.csigns || !l3.groups.csigns.visible || !l3.groups.csigns.children.length) return false;
   const r = l3.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), l3.camera);
@@ -316,6 +317,7 @@ function l3kOpen(c, edit) {
         ${(c.replies || []).map(r => `<div class="v3-cmsg reply"><div class="v3-cpop-meta">${esc(r.by || "")} · ${esc(l3kDate(r.at))}</div><p>${esc(r.text).replace(/\n/g, "<br>")}</p></div>`).join("")}
       </div>
       ${l3kCardUi(c)}
+      <div class="v3-cpop-mv"><button type="button" data-k="dup" title="En kopia med samma text, skylt och stolpe – klicka sedan där den ska sitta">Duplicera</button><button type="button" data-k="moveto" title="Klicka sedan på objektet eller platsen där kommentaren ska sitta – den följer med det nya objektet">Flytta till…</button></div>
       <textarea id="v3CReply" rows="2" placeholder="Svara…"></textarea>
       <div class="v3-cpop-f"><button type="button" class="bad" data-k="del" title="Ta bort kommentaren">${L3_ICO.trash}</button><button type="button" data-k="edit" title="Ändra texten och läget (handtagen för att flytta kommentaren visas)">${L3_ICO.edit}</button><button type="button" data-k="done">${c.done ? "Öppna igen" : "Klar ✓"}</button><button type="button" class="pri" data-k="reply">Svara</button></div>`}`;
   pop.classList.remove("hidden");
@@ -342,6 +344,8 @@ function l3kOpen(c, edit) {
   });
   on("done", async () => { c.done = !c.done; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
   on("edit", () => l3kOpen(c, true));
+  on("dup", () => l3kPickStart(c, true));
+  on("moveto", () => l3kPickStart(c, false));
   l3kCardWire(pop, c);
   on("del", async () => {
     if (!(await uiConfirm("Ta bort kommentaren och dess svar?"))) return;
@@ -401,6 +405,52 @@ function l3kCardWire(pop, c) {
   on("thall", () => { const v = Number(String((c.card || {}).th || "").replace(",", ".")); if (!(v > 0)) { l3Status("Skriv en texthöjd i meter först, t.ex. 0,6.", true); return; } l3SetPref("kTextH", v); delete c.card.th; save(); l3kOpen(c); l3Status(`Alla skyltar utan egen texthöjd har nu ${String(v).replace(".", ",")} m.`); });
   on("cardstraight", () => { const old = l3kPole(c); l3kSetPath(c, [[0, 0, old[old.length - 1][2]]]); l3kOpen(c); l3kPathCommit(c, old, "rak stolpe"); });
   on("cardreset", async () => { delete c.card; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
+}
+/* Duplicera och flytta (Victor 2026-12-15: "duplicera och flytta runt kommentarer så jag slipper skriva om dom varje gång från början"):
+   nästa klick i 3D bestämmer var kommentaren (eller kopian) ska sitta. Punkten fäster mot hörn och kanter, och kommentaren kopplas till
+   objektet man klickar på. Esc avbryter. */
+function l3kPickStart(c, copy) {
+  l3kPickEnd();
+  l3k.pick = { c, copy };
+  const host = l3.renderer.domElement;
+  l3k.pick.mv = ev => { if (typeof l3ShowMarker === "function") l3ShowMarker(!ev.altKey && typeof l3Snap === "function" ? l3Snap(ev) : null); };
+  l3k.pick.key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); l3kPickEnd(); l3Status(copy ? "Ingen kopia gjordes." : "Kommentaren står kvar."); } };
+  host.addEventListener("pointermove", l3k.pick.mv); window.addEventListener("keydown", l3k.pick.key, true);
+  host.style.cursor = "crosshair";
+  const pop = document.getElementById("v3CPop"); if (pop) pop.classList.add("hidden");
+  l3Status(copy ? "Klicka där kopian ska sitta (Esc avbryter)." : "Klicka där kommentaren ska sitta (Esc avbryter).");
+}
+function l3kPickEnd() {
+  const k = l3k.pick; if (!k) return;
+  l3.renderer.domElement.removeEventListener("pointermove", k.mv); window.removeEventListener("keydown", k.key, true);
+  l3.renderer.domElement.style.cursor = "";
+  if (typeof l3ShowMarker === "function") l3ShowMarker(null);
+  l3k.pick = null;
+}
+function l3kPickTap(e) {
+  const { c, copy } = l3k.pick;
+  const hits = typeof l3Ray === "function" ? l3Ray(e, typeof l3Surfaces === "function" ? l3Surfaces() : [l3.scene]) : [];
+  const sn = !e.altKey && typeof l3Snap === "function" ? l3Snap(e) : null;
+  let pt = sn && sn.point ? sn.point.clone() : hits[0] ? hits[0].point.clone() : null;
+  if (!pt && typeof l3pcPick === "function") { const pk = l3pcPick(e); if (pk && pk.point) pt = pk.point.clone(); }
+  if (!pt) { l3Status("Klicka på ett objekt, marken eller punktmolnet (Esc avbryter).", true); return true; }
+  l3kPickEnd();
+  const pos = [pt.x + l3.O[0], pt.y + l3.O[1], pt.z + l3.O[2]].map(v => Math.round(v * 1000) / 1000), target = l3kTarget(hits[0] || null);
+  if (copy) {
+    const n = JSON.parse(JSON.stringify(c));
+    Object.assign(n, { id: ghNewId(), pos, target, by: l3kMe(), at: new Date().toISOString(), replies: [], folder: (typeof l3a !== "undefined" && l3a.cur) || c.folder || null });
+    delete n.edited;
+    l3k.list.push(n); l3kDraw(); l3kOpen(n); l3kWrite(n);
+    if (typeof l3VPush === "function") l3VPush(() => { l3k.list = l3k.list.filter(x => x.id !== n.id); if (l3k.open === n) l3kClose(); l3kDraw(); l3kWrite(n, true); }, () => { l3k.list.push(n); l3kDraw(); l3kWrite(n); }, "duplicera kommentar");
+    l3Status(`Kopia ${l3k.list.length} skapad${target.kind !== "point" && target.name ? ` på ${target.name}` : ""} – ändra texten under ✎ eller Skylt (Ctrl+Z ångrar).`);
+  } else {
+    const was = { pos: c.pos.slice(), target: c.target }, now = { pos, target };
+    const set = s2 => { c.pos = s2.pos.slice(); c.target = s2.target; l3kDraw(); l3kWrite(c); };
+    set(now); l3kOpen(c);
+    if (typeof l3VPush === "function") l3VPush(() => set(was), () => set(now), "flytta kommentar");
+    l3Status(`Kommentaren är flyttad${target.kind !== "point" && target.name ? ` till ${target.name}` : ""} (Ctrl+Z ångrar).`);
+  }
+  return true;
 }
 function l3kClose() {
   const pop = document.getElementById("v3CPop");
@@ -604,6 +654,7 @@ function l3kRenderTab() {
         <label class="v3-kc-col" title="Byt färg"><input type="color" data-kccol="${esc(c.id)}" value="${esc(c.color || L3K_COLORS[0])}" /><i style="background:${l3kCol(c)}">${nr}</i></label>
         <button type="button" class="v3-kc-b" data-kcgo="${esc(c.id)}" title="Klick: zooma till kommentaren · Ctrl+klick: välj flera · Skift+klick: välj flera i rad"><b>${esc(String(c.text).slice(0, 160))}</b><em>${c.folder && typeof l3aFolderName === "function" && l3aFolderName(c.folder) ? `<span class="v3-fchip">${esc(l3aFolderName(c.folder))}</span>` : ""}${esc([c.target && c.target.name, c.by, new Date(c.at).toLocaleDateString("sv-SE", { day: "numeric", month: "short" }), (c.replies || []).length ? `${c.replies.length} svar` : ""].filter(Boolean).join(" · "))}</em></button>
         <button type="button" class="v3-ic" data-kcdone="${esc(c.id)}" title="${c.done ? "Öppna igen" : "Markera som klar"}">${c.done ? "↺" : "✓"}</button>
+        <button type="button" class="v3-ic" data-kcdup="${esc(c.id)}" title="Duplicera: klicka sedan där kopian ska sitta">⧉</button>
         <button type="button" class="v3-ic" data-kcmove="${esc(c.id)}" title="Flytta kommentaren: dra punkten (flytta på ytan) och skylten (höjd) i 3D">${L3K_MOVE}</button>
         <button type="button" class="v3-ic" data-kcdel="${esc(c.id)}" title="Ta bort">${I.trash}</button>
       </div>`).join("") : `<div class="v3-pal-hint">${l3k.list.length ? "Ingen kommentar matchar." : "Inga kommentarer än. Högerklicka på ett objekt i 3D → Kommentar här…"}</div>`}</div>
@@ -647,7 +698,8 @@ function l3kRenderTab() {
   }; });
   host.querySelectorAll("[data-kccol]").forEach(inp => { inp.onchange = async () => { const c = find(inp.dataset.kccol); if (!c) return; c.color = inp.value; l3kDraw(); if (l3k.open === c) l3kOpen(c); await l3kWrite(c); }; });
   host.querySelectorAll("[data-kcdone]").forEach(b => { b.onclick = async () => { const c = find(b.dataset.kcdone); if (!c) return; c.done = !c.done; l3kDraw(); if (l3k.open === c) l3kOpen(c); await l3kWrite(c); }; });
-  host.querySelectorAll("[data-kcmove]").forEach(b => { b.onclick = e => { e.stopPropagation(); const c = find(b.dataset.kcmove); if (!c) return; if (l3k.hidden) { l3k.hidden = false; l3kDraw(); } l3kOpen(c, true); if (typeof l3FlyTo === "function") l3FlyTo(new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), 14); l3Status("Dra i handtagen vid kommentaren: punkten flyttas på ytan, skylten i höjdled."); }; });
+  host.querySelectorAll("[data-kcmove]").forEach(b => { b.onclick = e => { e.stopPropagation(); const c = find(b.dataset.kcmove); if (!c) return; if (l3k.hidden) { l3k.hidden = false; l3kDraw(); } l3kOpen(c, true); if (typeof l3FlyTo === "function") l3FlyTo(new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), 14); l3Status("Dra i handtagen vid kommentaren: punkten fäster mot objektet, stolpens punkter flyttas med pilarna. Till ett annat objekt: Flytta till… i kommentarens ruta."); }; });
+  host.querySelectorAll("[data-kcdup]").forEach(b => { b.onclick = e => { e.stopPropagation(); const c = find(b.dataset.kcdup); if (!c) return; if (l3k.hidden) { l3k.hidden = false; l3kDraw(); } l3kPickStart(c, true); }; });
   host.querySelectorAll("[data-kcdel]").forEach(b => { b.onclick = async () => { const c = find(b.dataset.kcdel); if (!c || !(await uiConfirm("Ta bort kommentaren och dess svar?"))) return; l3k.list = l3k.list.filter(x => x !== c); if (l3k.open === c) l3kClose(); l3kDraw(); await l3kWrite(c, true); }; });
 }
 
