@@ -265,7 +265,7 @@ async function l3rbExportIfc() {
   try {
     if (typeof askOpener === "function" && window.opener && !window.opener.closed) { busyProgress("rbifc", `Sparar ${name}`, 0.3); const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); busyProgress("rbifc", "", null); l3Toast(`${r.n} stavar sparade som IfcReinforcingBar i Trimble Connect: ${name}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 9000); }
     else { l3rbDl(name, file); l3Toast(`${r.n} stavar hämtade som IFC (${name}).${r.capped ? " Max 30 000 stavar per fil." : ""}`, null, null, 8000); }
-  } catch (err) { busyProgress("rbifc", "", null); l3rbDl(name, file); l3Status("Kunde inte spara i Trimble Connect – filen hämtades till datorn: " + err.message, true); }
+  } catch (err) { busyProgress("rbifc", "", null); if (!file.diskCopy) l3rbDl(name, file); l3Status("Kunde inte spara i Trimble Connect – filen hämtades till datorn: " + err.message, true); }
 }
 function l3rbSketch(code, dims, d) { const info = l3rbShapeInfo(code, (() => { const o = {}; String(dims || "").split(" ").forEach(t => { const m = /^([A-Z])(\d+)$/.exec(t); if (m) o[m[1]] = Number(m[2]); }); return o; })(), d); if (!info) return ""; return l3rbThumb(code, 120, 60, (() => { const o = {}; String(dims || "").split(" ").forEach(t => { const m = /^([A-Z])(\d+)$/.exec(t); if (m) o[m[1]] = Number(m[2]); }); return o; })(), d); }
 function l3rbHtmlText(sets) {
