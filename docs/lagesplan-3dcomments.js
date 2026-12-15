@@ -385,14 +385,14 @@ function l3kIfcImg(doc, p, st) {
   return out;
 }
 /* PDF-text som vektortext: varje textrad ritas med vårt typsnitt, sträckt i sidled till PDF:ens bredd, och spåras som skylttexten
-   (24 bildpunkter per radhöjd räcker för små tidplanstexter och håller filen liten). Ligger 2 mm framför bilden. */
+   (48 bildpunkter per radhöjd och 1,2 px tolerans: knivskarp och ungefär lika stor fil som 20 px med tät tolerans). Ligger 2 mm framför bilden. */
 function l3kIfcPdfText(doc, p, st) {
-  const im = p.c.img, k = p.w / (im.w || 1), z = 0.003 + 0.0008 * 12 + 0.002, PX = 20, out = [];
+  const im = p.c.img, k = p.w / (im.w || 1), z = 0.003 + 0.0008 * 12 + 0.002, PX = 48, out = [];
   (im.text || []).forEach(t => {
     const h = t.h * k, ppm = PX / h, weight = t.b ? 700 : 400, font = `${weight} ${PX}px ${IFC_CT.font}`;
     const g0 = ifcCtCtx(8, 8); g0.font = font; const nat = g0.measureText(t.s).width, sx = nat > 0 ? Math.min(1.6, Math.max(0.6, (t.w * k * ppm) / nat)) : 1;
     const w = nat * sx / ppm + h * 0.1, x0 = p.x0 + t.x * k, yTop = p.yTop - t.y * k + h * 0.95;
-    const m = ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t: z, flat: true, tol: 0.8, style: st(t.c || "#111111", "Bildtext"),
+    const m = ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t: z, flat: true, tol: 1.2, style: st(t.c || "#111111", "Bildtext"),
       draw: g => { g.save(); if (t.cl) { g.beginPath(); g.rect((t.cl[0] - t.x) * k * ppm, -PX, (t.cl[1] - t.cl[0]) * k * ppm, PX * 3); g.clip(); } g.scale(sx, 1); g.font = font; g.textBaseline = "alphabetic"; g.fillText(t.s, 0, PX * 0.95); g.restore(); } });
     if (m) out.push(m);
   });
