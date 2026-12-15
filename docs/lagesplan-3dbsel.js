@@ -407,6 +407,11 @@ async function l3bsExportIfc(opts = {}) {
         const g = ifcGraft(sub.text, opts.graft);
         if (g.text) { sub.text = g.text; out.merged = g.added; name = l3bmFileName(m, `urval ${guids.size} objekt + ${g.added} etablering`); } else out.graftWhy = g.why;
       }
+      // Kommentarsskyltarna (opts.graftK) i samma fil (Victor 2026-12-15).
+      if (i === 0 && opts.graftK && typeof ifcGraft === "function") {
+        const g = ifcGraft(sub.text, opts.graftK);
+        if (g.text) { sub.text = g.text; out.kMerged = true; } else out.kWhy = g.why;
+      }
       // Säkerhetskopia (Victor 2026-12-03): filen laddas alltid ner till datorn först, så den finns kvar även om Trimble Connect inte svarar.
       const bytes = l3bmStrBytes(sub.text);
       try { downloadBlob(new File([bytes], name, { type: "application/x-step" }), name); } catch (e) { console.warn("Nedladdning", e); }
@@ -448,23 +453,45 @@ function l3RenderMixedSide(side, list) {
   on("v3MixZoom", () => { if (typeof l3View === "function") l3View("sel"); });
   on("v3MixClear", () => { l3SelectIds([]); if (typeof l3bsClear === "function") l3bsClear(); });
 }
+/* Etableringsobjekten och kommentarsskyltarna i EN fil: byggs här (buildPlacementsIfc), skyltarna läggs in med ifcGraft, och filen laddas
+   ner till datorn och sparas i Trimble Connect (mappen Lägesplan). null om objekten saknar form. */
+async function l3ExportPlaceWithComments(ids, kText, name) {
+  if (typeof buildPlacementsIfc !== "function" || typeof ifcGraft !== "function") throw new Error("exporten finns inte i den här versionen");
+  if (typeof placeModelsPrepare === "function") { try { await placeModelsPrepare(); } catch (e) { /* GLB utan nät hoppas över */ } }
+  const r = buildPlacementsIfc(typeof projectName !== "undefined" && projectName ? projectName : "", new Set(ids));
+  if (!r) throw new Error("objekten har ingen form att exportera");
+  const g = ifcGraft(r.text, kText);
+  if (!g.text) throw new Error(g.why || "okänd orsak");
+  const stamp = typeof placeStamp === "function" ? placeStamp() : new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
+  const fn = `${String(name || "Etablering").replace(/\.ifc$/i, "").replace(/[\\/:*?"<>|]/g, "-")} ${stamp}.ifc`, file = new File([new TextEncoder().encode(g.text)], fn, { type: "application/x-step" });
+  try { downloadBlob(file, fn); } catch (e) { console.warn("Nedladdning", e); }
+  let tcFailed = null;
+  if (!window.STANDALONE) { try { await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); } catch (e) { tcFailed = String(e && e.message || e).split(".")[0]; } }
+  return { name: fn, tcFailed };
+}
 async function l3ExportSelected() {
   const nIfc = l3bs.sel.length, pids = [...l3.sel].filter(id => placements.some(p => p.id === id));
+  const guids = l3bs.sel.map(e => (e.mesh.userData.l3b.ranges[e.ri] || {}).guid).filter(Boolean);
+  const kl = typeof l3kForExport === "function" ? l3kForExport(pids, guids) : [];
+  if (!nIfc && !pids.length && kl.length) { try { await l3kExportIfc(kl.map(x => x.c.id)); } catch (e) { /* statusraden */ } return; }
   if (!nIfc && !pids.length) { l3Status("Inget är markerat – markera objekten (Ctrl+klick för flera) och försök igen.", true); return; }
   const parts = [];
   if (nIfc && pids.length) parts.push(`${nIfc} IFC-objekt ur modellen och ${pids.length} etableringsobjekt – tillsammans i EN ny IFC-fil (IFC-objekten med dina flyttar och kopior)`);
   else if (nIfc) parts.push(`${nIfc} IFC-objekt ur modellen (en ny IFC-fil per modell, med dina flyttar och kopior)`);
   else parts.push(`${pids.length} etableringsobjekt (en ny IFC-fil)`);
+  if (kl.length) parts.push(`${kl.length} ${kl.length === 1 ? "kommentar" : "kommentarer"} som skyltar i samma fil (${kl.map(x => x.nr).join(", ")})`);
   if (!(await uiConfirm(`Exportera de markerade som IFC i Trimble Connect?\n\n• ${parts.join("\n• ")}\n\nDet blir nya filer med datum och klockslag i namnet – inget befintligt skrivs över.`, { ok: "Exportera" }))) { l3Status("Inget exporterades."); return; }
   const done = [], fail = [];
-  let graft = null, pending = pids.slice();
+  let graft = null, pending = pids.slice(), kText = null, kLeft = kl.length > 0;
+  if (kl.length) { try { kText = l3kIfcBuild(kl).text; } catch (e) { fail.push("Kommentarerna kunde inte byggas: " + e.message); kLeft = false; } }
   if (nIfc && pids.length) { // etableringsobjekten som IFC-text, att lägga in i IFC-filen
     try { l3Status("Förbereder etableringsobjekten…"); if (typeof placeSaveNow === "function") await placeSaveNow(); const r = await askOpener("placeIfcText", { ids: pids, placementData: pids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean) }, 120000); graft = r && r.text ? r.text : null; if (!graft) l3Status("Etableringsobjekten har ingen form att lägga in i filen – de sparas separat.", true); }
     catch (e) { fail.push("Etableringsobjekten kunde inte förberedas för en gemensam fil: " + e.message); }
   }
   if (nIfc) {
     try {
-      const r = await l3bsExportIfc(graft ? { graft } : {});
+      const r = await l3bsExportIfc({ ...(graft ? { graft } : {}), ...(kText ? { graftK: kText } : {}) });
+      if (r && r.kMerged) kLeft = false;
       (r || []).forEach(x => done.push(x.name));
       (r || []).filter(x => x.tcFailed).forEach(x => fail.push(`${x.name}: Trimble Connect svarade inte (${x.tcFailed}) – filen ligger på datorn.`));
       if (graft && r && r.merged) pending = []; // sitter nu i IFC-filen
@@ -475,12 +502,22 @@ async function l3ExportSelected() {
     try {
       l3Status(`Exporterar ${pending.length} etableringsobjekt som IFC i Trimble Connect…`);
       if (typeof placeSaveNow === "function") await placeSaveNow();
-      const fileName = await uiPrompt("Namn på IFC-filen med etableringsobjekten (datum och klockslag läggs till):", "Etablering urval " + pending.length + " objekt", { ok: "Exportera" });
+      const fileName = await uiPrompt("Namn på IFC-filen med etableringsobjekten (datum och klockslag läggs till):", "Etablering urval " + pending.length + " objekt" + (kText && kLeft ? ` + ${kl.length} kommentarer` : ""), { ok: "Exportera" });
       if (fileName == null) throw new Error("exporten avbröts (inget namn angavs).");
-      try { await l3DownloadIfc({ name: String(fileName).trim(), ids: pending }); } catch (e) { console.warn("Nedladdning", e); }   // alltid även till datorn
-      const r = await askOpener("placeSaveIfc", { ids: pending, fileName: String(fileName).trim(), placementData: pending.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean) }, 0);
-      if (r && r.n) (r.files || [r.name]).filter(Boolean).forEach(x => done.push(x)); else fail.push("Etableringsobjekten: ingenting att spara" + (r && r.why ? ` (${r.why})` : " (saknar form)") + ".");
+      const nm = String(fileName).trim();
+      // Med kommentarer: filen byggs här, skyltarna läggs in och filen sparas i Trimble Connect (och på datorn).
+      let k = null;
+      if (kText && kLeft) { try { k = await l3ExportPlaceWithComments(pending, kText, nm); } catch (e) { fail.push("Kommentarerna kunde inte läggas i samma fil (" + e.message + ") – de sparas som en egen fil."); } }
+      if (k) { done.push(k.name); if (k.tcFailed) fail.push(`${k.name}: Trimble Connect svarade inte (${k.tcFailed}) – filen ligger på datorn.`); kLeft = false; }
+      else {
+        try { await l3DownloadIfc({ name: nm, ids: pending }); } catch (e) { console.warn("Nedladdning", e); }   // alltid även till datorn
+        const r = await askOpener("placeSaveIfc", { ids: pending, fileName: nm, placementData: pending.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean) }, 0);
+        if (r && r.n) (r.files || [r.name]).filter(Boolean).forEach(x => done.push(x)); else fail.push("Etableringsobjekten: ingenting att spara" + (r && r.why ? ` (${r.why})` : " (saknar form)") + ".");
+      }
     } catch (e) { fail.push("Etableringsobjekten: " + e.message); }
+  }
+  if (kLeft && kl.length) {   // gick inte att lägga i samma fil: kommentarerna som en egen fil
+    try { const r = await l3kExportIfc(kl.map(x => x.c.id)); if (r) done.push(r.fileName + " (kommentarerna, egen fil)"); } catch (e) { fail.push("Kommentarerna: " + e.message); }
   }
   const msg = done.length ? `✓ Exporterat som nya IFC-filer (även nedladdade till datorn): ${done.join(", ")}.${fail.length ? ` Men: ${fail.join(" ")}` : ""}` : `Kunde inte exportera. ${fail.join(" ")}`;
   l3Status(msg, !done.length || !!fail.length); if (done.length) l3Toast(msg);
