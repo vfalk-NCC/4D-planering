@@ -97,6 +97,124 @@ function l3kCardDefaults(c) {
 }
 const l3kTextW = () => typeof ifcCanvasTextWidth === "function" && typeof document !== "undefined" ? ifcCanvasTextWidth
   : (t, h) => (typeof ifcTextStrokes === "function" ? ifcTextStrokes(String(t).toUpperCase()).width / 6 : String(t).length * 0.55) * h;
+/* Bild i kommentaren (Victor 2026-12-15: "bädda in en bild i en kommentar och exportera som ifc? T.ex en tidplan så jag slipper skriva saker"):
+   c.img = { path, w, h } i 4D-data (projects/<id>/comment_images/…). Bilden visas längst ner på skylten, c.card.imgW meter bred (skala 1).
+   I IFC-filen blir bilden färgade platta ytor: färgerna förenklas till en palett och varje färg spåras som text (ifc-canvastext.js). */
+const L3K_IMG = new Map();   // path → { img, url, p }
+function l3kImg(c) {
+  const im = c && c.img; if (!im || !im.path) return null;
+  let e = L3K_IMG.get(im.path);
+  if (!e) {
+    e = { img: null };
+    L3K_IMG.set(im.path, e);
+    e.p = (im.data ? Promise.resolve(im.data) : ghReadBinaryUrl(typeof token !== "undefined" ? token : "", im.path)).then(url => new Promise((ok, bad) => { const i = new Image(); i.onload = () => { e.img = i; ok(i); }; i.onerror = () => bad(new Error("bilden kunde inte läsas")); i.src = url; }))
+      .then(i => { if (typeof l3kSignsBuild === "function") { l3kSignsBuild(); l3Render(); } return i; })
+      .catch(er => { e.err = er; console.warn("Kommentarens bild", er); return null; });
+  }
+  return e.img;
+}
+async function l3kImgReady(cs) { await Promise.all(cs.filter(c => c.img && c.img.path).map(c => { l3kImg(c); const e = L3K_IMG.get(c.img.path); return e && e.p; })); }
+/* Väljer, skalar ner (högst 1600 px) och laddar upp en bild till kommentaren. */
+async function l3kImgSet(c, file) {
+  if (!file || !/^image\//.test(file.type)) { l3Status("Välj en bild (PNG eller JPG).", true); return; }
+  const url = URL.createObjectURL(file), i = await new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error("bilden kunde inte läsas")); im.src = url; });
+  const s = Math.min(1, 1600 / Math.max(i.width, i.height)), cv = document.createElement("canvas");
+  cv.width = Math.round(i.width * s); cv.height = Math.round(i.height * s);
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(i, 0, 0, cv.width, cv.height);
+  URL.revokeObjectURL(url);
+  const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
+  const path = `projects/${encodeURIComponent(projectId)}/comment_images/${c.id}_${Date.now()}.png`;
+  l3Status("Laddar upp bilden…");
+  try { await ghUploadBinary(token, path, blob, "3D: bild i kommentar"); }
+  catch (e) { l3Status("Kunde inte spara bilden: " + e.message, true); return; }
+  const local = URL.createObjectURL(blob); L3K_IMG.set(path, { img: null, p: null });
+  const e = L3K_IMG.get(path); e.p = new Promise(ok => { const im = new Image(); im.onload = () => { e.img = im; ok(im); }; im.src = local; });
+  await e.p;
+  c.img = { path, w: cv.width, h: cv.height };
+  l3kOpen(c); l3kDraw(); await l3kWrite(c);
+  l3Status("Bilden ligger på skylten och följer med i IFC-exporten.");
+}
+/* Bildens färgytor för IFC: [{ color, mask: canvas }] i res pixlars bredd. Vitt (bakgrunden) hoppas över. */
+const L3K_IMGL = new Map();
+function l3kImgLayers(img, res, nCol) {
+  const key = img.src + "|" + res + "|" + nCol;
+  if (L3K_IMGL.has(key)) return L3K_IMGL.get(key);
+  const W = Math.max(8, Math.round(res)), H = Math.max(8, Math.round(res * img.height / img.width));
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, N = W * H;
+  // Palett: k-means på pixlarna (startar i de vanligaste färgerna med 4 bitar per kanal).
+  const hist = new Map();
+  for (let i = 0; i < N; i++) { const k = (d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4; hist.set(k, (hist.get(k) || 0) + 1); }
+  // Start: den vanligaste färgen, sedan om och om igen den färg som ligger längst från de valda (viktat med hur vanlig den är) – så får
+  // svart text och små färgfält egna färger även om de är få pixlar.
+  const H4 = [...hist.entries()].map(([k, n]) => ({ c: [((k >> 8) & 15) * 17, ((k >> 4) & 15) * 17, (k & 15) * 17], n })).filter(x => x.n >= Math.max(3, N / 20000));
+  H4.sort((a, b) => b.n - a.n);
+  let C = H4.length ? [H4[0].c] : [[255, 255, 255]];
+  const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  while (C.length < nCol && C.length < H4.length) {
+    let best = null, bs = -1;
+    H4.forEach(x => { const dm = Math.min(...C.map(c0 => dist(c0, x.c))), sc0 = dm * Math.sqrt(x.n); if (sc0 > bs) { bs = sc0; best = x.c; } });
+    if (!best || bs <= 0) break; C.push(best);
+  }
+  const lab = new Uint8Array(N);
+  for (let it = 0; it < 6; it++) {
+    const S = C.map(() => [0, 0, 0, 0]);
+    for (let i = 0; i < N; i++) {
+      const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; let bi = 0, bd = 1e9;
+      for (let j = 0; j < C.length; j++) { const e = (r - C[j][0]) ** 2 + (gg - C[j][1]) ** 2 + (b - C[j][2]) ** 2; if (e < bd) { bd = e; bi = j; } }
+      lab[i] = bi; const s = S[bi]; s[0] += r; s[1] += gg; s[2] += b; s[3]++;
+    }
+    C = C.map((c0, j) => S[j][3] ? [S[j][0] / S[j][3], S[j][1] / S[j][3], S[j][2] / S[j][3]] : c0);
+  }
+  // Kantpixlar (kantutjämning) som hamnat i det vita räknas till närmaste färg i stället – annars blir texten tunn och trasig.
+  const isW = C.map(c0 => Math.min(...c0) > 232), nonW = C.map((c0, j) => j).filter(j => !isW[j]);
+  if (nonW.length) for (let i = 0; i < N; i++) {
+    if (!isW[lab[i]]) continue;
+    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; if (Math.min(r, gg, b) > 205) continue;
+    let bi = nonW[0], bd = 1e9; nonW.forEach(j => { const e = (r - C[j][0]) ** 2 + (gg - C[j][1]) ** 2 + (b - C[j][2]) ** 2; if (e < bd) { bd = e; bi = j; } }); lab[i] = bi;
+  }
+  // Grå toner från kantutjämnad text slås ihop till textens mörkaste grå: tydligare text och färre lager.
+  const grey = C.map((c0, j) => !isW[j] && Math.max(...c0) - Math.min(...c0) < 28 && (c0[0] + c0[1] + c0[2]) / 3 < 185 ? j : -1).filter(j => j >= 0);
+  if (grey.length > 1) { const dk = grey.reduce((a, j) => (C[j][0] + C[j][1] + C[j][2] < C[a][0] + C[a][1] + C[a][2] ? j : a), grey[0]); for (let i = 0; i < N; i++) if (grey.includes(lab[i])) lab[i] = dk; }
+  const hex = c0 => "#" + c0.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+  const out = [];
+  C.forEach((c0, j) => {
+    if (isW[j]) return;   // vitt/nästan vitt = kortets bakgrund
+    const m = document.createElement("canvas"); m.width = W; m.height = H;
+    const mg = m.getContext("2d"), md = mg.createImageData(W, H); let n = 0;
+    for (let i = 0; i < N; i++) if (lab[i] === j) { md.data[i * 4 + 3] = 255; n++; }
+    if (!n) return;
+    mg.putImageData(md, 0, 0); out.push({ color: hex(c0), mask: m, n, W, H });
+  });
+  L3K_IMGL.set(key, out);
+  return out;
+}
+/* Bilden i IFC (Victor 2026-12-15: "Kör båda så testar jag båda"): kImgMode "geo" = färgade platta ytor (syns i alla visare),
+   "tex" = en rektangel med bilden som inbäddad textur (IfcBlobTexture, liten fil – visas bara där visaren klarar texturer). */
+function l3kIfcImg(doc, p, st) {
+  const img = l3kImg(p.c); if (!img) return null;
+  const E = doc.E, mode = l3Prefs().kImgMode === "tex" ? "tex" : "geo", z = 0.003;
+  if (mode === "tex") {
+    const cv = document.createElement("canvas"), s0 = Math.min(1, 1600 / Math.max(img.width, img.height));
+    cv.width = Math.round(img.width * s0); cv.height = Math.round(img.height * s0);
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    const b64 = cv.toDataURL("image/jpeg", 0.88).split(",")[1], bin = atob(b64);
+    let hex = ""; for (let i = 0; i < bin.length; i++) hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
+    const tex = E(`IFCBLOBTEXTURE(.F.,.F.,'MODULATE',$,$,'JPG',"0${hex.toUpperCase()}")`);
+    const sty = E(`IFCSURFACESTYLE('Bild',.BOTH.,(${E(`IFCSURFACESTYLESHADING(${E("IFCCOLOURRGB($,1.,1.,1.)")},0.)`)},${E(`IFCSURFACESTYLEWITHTEXTURES((${tex}))`)}))`);
+    const x0 = p.x0, x1 = p.x0 + p.w, y1 = p.yTop, y0 = p.yTop - p.h;
+    const pl = E(`IFCCARTESIANPOINTLIST3D((${[[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(ifcPt).join(",")}))`);
+    const mesh = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,((1,2,3),(1,3,4)),$)`);
+    const tv = E("IFCTEXTUREVERTEXLIST(((0.,0.),(1.,0.),(1.,1.),(0.,1.)))");
+    E(`IFCINDEXEDTRIANGLETEXTUREMAP((${tex}),${mesh},${tv},((1,2,3),(1,3,4)))`);
+    E(`IFCSTYLEDITEM(${mesh},(${sty}),$)`);
+    return mesh;
+  }
+  const res = Number(l3Prefs().kImgRes) || 700, ppm = res / p.w;
+  return l3kImgLayers(img, res, 10).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: z, flat: true, style: st(L.color, "Bild"),
+    draw: g => { g.imageSmoothingEnabled = false; g.drawImage(L.mask, 0, 0, p.w * ppm, p.h * ppm); } }));
+}
 /* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet.
    Omgång 2 (Victor 2026-12-15: "ställa skalan på bokstäverna/siffrorna på en texthöjd", "justera status till Pågår, klar och ta bort delen jag pekar på
    [ringen]. Jag kan styra om den är klar genom att justera färg istället"): status Öppen/Pågår/Klar i kommentarens färg, ringen bara om Nummer bockas i,
@@ -133,12 +251,16 @@ function l3kCardSpec(c, nr, look, W1 = l3kTextW()) {
   const meta = rows.length > 0;
   const metaH = meta ? 0.14 + rows.reduce((a, r) => a + r.h, 0) + 0.1 * (rows.length - 1) : 0;
   const textH = [...head, ...body].reduce((a, l) => a + l.h * 1.22, 0);
-  const H = Math.max(S.pad + textH + (meta ? 0.16 + metaH : 0) + S.pad * 0.9, !side ? 0.6 : showNr ? 1.5 : 0.9);
-  const base = [{ k: "rrect", w: W + S.rim * 2, h: H + S.rim * 2, rt: S.rad + S.rim, rb: S.rad + S.rim, cx: 0, cy: 0, color: bubble ? stHex : S.edge, label: "Kant", role: "rim" },
-    { k: "rrect", w: W, h: H, rt: S.rad, rb: S.rad, cx: 0, cy: 0, color: "#ffffff", label: "Kort", role: "board" }];
+  let Ht = Math.max(S.pad + textH + (meta ? 0.16 + metaH : 0) + S.pad * 0.9, !side ? 0.6 : showNr ? 1.5 : 0.9), W0 = W;
+  // Bilden längst ner, över hela kortets bredd (minst bildbredden).
+  const im = c.img && c.img.w && c.img.h && !hide.img ? c.img : null;
+  const imgW = im ? Math.max(0.5, Number(String(o.imgW || "").replace(",", ".")) || Math.max(4, W0 - S.pad * 2)) : 0, imgH = im ? imgW * im.h / im.w : 0;
+  const Wc = im ? Math.max(W0, imgW + S.pad * 2) : W0, H = Ht + (im ? imgH + S.pad * 0.6 : 0);
+  const base = [{ k: "rrect", w: Wc + S.rim * 2, h: H + S.rim * 2, rt: S.rad + S.rim, rb: S.rad + S.rim, cx: 0, cy: 0, color: bubble ? stHex : S.edge, label: "Kant", role: "rim" },
+    { k: "rrect", w: Wc, h: H, rt: S.rad, rb: S.rad, cx: 0, cy: 0, color: "#ffffff", label: "Kort", role: "board" }];
   let bottom = -H / 2 - S.rim;
-  if (bubble) { const tw = Math.min(0.3, W / 6), y0 = -H / 2 - S.rim + 0.03; base.push({ k: "poly", pts: [[-tw, y0], [tw, y0], [0, y0 - S.tail]], color: stHex, label: "Kant", role: "tail" }); bottom = y0 - S.tail; }
-  const items = [], x0 = -W / 2 + S.pad, xs = x0 + leftW + S.pad;
+  if (bubble) { const tw = Math.min(0.3, Wc / 6), y0 = -H / 2 - S.rim + 0.03; base.push({ k: "poly", pts: [[-tw, y0], [tw, y0], [0, y0 - S.tail]], color: stHex, label: "Kant", role: "tail" }); bottom = y0 - S.tail; }
+  const items = [], x0 = -Wc / 2 + S.pad, xs = x0 + leftW + S.pad + (Wc - W0);   // högerkolumnen i kortets högra kant
   const T = (t, h, x, yTop, weight, color) => items.push({ k: "text", t, h, x0: x, yTop, weight, color });
   const L = (xa, ya, xb, yb, w) => items.push({ k: "line", xa, ya, xb, yb, w, color: S.rule });
   let y = H / 2 - S.pad;
@@ -157,7 +279,7 @@ function l3kCardSpec(c, nr, look, W1 = l3kTextW()) {
     });
   }
   if (side) {
-    L(xs - S.pad / 2, H / 2 - S.pad * 0.7, xs - S.pad / 2, -H / 2 + S.pad * 0.7, 0.012);
+    L(xs - S.pad / 2, H / 2 - S.pad * 0.7, xs - S.pad / 2, H / 2 - Ht + S.pad * 0.7, 0.012);
     const scx = xs + sideW / 2, chipW = chipTW + 0.36, chipH = 0.36, chipY = H / 2 - S.pad - chipH / 2;
     if (showSt) {
       items.push({ k: "rrect", w: chipW, h: chipH, rt: chipH / 2, rb: chipH / 2, cx: scx, cy: chipY, color: stHex, label: "Status", chip: true });
@@ -169,10 +291,11 @@ function l3kCardSpec(c, nr, look, W1 = l3kTextW()) {
       const nt = String(nr); T(nt, 0.3, scx - w1(nt, 0.3, 600) / 2, ringY + 0.19, 600, S.ink);
     }
   }
+  if (im) items.push({ k: "img", x0: -imgW / 2, yTop: H / 2 - Ht + S.pad * 0.1, w: imgW, h: imgH, c });
   // Skala hela kortet efter texthöjden (tjockleken T ändras inte).
   const sc = v => v * k, sp = p => { const q = { ...p }; ["w", "h", "rt", "rb", "cx", "cy", "xa", "ya", "xb", "yb", "x0", "yTop", "r", "size"].forEach(f => { if (typeof q[f] === "number") q[f] *= k; }); if (q.pts) q.pts = q.pts.map(([a, b]) => [a * k, b * k]); return q; };
   const S2 = { ...S, rim: sc(S.rim), rad: sc(S.rad), pad: sc(S.pad), tail: sc(S.tail) };
-  return { W: sc(W), H: sc(H), S: S2, k, bubble, stHex, base: base.map(sp), items: items.map(sp), bottom: sc(bottom), top: sc(H / 2 + S.rim), half: sc(W / 2 + S.rim), title: head.map(l => l.t).join(" ") };
+  return { W: sc(Wc), H: sc(H), S: S2, k, bubble, stHex, base: base.map(sp), items: items.map(sp), bottom: sc(bottom), top: sc(H / 2 + S.rim), half: sc(Wc / 2 + S.rim), title: head.map(l => l.t).join(" ") };
 }
 const l3kRRectPts = (w, h, rt, rb, cx = 0, cy = 0) => {
   const p = [], arc = (x, y, r, a0) => { if (r <= 0) { p.push([x, y]); return; } for (let i = 0; i <= 6; i++) { const a = a0 + i * Math.PI / 12; p.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } };
@@ -195,6 +318,7 @@ function l3kCard(c, nr, look = l3kLook(), sel = false) {
     else if (p.k === "line") { g.lineWidth = Math.max(1, p.w * ppm); g.beginPath(); g.moveTo(X(p.xa), Y(p.ya)); g.lineTo(X(p.xb), Y(p.yb)); g.stroke(); }
     else if (p.k === "text") { g.font = font(p.weight, p.h * ppm); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.fillText(p.t, X(p.x0), Y(p.yTop - p.h * 0.92)); }
     else if (p.k === "ring") { g.lineWidth = p.w * ppm; g.beginPath(); g.arc(X(p.cx), Y(p.cy), (p.r - p.w / 2) * ppm, 0, Math.PI * 2); g.stroke(); }
+    else if (p.k === "img") { const i2 = l3kImg(p.c); if (i2) g.drawImage(i2, X(p.x0), Y(p.yTop), p.w * ppm, p.h * ppm); else { g.fillStyle = "#e5e7eb"; g.fillRect(X(p.x0), Y(p.yTop), p.w * ppm, p.h * ppm); } }
     else if (p.k === "icon") {
       const s = p.size * ppm, ox = X(p.cx) - s / 2, oy = Y(p.cy) - s / 2;
       g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = s * 0.13; g.beginPath();
@@ -259,6 +383,7 @@ function l3kSignsBuild() {
 }
 /* Tryck på en skylt: öppna kommentaren (anropas först i 3D-vyns tryck). */
 function l3kTap(e) {
+  if (l3k.pick) return l3kPickTap(e);
   if (!l3 || !l3.groups.csigns || !l3.groups.csigns.visible || !l3.groups.csigns.children.length) return false;
   const r = l3.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), l3.camera);
@@ -316,6 +441,7 @@ function l3kOpen(c, edit) {
         ${(c.replies || []).map(r => `<div class="v3-cmsg reply"><div class="v3-cpop-meta">${esc(r.by || "")} · ${esc(l3kDate(r.at))}</div><p>${esc(r.text).replace(/\n/g, "<br>")}</p></div>`).join("")}
       </div>
       ${l3kCardUi(c)}
+      <div class="v3-cpop-mv"><button type="button" data-k="dup" title="En kopia med samma text, skylt och stolpe – klicka sedan där den ska sitta">Duplicera</button><button type="button" data-k="moveto" title="Klicka sedan på objektet eller platsen där kommentaren ska sitta – den följer med det nya objektet">Flytta till…</button></div>
       <textarea id="v3CReply" rows="2" placeholder="Svara…"></textarea>
       <div class="v3-cpop-f"><button type="button" class="bad" data-k="del" title="Ta bort kommentaren">${L3_ICO.trash}</button><button type="button" data-k="edit" title="Ändra texten och läget (handtagen för att flytta kommentaren visas)">${L3_ICO.edit}</button><button type="button" data-k="done">${c.done ? "Öppna igen" : "Klar ✓"}</button><button type="button" class="pri" data-k="reply">Svara</button></div>`}`;
   pop.classList.remove("hidden");
@@ -342,6 +468,8 @@ function l3kOpen(c, edit) {
   });
   on("done", async () => { c.done = !c.done; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
   on("edit", () => l3kOpen(c, true));
+  on("dup", () => l3kPickStart(c, true));
+  on("moveto", () => l3kPickStart(c, false));
   l3kCardWire(pop, c);
   on("del", async () => {
     if (!(await uiConfirm("Ta bort kommentaren och dess svar?"))) return;
@@ -372,6 +500,9 @@ function l3kCardUi(c) {
     ${row("Text", txt("body", d.body || "Resten av texten"), chk("body", !h.body))}
     ${["by", "date", "obj"].map(k => `<div class="v3-ccard-r"><span class="ck">${chk(k, !h[k])}</span>${labIn(k)}${txt(k, d[k])}</div>`).join("")}
     <div class="v3-ccard-r"><span class="ck">${chk("extra", !h.extra)}</span><input type="text" class="lab" data-cf="extraL" value="${esc(o.extraL || "")}" placeholder="Etikett" title="Etikett för den egna raden (får vara tom)" />${txt("extra", "Valfri text")}</div>
+    ${row("Bild", `<button type="button" data-k="imgpick" title="En bild längst ner på skylten, t.ex. en bit av tidplanen. Du kan också klistra in en skärmbild med Ctrl+V när rutan är öppen.">${c.img ? "Byt bild…" : "Välj bild…"}</button>${c.img ? `<button type="button" data-k="imgdel" title="Ta bort bilden från skylten">Ta bort</button>` : ""}<input type="file" accept="image/*" data-cimg hidden />`, c.img ? chk("img", !h.img) : "")}
+    ${c.img ? row("Bildbredd", `<input type="text" inputmode="decimal" data-cf="imgW" value="${esc(o.imgW || "")}" placeholder="auto (m)" title="Bildens bredd i meter vid texthöjden ${String(L3K_TH).replace(".", ",")} m" />`) : ""}
+    ${c.img ? row("Bild i IFC", `<select data-cimode title="Geometri syns i alla visare men ger större fil. Textur ger liten fil men visas bara där visaren klarar texturer."><option value="geo" ${l3Prefs().kImgMode !== "tex" ? "selected" : ""}>Färgade ytor</option><option value="tex" ${l3Prefs().kImgMode === "tex" ? "selected" : ""}>Textur</option></select><select data-cires title="Upplösning för färgade ytor (bildpunkter i bredd)">${[[400, "Låg"], [700, "Medel"], [1000, "Hög"]].map(([v, l]) => `<option value="${v}" ${(Number(l3Prefs().kImgRes) || 700) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
     ${row("Svar", "", chk("svar", !h.svar))}
     ${row("Nummer", "", `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
     ${l3kBent(c) ? row("Stolpe", `<span class="v3-ccard-n">${((n2) => n2 === 0 ? "Sned stolpe" : n2 === 1 ? "1 brytpunkt" : n2 + " brytpunkter")(l3kPole(c).length - 1)}</span><button type="button" data-k="cardstraight" title="Ta bort brytpunkterna: skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
@@ -400,7 +531,61 @@ function l3kCardWire(pop, c) {
   const on = (k, fn) => { const b = det.querySelector(`[data-k="${k}"]`); if (b) b.onclick = fn; };
   on("thall", () => { const v = Number(String((c.card || {}).th || "").replace(",", ".")); if (!(v > 0)) { l3Status("Skriv en texthöjd i meter först, t.ex. 0,6.", true); return; } l3SetPref("kTextH", v); delete c.card.th; save(); l3kOpen(c); l3Status(`Alla skyltar utan egen texthöjd har nu ${String(v).replace(".", ",")} m.`); });
   on("cardstraight", () => { const old = l3kPole(c); l3kSetPath(c, [[0, 0, old[old.length - 1][2]]]); l3kOpen(c); l3kPathCommit(c, old, "rak stolpe"); });
+  const fi = det.querySelector("[data-cimg]");
+  on("imgpick", () => fi && fi.click());
+  if (fi) fi.onchange = () => { if (fi.files && fi.files[0]) l3kImgSet(c, fi.files[0]); };
+  on("imgdel", async () => { delete c.img; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
+  const im2 = det.querySelector("[data-cimode]"); if (im2) im2.onchange = () => l3SetPref("kImgMode", im2.value);
+  const ir = det.querySelector("[data-cires]"); if (ir) ir.onchange = () => l3SetPref("kImgRes", Number(ir.value));
+  // Klistra in en skärmbild (Ctrl+V) medan rutan är öppen.
+  pop.onpaste = e => { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !(e.clipboardData && [...e.clipboardData.items].some(x => /^image\//.test(x.type)))) return; const it = e.clipboardData && [...e.clipboardData.items].find(x => /^image\//.test(x.type)); if (!it) return; e.preventDefault(); l3kImgSet(c, it.getAsFile()); };
   on("cardreset", async () => { delete c.card; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
+}
+/* Duplicera och flytta (Victor 2026-12-15: "duplicera och flytta runt kommentarer så jag slipper skriva om dom varje gång från början"):
+   nästa klick i 3D bestämmer var kommentaren (eller kopian) ska sitta. Punkten fäster mot hörn och kanter, och kommentaren kopplas till
+   objektet man klickar på. Esc avbryter. */
+function l3kPickStart(c, copy) {
+  l3kPickEnd();
+  l3k.pick = { c, copy };
+  const host = l3.renderer.domElement;
+  l3k.pick.mv = ev => { if (typeof l3ShowMarker === "function") l3ShowMarker(!ev.altKey && typeof l3Snap === "function" ? l3Snap(ev) : null); };
+  l3k.pick.key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); l3kPickEnd(); l3Status(copy ? "Ingen kopia gjordes." : "Kommentaren står kvar."); } };
+  host.addEventListener("pointermove", l3k.pick.mv); window.addEventListener("keydown", l3k.pick.key, true);
+  host.style.cursor = "crosshair";
+  const pop = document.getElementById("v3CPop"); if (pop) pop.classList.add("hidden");
+  l3Status(copy ? "Klicka där kopian ska sitta (Esc avbryter)." : "Klicka där kommentaren ska sitta (Esc avbryter).");
+}
+function l3kPickEnd() {
+  const k = l3k.pick; if (!k) return;
+  l3.renderer.domElement.removeEventListener("pointermove", k.mv); window.removeEventListener("keydown", k.key, true);
+  l3.renderer.domElement.style.cursor = "";
+  if (typeof l3ShowMarker === "function") l3ShowMarker(null);
+  l3k.pick = null;
+}
+function l3kPickTap(e) {
+  const { c, copy } = l3k.pick;
+  const hits = typeof l3Ray === "function" ? l3Ray(e, typeof l3Surfaces === "function" ? l3Surfaces() : [l3.scene]) : [];
+  const sn = !e.altKey && typeof l3Snap === "function" ? l3Snap(e) : null;
+  let pt = sn && sn.point ? sn.point.clone() : hits[0] ? hits[0].point.clone() : null;
+  if (!pt && typeof l3pcPick === "function") { const pk = l3pcPick(e); if (pk && pk.point) pt = pk.point.clone(); }
+  if (!pt) { l3Status("Klicka på ett objekt, marken eller punktmolnet (Esc avbryter).", true); return true; }
+  l3kPickEnd();
+  const pos = [pt.x + l3.O[0], pt.y + l3.O[1], pt.z + l3.O[2]].map(v => Math.round(v * 1000) / 1000), target = l3kTarget(hits[0] || null);
+  if (copy) {
+    const n = JSON.parse(JSON.stringify(c));
+    Object.assign(n, { id: ghNewId(), pos, target, by: l3kMe(), at: new Date().toISOString(), replies: [], folder: (typeof l3a !== "undefined" && l3a.cur) || c.folder || null });
+    delete n.edited;
+    l3k.list.push(n); l3kDraw(); l3kOpen(n); l3kWrite(n);
+    if (typeof l3VPush === "function") l3VPush(() => { l3k.list = l3k.list.filter(x => x.id !== n.id); if (l3k.open === n) l3kClose(); l3kDraw(); l3kWrite(n, true); }, () => { l3k.list.push(n); l3kDraw(); l3kWrite(n); }, "duplicera kommentar");
+    l3Status(`Kopia ${l3k.list.length} skapad${target.kind !== "point" && target.name ? ` på ${target.name}` : ""} – ändra texten under ✎ eller Skylt (Ctrl+Z ångrar).`);
+  } else {
+    const was = { pos: c.pos.slice(), target: c.target }, now = { pos, target };
+    const set = s2 => { c.pos = s2.pos.slice(); c.target = s2.target; l3kDraw(); l3kWrite(c); };
+    set(now); l3kOpen(c);
+    if (typeof l3VPush === "function") l3VPush(() => set(was), () => set(now), "flytta kommentar");
+    l3Status(`Kommentaren är flyttad${target.kind !== "point" && target.name ? ` till ${target.name}` : ""} (Ctrl+Z ångrar).`);
+  }
+  return true;
 }
 function l3kClose() {
   const pop = document.getElementById("v3CPop");
@@ -604,6 +789,7 @@ function l3kRenderTab() {
         <label class="v3-kc-col" title="Byt färg"><input type="color" data-kccol="${esc(c.id)}" value="${esc(c.color || L3K_COLORS[0])}" /><i style="background:${l3kCol(c)}">${nr}</i></label>
         <button type="button" class="v3-kc-b" data-kcgo="${esc(c.id)}" title="Klick: zooma till kommentaren · Ctrl+klick: välj flera · Skift+klick: välj flera i rad"><b>${esc(String(c.text).slice(0, 160))}</b><em>${c.folder && typeof l3aFolderName === "function" && l3aFolderName(c.folder) ? `<span class="v3-fchip">${esc(l3aFolderName(c.folder))}</span>` : ""}${esc([c.target && c.target.name, c.by, new Date(c.at).toLocaleDateString("sv-SE", { day: "numeric", month: "short" }), (c.replies || []).length ? `${c.replies.length} svar` : ""].filter(Boolean).join(" · "))}</em></button>
         <button type="button" class="v3-ic" data-kcdone="${esc(c.id)}" title="${c.done ? "Öppna igen" : "Markera som klar"}">${c.done ? "↺" : "✓"}</button>
+        <button type="button" class="v3-ic" data-kcdup="${esc(c.id)}" title="Duplicera: klicka sedan där kopian ska sitta">⧉</button>
         <button type="button" class="v3-ic" data-kcmove="${esc(c.id)}" title="Flytta kommentaren: dra punkten (flytta på ytan) och skylten (höjd) i 3D">${L3K_MOVE}</button>
         <button type="button" class="v3-ic" data-kcdel="${esc(c.id)}" title="Ta bort">${I.trash}</button>
       </div>`).join("") : `<div class="v3-pal-hint">${l3k.list.length ? "Ingen kommentar matchar." : "Inga kommentarer än. Högerklicka på ett objekt i 3D → Kommentar här…"}</div>`}</div>
@@ -647,7 +833,8 @@ function l3kRenderTab() {
   }; });
   host.querySelectorAll("[data-kccol]").forEach(inp => { inp.onchange = async () => { const c = find(inp.dataset.kccol); if (!c) return; c.color = inp.value; l3kDraw(); if (l3k.open === c) l3kOpen(c); await l3kWrite(c); }; });
   host.querySelectorAll("[data-kcdone]").forEach(b => { b.onclick = async () => { const c = find(b.dataset.kcdone); if (!c) return; c.done = !c.done; l3kDraw(); if (l3k.open === c) l3kOpen(c); await l3kWrite(c); }; });
-  host.querySelectorAll("[data-kcmove]").forEach(b => { b.onclick = e => { e.stopPropagation(); const c = find(b.dataset.kcmove); if (!c) return; if (l3k.hidden) { l3k.hidden = false; l3kDraw(); } l3kOpen(c, true); if (typeof l3FlyTo === "function") l3FlyTo(new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), 14); l3Status("Dra i handtagen vid kommentaren: punkten flyttas på ytan, skylten i höjdled."); }; });
+  host.querySelectorAll("[data-kcmove]").forEach(b => { b.onclick = e => { e.stopPropagation(); const c = find(b.dataset.kcmove); if (!c) return; if (l3k.hidden) { l3k.hidden = false; l3kDraw(); } l3kOpen(c, true); if (typeof l3FlyTo === "function") l3FlyTo(new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), 14); l3Status("Dra i handtagen vid kommentaren: punkten fäster mot objektet, stolpens punkter flyttas med pilarna. Till ett annat objekt: Flytta till… i kommentarens ruta."); }; });
+  host.querySelectorAll("[data-kcdup]").forEach(b => { b.onclick = e => { e.stopPropagation(); const c = find(b.dataset.kcdup); if (!c) return; if (l3k.hidden) { l3k.hidden = false; l3kDraw(); } l3kPickStart(c, true); }; });
   host.querySelectorAll("[data-kcdel]").forEach(b => { b.onclick = async () => { const c = find(b.dataset.kcdel); if (!c || !(await uiConfirm("Ta bort kommentaren och dess svar?"))) return; l3k.list = l3k.list.filter(x => x !== c); if (l3k.open === c) l3kClose(); l3kDraw(); await l3kWrite(c, true); }; });
 }
 
@@ -728,6 +915,7 @@ function l3kIfcBuild(list) {
       if (p.k === "line") return line(p);
       if (p.k === "rrect") return slab(l3kRRectPts(p.w, p.h, p.rt, p.rb, p.cx, p.cy), 0, p.chip ? 0.004 : z, p.color, p.label);
       if (p.k === "icon") return icon(p.kind, p.cx, p.cy, p.size, p.color);
+      if (p.k === "img") return l3kIfcImg(doc, p, st);
       if (p.k === "ring" && canvasOk) {
         const sz = p.r * 2 + 0.02;
         return ifcCanvasSolid(doc, { w: sz, h: sz, ppm: 220 / sz, x0: p.cx - sz / 2, y0: p.cy + sz / 2, t: z, flat: true, style: st(p.color, "Ring"), draw: (g, k) => {
@@ -736,7 +924,7 @@ function l3kIfcBuild(list) {
       }
       return null;
     });
-    const its = items.filter(Boolean); if (!its.length) return;
+    const its = items.flat().filter(Boolean); if (!its.length) return;
     const shp = doc.shape(its.join(","), "Tessellation");
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
       const dz = T / 2 + 0.006 + 0.004;   // 4 mm framför kortet (1 mm flimrade i Trimble Connect, Victor 2026-12-15)
@@ -754,6 +942,7 @@ async function l3kExportIfc(ids) {
   const want = ids ? new Set(ids) : null;
   const list = l3k.list.map((c, i) => ({ c, nr: i + 1 })).filter(({ c }) => want ? want.has(c.id) : (l3k.showDone || !c.done) && (typeof l3aOn !== "function" || l3aOn(c)));
   if (!list.length) { l3Status("Inga kommentarer att exportera.", true); return null; }
+  await l3kImgReady(list.map(x => x.c));
   const r = l3kIfcBuild(list);
   const file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
   const key = "kifc";
