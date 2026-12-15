@@ -206,13 +206,27 @@ function l3kCard(c, nr, look = l3kLook(), sel = false) {
   cv.spec = sp; cv.wM = wM; cv.hM = hM;
   return cv;
 }
-/* Knäckt stolpe (Victor 2026-12-15: "knäcka pratbubblorna så att jag kan anpassa dom mot varandra och slipper att dom täcker över varandra"):
-   c.off = [dx, dy] i meter flyttar skylten i sidled. Stolpen går då vågrätt från punkten ut till knät och sedan lodrätt upp till skylten. */
+/* Stolpen (Victor 2026-12-15: "knäcka pratbubblorna så att jag kan anpassa dom mot varandra", "Jag måste ha flera brytpunkter ungefär som när
+   jag gör lägesbilden. Och kanske en gizmo i varje punkt"): c.path = [[dx, dy, dz], …] i meter från punkten, i ordning ut mot skylten.
+   Sista punkten är skyltens fäste (kortets underkant eller pratbubblans spets). Utan path: rakt upp c.lift (äldre c.off = knä i sidled). */
 const l3kOff = c => (Array.isArray(c.off) && c.off.length === 2 && c.off.every(Number.isFinite) ? c.off : [0, 0]);
+function l3kPole(c) {
+  if (Array.isArray(c.path) && c.path.length && c.path.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return c.path.map(p => p.slice());
+  const lift = Number.isFinite(c.lift) ? c.lift : L3K_LIFT, o = l3kOff(c);
+  return o[0] || o[1] ? [[o[0], o[1], 0], [o[0], o[1], lift]] : [[0, 0, lift]];
+}
+function l3kSetPath(c, path) {
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const p = path.map(q => q.map(r3)), last = p[p.length - 1];
+  delete c.off;
+  if (p.length === 1 && !last[0] && !last[1]) delete c.path; else c.path = p;
+  c.lift = last[2];
+}
+const l3kBent = c => { const p = l3kPole(c); return p.length > 1 || !!(p[0][0] || p[0][1]); };
 function l3kPts(c) {
-  const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]), o = l3kOff(c);
-  const knee = base.clone().add(new THREE.Vector3(o[0], o[1], 0)), top = knee.clone().add(new THREE.Vector3(0, 0, l3kLift(c)));
-  return { base, knee, top, pole: o[0] || o[1] ? [base, knee, top] : [base, top] };
+  const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]);
+  const pts = l3kPole(c).map(q => base.clone().add(new THREE.Vector3(q[0], q[1], q[2])));
+  return { base, pts, top: pts[pts.length - 1], pole: [base, ...pts] };
 }
 function l3kSignsBuild() {
   if (!l3) return;
@@ -233,7 +247,7 @@ function l3kSignsBuild() {
     // Samma storlek och läge som i IFC-filen: kortets mitt ligger lika högt över punkten som i exporten (pratbubblan: spetsen mot stolpen).
     const spc = cv.spec, up = lift + (spc.bubble ? spc.S.tail : 0) + spc.H / 2;
     sp.scale.set(cv.wM, cv.hM, 1);
-    sp.center.set(0.5, -spc.bottom / cv.hM); sp.position.copy(P.knee).add(new THREE.Vector3(0, 0, up));
+    sp.center.set(0.5, -spc.bottom / cv.hM); sp.position.copy(P.top).add(new THREE.Vector3(0, 0, up - lift));
     sp.userData.dz = up - lift;
     sp.userData.commentId = c.id; sp.renderOrder = 1000;   // alltid överst – punktmoln och modeller ska inte skymma skylten (Victor 2026-11-11)
     const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P.pole), new THREE.LineBasicMaterial({ color: new THREE.Color(l3kCol(c)) }));
@@ -360,8 +374,8 @@ function l3kCardUi(c) {
     <div class="v3-ccard-r"><span class="ck">${chk("extra", !h.extra)}</span><input type="text" class="lab" data-cf="extraL" value="${esc(o.extraL || "")}" placeholder="Etikett" title="Etikett för den egna raden (får vara tom)" />${txt("extra", "Valfri text")}</div>
     ${row("Svar", "", chk("svar", !h.svar))}
     ${row("Nummer", "", `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
-    ${l3kOff(c)[0] || l3kOff(c)[1] ? row("Stolpe", `<button type="button" data-k="cardstraight" title="Skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
-    <div class="v3-ccard-f"><span>Tomt fält = standard. Skylten i sidled: dra i handtaget mitt på stolpen.</span><button type="button" data-k="cardreset">Återställ</button></div></details>`;
+    ${l3kBent(c) ? row("Stolpe", `<span class="v3-ccard-n">${((n2) => n2 === 0 ? "Sned stolpe" : n2 === 1 ? "1 brytpunkt" : n2 + " brytpunkter")(l3kPole(c).length - 1)}</span><button type="button" data-k="cardstraight" title="Ta bort brytpunkterna: skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
+    <div class="v3-ccard-f"><span>Tomt fält = standard. Stolpen: + lägger till en brytpunkt, dra i punkternas pilar, dubbelklick tar bort.</span><button type="button" data-k="cardreset">Återställ</button></div></details>`;
 }
 function l3kCardWire(pop, c) {
   const det = pop.querySelector(".v3-ccard"); if (!det) return;
@@ -385,7 +399,7 @@ function l3kCardWire(pop, c) {
   const lk = det.querySelector("[data-clook]"); if (lk) lk.onchange = () => { l3SetPref("kIfcLook", lk.value); redraw(); if (typeof l3kRenderTab === "function") l3kRenderTab(); };
   const on = (k, fn) => { const b = det.querySelector(`[data-k="${k}"]`); if (b) b.onclick = fn; };
   on("thall", () => { const v = Number(String((c.card || {}).th || "").replace(",", ".")); if (!(v > 0)) { l3Status("Skriv en texthöjd i meter först, t.ex. 0,6.", true); return; } l3SetPref("kTextH", v); delete c.card.th; save(); l3kOpen(c); l3Status(`Alla skyltar utan egen texthöjd har nu ${String(v).replace(".", ",")} m.`); });
-  on("cardstraight", async () => { delete c.off; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
+  on("cardstraight", () => { const old = l3kPole(c); l3kSetPath(c, [[0, 0, old[old.length - 1][2]]]); l3kOpen(c); l3kPathCommit(c, old, "rak stolpe"); });
   on("cardreset", async () => { delete c.card; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
 }
 function l3kClose() {
@@ -402,7 +416,7 @@ function l3kClose() {
    "punkten ska alltid ha koppling mot 3d-objekten den är skapad på") – utanför objektet står den kvar. */
 const L3K_LIFT = 2.2;
 const L3K_MOVE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>';
-const l3kLift = c => (Number.isFinite(c.lift) ? c.lift : L3K_LIFT);
+const l3kLift = c => { const p = Array.isArray(c.path) && c.path.length ? c.path[c.path.length - 1] : null; return p && Number.isFinite(p[2]) ? p[2] : Number.isFinite(c.lift) ? c.lift : L3K_LIFT; };
 const l3kH = { xy: null, z: null, drag: null };
 function l3kActive() {
   if (l3k.hidden) return null;
@@ -416,26 +430,74 @@ function l3kActive0() {
   if (l3k.open && (l3k.list.includes(l3k.open) || l3k.open === l3k.draft)) return l3k.open;
   return null;
 }
+/* Handtag: punkten (glider på objektet) och en gizmo i varje brytpunkt: mitten drar fritt i sidled, pilarna längs X (öster), Y (norr)
+   och Z (upp). + mitt på varje del av stolpen lägger till en brytpunkt; dubbelklick på en punkts mitt tar bort den. */
+const L3K_SVG = p => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
+const L3K_AX = { x: { v: [1, 0, 0], col: "#dc2626", t: "öster–väster (X)" }, y: { v: [0, 1, 0], col: "#16a34a", t: "norr–söder (Y)" }, z: { v: [0, 0, 1], col: "#2563eb", t: "höjdled (Z)" } };
+function l3kGz(key, cls, html, title, down, dbl) {
+  l3kH.gz = l3kH.gz || new Map();
+  let b = l3kH.gz.get(key);
+  if (!b) {
+    b = document.createElement("button"); b.type = "button"; b.className = "v3-khandle " + cls; b.title = title; b.innerHTML = html;
+    b.onpointerdown = e => down(e); b.onclick = e => e.stopPropagation();
+    if (dbl) b.ondblclick = e => { e.preventDefault(); e.stopPropagation(); dbl(); };
+    l3.renderer.domElement.parentElement.appendChild(b); l3kH.gz.set(key, b);
+  }
+  b.dataset.used = "1";
+  return b;
+}
 function l3kHandlesPlace() {
   const c = l3kActive(), visible = c && (l3k.showDone || !c.done);
-  if (!visible) { ["xy", "z", "side"].forEach(k => { if (l3kH[k]) l3kH[k].style.display = "none"; }); return; }
+  if (l3kH.gz) l3kH.gz.forEach(b => { b.dataset.used = ""; });
+  if (!visible) { if (l3kH.xy) l3kH.xy.style.display = "none"; if (l3kH.gz) l3kH.gz.forEach(b => { b.style.display = "none"; }); return; }
   if (!l3kH.xy) {
-    const host = l3.renderer.domElement.parentElement, mk = (cls, title, html, kind) => {
-      const b = document.createElement("button"); b.type = "button"; b.className = "v3-khandle " + cls; b.title = title; b.innerHTML = html;
-      b.onpointerdown = e => l3kHDown(e, kind); b.onclick = e => e.stopPropagation();
-      host.appendChild(b); return b;
-    };
-    l3kH.xy = mk("xy", "Dra för att flytta kommentarens punkt – den glider på ytan av objektet den sitter på", `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>`, "xy");
-    l3kH.side = mk("side", "Dra för att flytta skylten i sidled – stolpen knäcks (Skift: jämna 10 cm). Rak stolpe igen: Skylt › Rak stolpe", `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>`, "side");
-    l3kH.z = mk("z", "Dra för att flytta skylten i höjdled (Skift: jämna 10 cm)", `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/></svg>`, "z");
+    const b = document.createElement("button"); b.type = "button"; b.className = "v3-khandle xy"; b.title = "Dra för att flytta kommentarens punkt – den fäster mot hörn, kanter och mittpunkter och glider annars på objektets yta (Alt: utan fäste)";
+    b.innerHTML = L3K_SVG("M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3");
+    b.onpointerdown = e => l3kHDown(e, "xy"); b.onclick = e => e.stopPropagation();
+    l3.renderer.domElement.parentElement.appendChild(b); l3kH.xy = b;
   }
-  const P = l3kPts(c), base = P.base;
-  const col = l3kCol(c), put = (el, p, show) => { const q = l3ToScreen(p); el.style.display = show && !q.behind ? "grid" : "none"; el.style.left = q.x + "px"; el.style.top = q.y + "px"; el.style.borderColor = col; el.style.color = col; el.classList.toggle("drag", !!(l3kH.drag && l3kH.drag.kind === el.classList[1])); };
-  put(l3kH.xy, base, true);
-  // Rakt uppifrån går höjden inte att dra (och handtaget skulle ligga på punktens) – vrid vyn för höjden.
-  const look = l3.camera.getWorldDirection(new THREE.Vector3());
-  put(l3kH.z, P.top, l3kSigns() && Math.abs(look.z) < 0.97);
-  put(l3kH.side, P.knee.clone().add(new THREE.Vector3(0, 0, l3kLift(c) * 0.5)), l3kSigns());
+  const P = l3kPts(c), col = l3kCol(c), drag = l3kH.drag;
+  const put = (el, p, show, color = col) => { const q = l3ToScreen(p); el.style.display = show && !q.behind ? "grid" : "none"; el.style.left = q.x + "px"; el.style.top = q.y + "px"; el.style.borderColor = color; el.style.color = color; return q; };
+  put(l3kH.xy, P.base, true); l3kH.xy.classList.toggle("drag", !!(drag && drag.kind === "xy"));
+  const signs = l3kSigns();
+  P.pts.forEach((p, i) => {
+    const last = i === P.pts.length - 1;
+    const ctr = l3kGz(`p${i}`, "kp", L3K_SVG("M12 5v14M5 12h14"), `${last ? "Skyltens fäste" : `Brytpunkt ${i + 1}`}: dra för att flytta i sidled (Skift: jämna 10 cm)${last ? "" : ". Dubbelklick tar bort punkten"}.`, e => l3kHDown(e, "pc", i), last ? null : () => l3kPointDel(c, i));
+    const q = put(ctr, p, signs);
+    ctr.classList.toggle("drag", !!(drag && drag.kind === "pc" && drag.i === i));
+    Object.entries(L3K_AX).forEach(([a, ax]) => {
+      const el = l3kGz(`p${i}${a}`, "ka", L3K_SVG("M5 12h14M13 6l6 6-6 6"), `Dra längs ${ax.t}`, e => l3kHDown(e, "pa", i, a));
+      const q1 = l3ToScreen(p.clone().add(new THREE.Vector3(...ax.v))), vx = q1.x - q.x, vy = q1.y - q.y, L = Math.hypot(vx, vy);
+      const show = signs && !q.behind && L > 4;   // pilen rakt mot kameran går inte att dra
+      el.style.display = show ? "grid" : "none"; if (!show) return;
+      el.style.left = q.x + vx / L * 30 + "px"; el.style.top = q.y + vy / L * 30 + "px"; el.style.borderColor = ax.col; el.style.color = ax.col;
+      el.firstChild.style.transform = `rotate(${Math.atan2(vy, vx)}rad)`;
+      el.classList.toggle("drag", !!(drag && drag.kind === "pa" && drag.i === i && drag.a === a));
+    });
+  });
+  // + mitt på varje del: ny brytpunkt där.
+  P.pole.slice(1).forEach((p, i) => {
+    const el = l3kGz(`add${i}`, "kadd", L3K_SVG("M12 6v12M6 12h12"), "Lägg till en brytpunkt här", e => { e.preventDefault(); e.stopPropagation(); l3kPointAdd(c, i); });
+    put(el, P.pole[i].clone().lerp(p, 0.5), signs && !drag);
+  });
+  l3kH.gz.forEach(b => { if (!b.dataset.used) b.style.display = "none"; });
+}
+/* Brytpunkterna: undo med Ctrl+Z. */
+function l3kPathCommit(c, was, label) {
+  const now = l3kPole(c), set = p => { l3kSetPath(c, p); l3kDraw(); l3kWrite(c); };
+  if (typeof l3VPush === "function") l3VPush(() => set(was), () => set(now), label);
+  l3kDraw(); if (c !== l3k.draft) l3kWrite(c);
+}
+function l3kPointAdd(c, i) {
+  const was = l3kPole(c), p = [[0, 0, 0], ...was], a = p[i], b = p[i + 1];
+  was.splice(i, 0, a.map((v, k) => (v + b[k]) / 2));
+  const old = l3kPole(c); l3kSetPath(c, was); l3kPathCommit(c, old, "brytpunkt till");
+  l3Status(`Brytpunkt ${i + 1} tillagd – dra i den (Ctrl+Z ångrar).`);
+}
+function l3kPointDel(c, i) {
+  const old = l3kPole(c); if (i >= old.length - 1) return;
+  const p = old.slice(); p.splice(i, 1); l3kSetPath(c, p); l3kPathCommit(c, old, "brytpunkt bort");
+  l3Status("Brytpunkten är borttagen (Ctrl+Z ångrar).");
 }
 /* Flyttar skylt, stolpe och punkt för en kommentar utan att bygga om skyltarna (medan man drar). */
 function l3kSignMove(c) {
@@ -465,38 +527,36 @@ function l3kSurfaceAt(ev, c) {
   const pk = pnt && typeof l3pcPick === "function" ? l3pcPick(ev) : null;
   return pk && pk.point ? pk.point.clone() : null;
 }
-function l3kHDown(e, kind) {
+function l3kHDown(e, kind, i, a) {
   const c = l3kActive(); if (!c) return;
   e.preventDefault(); e.stopPropagation();
   const el = e.currentTarget; el.setPointerCapture(e.pointerId);
-  const base = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]);
-  const d = l3kH.drag = { kind, c, pos0: c.pos.slice(), lift0: l3kLift(c), off0: l3kOff(c).slice(), x0: e.clientX, y0: e.clientY, moved: false };
-  // Sidled: vågrätt plan på handtagets höjd; skillnaden mellan träffpunkterna flyttar skylten.
+  const d = l3kH.drag = { kind, i, a, c, pos0: c.pos.slice(), path0: l3kPole(c), x0: e.clientX, y0: e.clientY, moved: false };
   const planeHit = ev => { const r = l3.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), l3.camera); return rc.ray.intersectPlane(d.plane, new THREE.Vector3()); };
-  if (kind === "side") { const P = l3kPts(c); d.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(P.knee.z + d.lift0 * 0.5)); d.h0 = planeHit(e); }
-  if (kind === "z") {
-    const top = base.clone().add(new THREE.Vector3(0, 0, d.lift0)), p0 = l3ToScreen(top), p1 = l3ToScreen(top.clone().add(new THREE.Vector3(0, 0, 1)));
-    d.v = [p1.x - p0.x, p1.y - p0.y]; d.vv = d.v[0] * d.v[0] + d.v[1] * d.v[1] || 1;
+  if (kind === "pc" || kind === "pa") {
+    const p = l3kPts(c).pts[i];
+    if (kind === "pc") { d.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -p.z); d.h0 = planeHit(e); }
+    else { const p0 = l3ToScreen(p), p1 = l3ToScreen(p.clone().add(new THREE.Vector3(...L3K_AX[a].v))); d.v = [p1.x - p0.x, p1.y - p0.y]; d.vv = d.v[0] * d.v[0] + d.v[1] * d.v[1] || 1; }
   }
-  const r3 = v => Math.round(v * 1000) / 1000;
+  const r3 = v => Math.round(v * 1000) / 1000, snap = (v, ev) => (ev.shiftKey ? Math.round(v * 10) / 10 : v);
   const mv = ev => {
     if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 2) d.moved = true;
     if (!d.moved) return;
     if (kind === "xy") {
-      const h = l3kSurfaceAt(ev, c);
+      // Fäster mot objektens hörn, kanter och mittpunkter (samma fästen som måttverktyget) så att calloutens punkt sitter exakt på objektet
+      // (Victor 2026-12-15: "insättningspunkten ska liksom snappa mot objekt så att jag riktigt kan få till en snygg callout"). Alt: utan fäste.
+      const sn = !ev.altKey && typeof l3Snap === "function" ? l3Snap(ev) : null, fast = sn && sn.point && !/^(face|ground|grid)$/.test(sn.kind);
+      const h = fast ? sn.point.clone() : l3kSurfaceAt(ev, c);
+      if (typeof l3ShowMarker === "function") l3ShowMarker(fast ? sn : null);
       el.classList.toggle("off", !h);
       if (!h) return; // utanför objektet: punkten står kvar på objektet
       c.pos = [r3(h.x + l3.O[0]), r3(h.y + l3.O[1]), r3(h.z + l3.O[2])];
-    } else if (kind === "side") {
-      const h = planeHit(ev); if (!h || !d.h0) return;
-      let ox = d.off0[0] + h.x - d.h0.x, oy = d.off0[1] + h.y - d.h0.y;
-      if (ev.shiftKey) { ox = Math.round(ox * 10) / 10; oy = Math.round(oy * 10) / 10; }
-      c.off = Math.hypot(ox, oy) < 0.05 ? undefined : [r3(ox), r3(oy)];
-      if (!c.off) delete c.off;
     } else {
-      let lift = d.lift0 + ((ev.clientX - d.x0) * d.v[0] + (ev.clientY - d.y0) * d.v[1]) / d.vv;
-      if (ev.shiftKey) lift = Math.round(lift * 10) / 10;
-      c.lift = r3(Math.max(0.3, Math.min(200, lift)));
+      const path = d.path0.map(q => q.slice()), q = path[i];
+      if (kind === "pc") { const h = planeHit(ev); if (!h || !d.h0) return; q[0] = snap(d.path0[i][0] + h.x - d.h0.x, ev); q[1] = snap(d.path0[i][1] + h.y - d.h0.y, ev); }
+      else { const k = "xyz".indexOf(a); q[k] = snap(d.path0[i][k] + ((ev.clientX - d.x0) * d.v[0] + (ev.clientY - d.y0) * d.v[1]) / d.vv, ev); }
+      if (i === path.length - 1) q[2] = Math.max(0.3, q[2]);   // skylten minst 30 cm över punkten
+      l3kSetPath(c, path);
     }
     try { l3kSignMove(c); } catch (er) { /* ny kommentar utan skylt än */ }
     l3Render();
@@ -504,14 +564,15 @@ function l3kHDown(e, kind) {
   const up = () => {
     el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
     l3kH.drag = null; el.classList.remove("off");
+    if (kind === "xy" && typeof l3ShowMarker === "function") l3ShowMarker(null);
     if (!d.moved) { l3Render(); return; }
     if (c === l3k.draft) { l3Render(); return; }   // ny kommentar: läget följer med när den sparas
-    if (c.pos.join() === d.pos0.join() && l3kLift(c) === d.lift0 && l3kOff(c).join() === d.off0.join()) { l3Status("Punkten står kvar – den kan bara flyttas på objektet den sitter på."); l3Render(); return; }
-    const now = { pos: c.pos.slice(), lift: c.lift, off: l3kOff(c).slice() }, was = { pos: d.pos0, lift: d.lift0, off: d.off0 };
-    const apply = s => { c.pos = s.pos.slice(); if (kind === "z" || Number.isFinite(c.lift)) c.lift = s.lift; if (s.off[0] || s.off[1]) c.off = s.off.slice(); else delete c.off; l3kDraw(); l3kWrite(c); };
-    if (typeof l3VPush === "function") l3VPush(() => apply(was), () => apply(now), kind === "xy" ? "flytta kommentaren" : kind === "side" ? "skylten i sidled" : "kommentarens höjd");
+    if (kind !== "xy") { if (JSON.stringify(l3kPole(c)) !== JSON.stringify(d.path0)) { l3kPathCommit(c, d.path0, "flytta brytpunkt"); l3Status("Stolpen är ändrad (Ctrl+Z ångrar)."); } else l3Render(); return; }
+    if (c.pos.join() === d.pos0.join()) { l3Status("Punkten står kvar – den kan bara flyttas på objektet den sitter på."); l3Render(); return; }
+    const now = c.pos.slice(), was = d.pos0, apply = s => { c.pos = s.slice(); l3kDraw(); l3kWrite(c); };
+    if (typeof l3VPush === "function") l3VPush(() => apply(was), () => apply(now), "flytta kommentaren");
     l3kDraw(); l3kWrite(c);
-    l3Status(kind === "xy" ? "Kommentarens punkt är flyttad (Ctrl+Z ångrar)." : kind === "side" ? "Skylten är flyttad i sidled (Ctrl+Z ångrar)." : `Skylten står ${String(l3kLift(c).toFixed(2)).replace(".", ",")} m över punkten (Ctrl+Z ångrar).`);
+    l3Status("Kommentarens punkt är flyttad (Ctrl+Z ångrar).");
   };
   el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 }
@@ -635,17 +696,24 @@ function l3kIfcBuild(list) {
     const first = sp.title || "Kommentar";
     const P = c.pos, lift = l3kLift(c) + (sp.bubble ? S.tail : 0), up = lift + H / 2;   // S.tail är skalad med texthöjden
     const axes = (o, rx, ry, nx, ny) => E(`IFCLOCALPLACEMENT(${doc.sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(o)})`)},${dir([nx, ny, 0])},${dir([rx, ry, 0])})`)})`);
-    const off = l3kOff(c), center = [P[0] + off[0], P[1] + off[1], P[2] + up];
+    const path = l3kPole(c), last = path[path.length - 1], center = [P[0] + last[0], P[1] + last[1], P[2] + up];
     // Skyltens koordinatsystem: X = läsriktning, Y = uppåt, Z = mot betraktaren (kortet centrerat i Z).
     const parts = sp.base.map(b => b.role === "board"
       ? slab(l3kRRectPts(b.w, b.h, b.rt, b.rb, b.cx, b.cy), -T / 2 - 0.006, T + 0.012, b.color, b.label)
       : slab(b.k === "poly" ? b.pts : l3kRRectPts(b.w, b.h, b.rt, b.rb, b.cx, b.cy), -T / 2 - 0.004, T + 0.008, b.color, b.label));
-    parts.push(rod(0, -up, 0, lift + 0.02, 0.03, "#9aa3ad", "Stolpe"));
-    // Knäckt stolpe: vågrätt från punkten till knät. Punkten i skyltens system: x = −off·r, z = −off·n.
-    const bx = -(off[0] * r[0] + off[1] * r[1]), bz = -(off[0] * n[0] + off[1] * n[1]), oL = Math.hypot(bx, bz);
-    if (oL > 0.01) parts.push(rod(bx, -up, bz, oL + 0.03, 0.03, "#9aa3ad", "Stolpe", [-bx / oL, 0, -bz / oL], [0, 1, 0]));
-    parts.push(rod(bx, -up, bz, 0.05, 0.18, col, "Markering"));
-    parts.push(rod(bx, -up + 0.05, bz, 0.03, 0.1, "#ffffff", "Markering"));
+    // Stolpen genom alla brytpunkter (Victor 2026-12-15): en stav per del, från punkten ut till skyltens fäste och sedan upp till kortet.
+    const loc = w => { const dx = w[0] - last[0], dy = w[1] - last[1]; return [dx * r[0] + dy * r[1], w[2] - up, dx * n[0] + dy * n[1]]; };
+    const seg = (a2, b2) => {
+      const v = [b2[0] - a2[0], b2[1] - a2[1], b2[2] - a2[2]], L = Math.hypot(...v); if (L < 0.005) return;
+      const ax = v.map(x => x / L), rf = Math.abs(ax[1]) < 0.9 ? [ax[2], 0, -ax[0]] : [0, -ax[2], ax[1]], rl = Math.hypot(...rf);
+      parts.push(rod(a2[0], a2[1], a2[2], L + 0.015, 0.03, "#9aa3ad", "Stolpe", ax, rf.map(x => x / rl)));
+    };
+    const pl = [[0, 0, 0], ...path].map(loc);
+    for (let k = 0; k + 1 < pl.length; k++) seg(pl[k], pl[k + 1]);
+    const anc = pl[pl.length - 1]; seg(anc, [anc[0], -H / 2 + 0.02, anc[2]]);
+    const bp = pl[0];
+    parts.push(rod(bp[0], bp[1], bp[2], 0.05, 0.18, col, "Markering"));
+    parts.push(rod(bp[0], bp[1] + 0.05, bp[2], 0.03, 0.1, "#ffffff", "Markering"));
     const name = `Kommentar ${nr}: ${first.slice(0, 60)}`;
     const el = doc.proxy(name, c.text || "", "4D-kommentar", axes(center, r[0], r[1], n[0], n[1]), doc.shape(parts.join(","), "SweptSolid"), c.id);
     elems.push(el);
