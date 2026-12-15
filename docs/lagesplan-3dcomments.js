@@ -434,14 +434,14 @@ function l3kIfcBuild(list) {
      Saknas canvas/THREE (t.ex. i ett test) används streckfonten som förut. */
   const look = (l3Prefs().kIfcLook || "skylt") === "bubbla" ? "bubbla" : "skylt", bubble = look === "bubbla";
   const canvasOk = typeof ifcCanvasSolid === "function" && typeof THREE !== "undefined" && THREE.ShapeUtils && typeof document !== "undefined";
-  const S = { klar: "#1f9d55", oppen: "#ea7a1a", ink: "#111827", body: "#374151", muted: "#6b7280", rule: "#e5e7eb", edge: "#334155",
-    T: 0.07, rim: bubble ? 0.05 : 0.035, rad: bubble ? 0.26 : 0.1, band: 0.34, bandT: 0.012, pad: 0.2, tail: 0.5, tT: 0.012 };
+  const S = { klar: "#1f9d55", oppen: "#ea7a1a", ink: "#111827", body: "#374151", muted: "#6b7280", rule: "#b6bec8", edge: "#c3cad3",
+    T: 0.07, rim: bubble ? 0.05 : 0.025, rad: bubble ? 0.3 : 0.18, band: 0.34, bandT: 0.012, pad: 0.26, tail: 0.5, tT: 0.012 };
   const sty = {};
   const st = (hex, label) => sty[hex] || (sty[hex] = doc.style("kom-" + hex, hex, label));
   const dir = v => E(`IFCDIRECTION(${ifcPt(v)})`);
   const W1 = (t, h, w) => canvasOk ? ifcCanvasTextWidth(t, h, w) : ifcTextStrokes(String(t).toUpperCase()).width * h / 6;
   const text = (t, h, x0, yTop, weight, color) => canvasOk
-    ? ifcCanvasText(doc, t, { h, t: S.tT, x0, yTop, weight, style: st(color, "Text") })
+    ? ifcCanvasText(doc, t, { h, t: 0.003, x0, yTop, weight, style: st(color, "Text"), flat: true })
     : ifcTextSolid(doc, t, { h: h * 0.72, t: S.tT, rx: 1, ry: 0, start: x0, across: yTop - h * 0.5, style: st(color, "Text") });
   // Rundad rektangel som polygon (övre och undre radie för sig), centrerad i (cx, cy).
   const rrect = (w, h, rt, rb, cx = 0, cy = 0) => {
@@ -460,40 +460,41 @@ function l3kIfcBuild(list) {
     E(`IFCSTYLEDITEM(${it},(${st(color, label)}),$)`); return it;
   };
   // Ikon i bandet (vit): bock eller klocka, ritad på canvas och gjord till en kropp. Utan canvas: ingen ikon.
-  const icon = (kind, cx, cy, size, color) => !canvasOk ? null : ifcCanvasSolid(doc, { w: size, h: size, ppm: 160 / size, x0: cx - size / 2, y0: cy + size / 2, t: S.tT, style: st(color, "Ikon"), draw: (g, k) => {
+  const icon = (kind, cx, cy, size, color) => !canvasOk ? null : ifcCanvasSolid(doc, { w: size, h: size, ppm: 140 / size, x0: cx - size / 2, y0: cy + size / 2, t: 0.004, flat: true, style: st(color, "Ikon"), draw: (g, k) => {
     const s = size * k; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = s * 0.13;
     if (kind === "klar") { g.beginPath(); g.moveTo(s * 0.18, s * 0.52); g.lineTo(s * 0.42, s * 0.76); g.lineTo(s * 0.84, s * 0.26); g.stroke(); }
     else { g.beginPath(); g.arc(s / 2, s / 2, s * 0.4, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(s / 2, s * 0.24); g.lineTo(s / 2, s / 2); g.lineTo(s * 0.7, s * 0.62); g.stroke(); }
   } });
   list.forEach(({ c, nr }) => {
+    /* Kortet (Victor 2026-12-15, efter SketchUp-tilläggets bubblor: "Varför kan du inte göra en sådan här snygg? Det är ifc och liten filstorlek"):
+       rundat vitt kort med tunn grå kant, fet rubrik, en skiljelinje, små grå etiketter (Av, Datum, Objekt) med värdet under, och till höger
+       (efter en lodrät linje) ett statuschip och en ring i statusfärg med kommentarens nummer. Texten är platt (bara framsidan), som i SketchUp. */
     const col = l3kCol(c), stHex = c.done ? S.klar : S.oppen, T = S.T;
     const txt = String(c.text || "").trim(), first = txt.split("\n")[0] || "Kommentar", rest = txt.split("\n").slice(1).join(" ").trim();
     const wrap = (t, n) => (typeof wrapText === "function" ? wrapText(t, n) : t).split("\n").filter(Boolean);
     const dt = c.at ? new Date(c.at).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" }) : "";
     const statusTxt = c.done ? "Klar" : "Öppen";
-    const head = wrap(first, 24).slice(0, 3).map(t => ({ t, h: 0.3, w: 700, c: S.ink }));
-    const body = wrap(rest, 34).slice(0, 4).map(t => ({ t, h: 0.2, w: 400, c: S.body }));
-    const foot = [[c.by, dt].filter(Boolean).join(" · "), c.target && c.target.kind !== "point" && c.target.name ? String(c.target.name).slice(0, 48) : "", (c.replies || []).length ? `${c.replies.length} svar` : ""]
-      .filter(Boolean).map(t => ({ t, h: 0.15, w: 400, c: S.muted }));
-    const numTxt = String(nr), badge = S.band * 0.7, gap = 0.1;
-    const bandW = badge + gap + 0.22 + gap + W1(statusTxt, 0.2, 600);
-    const W = Math.max(2.0, bandW + S.pad * 2, ...[...head, ...body, ...foot].map(l => W1(l.t, l.h, l.w) + S.pad * 2));
-    const bodyH = [...head, ...body].reduce((a, l) => a + l.h * 1.25, 0) + (foot.length ? 0.16 + foot.reduce((a, l) => a + l.h * 1.3, 0) : 0);
-    const H = S.band + S.pad * 0.9 + bodyH + S.pad * 0.8;
+    const head = wrap(first, 26).slice(0, 3).map(t => ({ t, h: 0.34, w: 600, c: S.ink }));
+    const body = wrap(rest, 36).slice(0, 3).map(t => ({ t, h: 0.22, w: 400, c: S.body }));
+    const obj = c.target && c.target.kind !== "point" && c.target.name ? String(c.target.name).slice(0, 44) : "";
+    const cols = [["Av", c.by || "–"], ["Datum", dt || "–"], ...((c.replies || []).length ? [["Svar", String(c.replies.length)]] : [])];
+    const LH = 0.16, VH = 0.23, colGap = 0.35;
+    const colW = cols.map(([l, v]) => Math.max(W1(l, LH, 400), W1(v, VH, 400)));
+    const rowW = colW.reduce((a, b) => a + b, 0) + colGap * (cols.length - 1);
+    const leftW = Math.max(2.4, rowW, obj ? W1(obj, VH, 400) : 0, ...[...head, ...body].map(l => W1(l.t, l.h, l.w)));
+    const sideW = Math.max(0.95, W1(statusTxt, 0.2, 600) + 0.36);
+    const W = S.pad + leftW + S.pad + 0.01 + S.pad + sideW + S.pad;
+    const metaH = 0.14 + (LH * 1.25 + VH * 1.3) * (obj ? 2 : 1) + (obj ? 0.1 : 0);
+    const textH = [...head, ...body].reduce((a, l) => a + l.h * 1.22, 0);
+    const H = Math.max(S.pad + textH + 0.16 + metaH + S.pad * 0.9, 1.5);
     const P = c.pos, lift = l3kLift(c) + (bubble ? S.tail : 0), up = lift + H / 2;
     const axes = (o, rx, ry, nx, ny) => E(`IFCLOCALPLACEMENT(${doc.sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(o)})`)},${dir([nx, ny, 0])},${dir([rx, ry, 0])})`)})`);
     const center = [P[0], P[1], P[2] + up];
-    // Skyltens koordinatsystem: X = läsriktning, Y = uppåt, Z = mot betraktaren (skylten centrerad i Z).
+    // Skyltens koordinatsystem: X = läsriktning, Y = uppåt, Z = mot betraktaren (kortet centrerat i Z).
     const parts = [];
-    const outer = rrect(W + S.rim * 2, H + S.rim * 2, S.rad + S.rim, S.rad + S.rim);
-    parts.push(slab(outer, -T / 2 - 0.004, T + 0.008, bubble ? stHex : S.edge, bubble ? "Kant" : "Ram"));
-    parts.push(slab(rrect(W, H, S.rad, S.rad), -T / 2 - 0.006, T + 0.012, "#ffffff", "Skylt"));
-    const bandY = H / 2 - S.band / 2;
-    if (!bubble) [1, -1].forEach(sd => parts.push(slab(rrect(W, S.band, S.rad, 0, 0, bandY), sd > 0 ? T / 2 + 0.006 : -T / 2 - 0.006 - S.bandT, S.bandT, stHex, "Statusband")));
-    if (bubble) {   // spetsen ned mot stolpen, i kantens färg
-      const tw = Math.min(0.3, W / 5), y0 = -H / 2 - S.rim + 0.03;
-      parts.push(slab([[-tw, y0], [tw, y0], [0, y0 - S.tail]], -T / 2 - 0.004, T + 0.008, stHex, "Kant"));
-    }
+    parts.push(slab(rrect(W + S.rim * 2, H + S.rim * 2, S.rad + S.rim, S.rad + S.rim), -T / 2 - 0.004, T + 0.008, bubble ? stHex : S.edge, bubble ? "Kant" : "Kant"));
+    parts.push(slab(rrect(W, H, S.rad, S.rad), -T / 2 - 0.006, T + 0.012, "#ffffff", "Kort"));
+    if (bubble) { const tw = Math.min(0.3, W / 6), y0 = -H / 2 - S.rim + 0.03; parts.push(slab([[-tw, y0], [tw, y0], [0, y0 - S.tail]], -T / 2 - 0.004, T + 0.008, stHex, "Kant")); }
     parts.push(rod(0, -up, 0, lift + 0.02, 0.03, "#9aa3ad", "Stolpe"));
     parts.push(rod(0, -up, 0, 0.05, 0.18, col, "Markering"));
     parts.push(rod(0, -up + 0.05, 0, 0.03, 0.1, "#ffffff", "Markering"));
@@ -503,33 +504,39 @@ function l3kIfcBuild(list) {
     doc.props(el, [["Text", c.text || ""], ["Av", c.by || ""], ["Datum", c.at ? c.at.slice(0, 16).replace("T", " ") : ""], ["Status", c.done ? "Klar" : "Öppen"],
       ["Svar", (c.replies || []).map(x => `${x.by || ""}: ${x.text}`).join(" | ")], ["Objekt", (c.target && c.target.name) || ""], ["Objektets GUID", (c.target && c.target.guid) || ""],
       ["Nummer", nr], ["Arbetsyta", plan ? plan.name || "" : ""]]);
-    // Innehållet (byggs en gång, i skyltens plan med tjockleken framåt) – läggs på framsidan och, vänt ett halvt varv, på baksidan.
-    const x0 = -W / 2 + S.pad, bandMid = bandY, items = [];
-    const bx = x0 + badge / 2;
-    if (bubble) {
-      items.push(rod(bx, bandMid, 0, 0.008, badge / 2, stHex, "Nummerbricka", [0, 0, 1], [1, 0, 0]));
-      items.push(text(numTxt, 0.2, bx - W1(numTxt, 0.2, 700) / 2, bandMid + 0.12, 700, "#ffffff"));
-      items.push(icon(c.done ? "klar" : "oppen", bx + badge / 2 + gap + 0.11, bandMid, 0.22, stHex));
-      items.push(text(statusTxt, 0.2, bx + badge / 2 + gap * 2 + 0.22, bandMid + 0.12, 600, stHex));
-    } else {
-      items.push(rod(bx, bandMid, 0, 0.008, badge / 2, "#ffffff", "Nummerbricka", [0, 0, 1], [1, 0, 0]));
-      items.push(text(numTxt, 0.2, bx - W1(numTxt, 0.2, 700) / 2, bandMid + 0.12, 700, stHex));
-      items.push(icon(c.done ? "klar" : "oppen", bx + badge / 2 + gap + 0.11, bandMid, 0.22, "#ffffff"));
-      items.push(text(statusTxt, 0.2, bx + badge / 2 + gap * 2 + 0.22, bandMid + 0.12, 600, "#ffffff"));
-    }
-    let y = H / 2 - S.band - S.pad * 0.7;
-    [...head, ...body].forEach(l => { items.push(text(l.t, l.h, x0, y, l.w, l.c)); y -= l.h * 1.25; });
-    if (foot.length) {
-      y -= 0.06;
-      items.push(slab([[x0, y], [W / 2 - S.pad, y], [W / 2 - S.pad, y - 0.012], [x0, y - 0.012]], 0, 0.004, S.rule, "Linje"));
-      y -= 0.1;
-      foot.forEach(l => { items.push(text(l.t, l.h, x0, y, l.w, l.c)); y -= l.h * 1.3; });
+    // Innehållet: platta ytor strax framför kortet (byggs en gång, används på båda sidor).
+    const z = 0.002, items = [], x0 = -W / 2 + S.pad, xs = x0 + leftW + S.pad;
+    const line = (xa, ya, xb, yb, w2, color, label) => { const dx = xb - xa, dy = yb - ya, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w2 / 2, ny = dx / L * w2 / 2; return slab([[xa + nx, ya + ny], [xa - nx, ya - ny], [xb - nx, yb - ny], [xb + nx, yb + ny]], 0, z, color, label); };
+    let y = H / 2 - S.pad;
+    [...head, ...body].forEach(l => { items.push(text(l.t, l.h, x0, y, l.w, l.c)); y -= l.h * 1.22; });
+    y -= 0.1;
+    items.push(line(x0, y, x0 + leftW, y, 0.02, S.rule, "Linje"));
+    y -= 0.14;
+    let cx = x0;
+    cols.forEach(([l, v], i) => {
+      items.push(text(l, LH, cx, y, 400, S.muted)); items.push(text(v, VH, cx, y - LH * 1.25, 400, S.ink));
+      if (i < cols.length - 1) items.push(line(cx + colW[i] + colGap / 2, y + 0.02, cx + colW[i] + colGap / 2, y - LH * 1.25 - VH * 1.2, 0.012, S.rule, "Linje"));
+      cx += colW[i] + colGap;
+    });
+    if (obj) { y -= LH * 1.25 + VH * 1.3 + 0.1; items.push(text("Objekt", LH, x0, y, 400, S.muted)); items.push(text(obj, VH, x0, y - LH * 1.25, 400, S.ink)); }
+    // Lodrät linje och högerkolumnen: statuschip överst och en ring med numret.
+    items.push(line(xs - S.pad / 2, H / 2 - S.pad * 0.7, xs - S.pad / 2, -H / 2 + S.pad * 0.7, 0.012, S.rule, "Linje"));
+    const scx = xs + sideW / 2, chipW = W1(statusTxt, 0.2, 600) + 0.36, chipH = 0.36, chipY = H / 2 - S.pad - chipH / 2;
+    items.push(slab(rrect(chipW, chipH, chipH / 2, chipH / 2, scx, chipY), 0, z, stHex, "Status"));
+    items.push(text(statusTxt, 0.2, scx - W1(statusTxt, 0.2, 600) / 2, chipY + 0.125, 600, "#ffffff"));
+    const ringR = Math.min(sideW / 2 - 0.04, 0.42), ringY = Math.min(chipY - chipH / 2 - 0.16 - ringR, 0), ringW = 0.085;
+    if (canvasOk) {
+      const sz = ringR * 2 + 0.02;
+      items.push(ifcCanvasSolid(doc, { w: sz, h: sz, ppm: 220 / sz, x0: scx - sz / 2, y0: ringY + sz / 2, t: z, flat: true, style: st(stHex, "Ring"), draw: (g, k) => {
+        g.lineWidth = ringW * k; g.beginPath(); g.arc(sz * k / 2, sz * k / 2, (ringR - ringW / 2) * k, 0, Math.PI * 2); g.stroke();
+      } }));
+      if (c.done) items.push(icon("klar", scx, ringY, ringR * 1.05, stHex));
+      else { const nt = String(nr); items.push(text(nt, 0.3, scx - W1(nt, 0.3, 600) / 2, ringY + 0.19, 600, S.ink)); }
     }
     const its = items.filter(Boolean); if (!its.length) return;
-    // Bandets innehåll ska ligga ovanpå bandet; resten direkt på skylten. Allt i en form, lyft så att det inte nuddar bandet.
     const shp = doc.shape(its.join(","), "Tessellation");
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
-      const dz = T / 2 + 0.006 + (bubble ? 0 : S.bandT);
+      const dz = T / 2 + 0.006 + 0.001;
       const o = [center[0] + sn * n[0] * dz, center[1] + sn * n[1] * dz, center[2]];
       elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id));
     });

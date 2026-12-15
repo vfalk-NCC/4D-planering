@@ -2,7 +2,7 @@
    Streckfonten i ifc-writer.js har bara versaler och ett tunt streck. Här ritas texten (eller en ikon) med webbläsarens typsnitt på en canvas,
    konturerna spåras (marching squares), förenklas och trianguleras (THREE.ShapeUtils), och blir en sluten kropp (IfcTriangulatedFaceSet) med tjocklek.
    Allt i ett lokalt XY-plan (meter) med tjockleken i +Z, som ifcTextSolid – så det kan läggas på en skylt på samma sätt. */
-const IFC_CT = { px: 96, font: '"Segoe UI", "Segoe UI Variable", Arial, "Helvetica Neue", sans-serif', tol: 0.55 };
+const IFC_CT = { px: 48, font: '"Segoe UI", "Segoe UI Variable", Arial, "Helvetica Neue", sans-serif', tol: 1.0, smooth: 0 };   // 48 px per radhöjd och 1 px tolerans: skarp text och ungefär 150 kB per kommentar (Victor 2026-12-15: "minimera filstorleken")
 
 function ifcCtFont(weight, px) { return `${weight || 400} ${px}px ${IFC_CT.font}`; }
 let ifcCtCanvas = null;
@@ -66,13 +66,15 @@ const ifcCtInside = (pt, poly) => { let c = false; for (let i = 0, j = poly.leng
 
 /* Ritar med draw(g, px) på en canvas (w×h meter, px pixlar per meter) och gör en sluten kropp av det som fylldes.
    Returnerar IFC-referensen till ett IfcTriangulatedFaceSet (eller null), med stil. x0,y0 = canvasens övre vänstra hörn i det lokala planet. */
-function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw }) {
+function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat }) {
   if (typeof THREE === "undefined" || !THREE.ShapeUtils || typeof document === "undefined") return null;
   const pad = 3, W = Math.ceil(w * ppm) + pad * 2, H = Math.ceil(h * ppm) + pad * 2;
   if (W * H > 24e6) return null;
   const g = ifcCtCtx(W, H); g.save(); g.translate(pad, pad); draw(g, ppm); g.restore();
   const img = g.getImageData(0, 0, W, H).data;
-  const loops = ifcCtTrace(img, W, H).map(l => ifcCtSimplify(l, IFC_CT.tol)).filter(l => l.length >= 3 && Math.abs(ifcCtArea(l)) > 1.5);
+  // Trappstegen från pixelkanterna jämnas först (mittpunkt mellan grannhörn, två varv) – då räcker få punkter för mjuka bågar och raka kanter.
+  const smooth = l => { for (let k = 0; k < (IFC_CT.smooth || 0); k++) l = l.map((q, i) => { const o = l[(i + 1) % l.length]; return [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2]; }); return l; };
+  const loops = ifcCtTrace(img, W, H).map(l => ifcCtSimplify(smooth(l), IFC_CT.tol)).filter(l => l.length >= 3 && Math.abs(ifcCtArea(l)) > 1.5);
   if (!loops.length) return null;
   // Nästling: djup = antal andra slingor som innehåller en punkt på slingan. Jämnt djup = yttre kontur, udda = hål.
   const depth = loops.map((l, i) => { const p = [l[0][0] + 0.25, l[0][1] + 0.25]; let d = 0; loops.forEach((m, j) => { if (j !== i && Math.abs(ifcCtArea(m)) > Math.abs(ifcCtArea(l)) && ifcCtInside(p, m)) d++; }); return d; });
@@ -88,7 +90,10 @@ function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw }) {
     h2 = h2.map(hh => THREE.ShapeUtils.isClockWise(hh) ? hh : hh.reverse());
     const faces = THREE.ShapeUtils.triangulateShape(c2, h2);
     const all = [c2, ...h2].flat();
-    const top = all.map(p => V(p.x, p.y, t)), bot = all.map(p => V(p.x, p.y, 0));
+    // flat: bara framsidan (som SketchUp-bubblornas text) – en tredjedel av trianglarna, ligger på höjden t.
+    const top = all.map(p => V(p.x, p.y, t));
+    if (flat) { faces.forEach(([a, b, c]) => tris.push([top[a], top[b], top[c]])); return; }
+    const bot = all.map(p => V(p.x, p.y, 0));
     faces.forEach(([a, b, c]) => { tris.push([top[a], top[b], top[c]]); tris.push([bot[a], bot[c], bot[b]]); });
     let off = 0;
     [c2, ...h2].forEach(ring => {
@@ -101,13 +106,13 @@ function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw }) {
   });
   if (!tris.length) return null;
   const pl = doc.E(`IFCCARTESIANPOINTLIST3D((${pts.map(ifcPt).join(",")}))`);
-  const mesh = doc.E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${tris.map(tr => `(${tr.join(",")})`).join(",")}),$)`);
+  const mesh = doc.E(`IFCTRIANGULATEDFACESET(${pl},$,${flat ? ".F." : ".T."},(${tris.map(tr => `(${tr.join(",")})`).join(",")}),$)`);
   if (style) doc.E(`IFCSTYLEDITEM(${mesh},(${style}),$)`);
   return mesh;
 }
 /* En textrad: h = radhöjd i meter, (x0, yTop) = radens övre vänstra hörn. */
-function ifcCanvasText(doc, text, { h, t, x0, yTop, weight = 400, style = null }) {
+function ifcCanvasText(doc, text, { h, t, x0, yTop, weight = 400, style = null, flat = false }) {
   const s = String(text || ""); if (!s.trim()) return null;
   const ppm = IFC_CT.px / h, w = ifcCanvasTextWidth(s, h, weight) + h * 0.1;
-  return ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t, style, draw: (g, k) => { g.font = ifcCtFont(weight, IFC_CT.px); g.textBaseline = "alphabetic"; g.fillText(s, 0, IFC_CT.px * 0.92); } });
+  return ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t, style, flat, draw: (g, k) => { g.font = ifcCtFont(weight, IFC_CT.px); g.textBaseline = "alphabetic"; g.fillText(s, 0, IFC_CT.px * 0.92); } });
 }
