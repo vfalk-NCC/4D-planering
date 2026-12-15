@@ -101,19 +101,25 @@ const l3kTextW = () => typeof ifcCanvasTextWidth === "function" && typeof docume
    c.img = { path, w, h } i 4D-data (projects/<id>/comment_images/…). Bilden visas längst ner på skylten, c.card.imgW meter bred (skala 1).
    I IFC-filen blir bilden färgade platta ytor: färgerna förenklas till en palett och varje färg spåras som text (ifc-canvastext.js). */
 const L3K_IMG = new Map();   // path → { img, url, p }
-function l3kImg(c) {
-  const im = c && c.img; if (!im || !im.path) return null;
-  let e = L3K_IMG.get(im.path);
+function l3kImg(c) { const im = c && c.img; return im && im.path ? l3kImgAt(im.path, im.data) : null; }
+/* PDF: sidan utan text (texten blir vektortext i IFC). */
+function l3kImgBase(c) { const im = c && c.img; return im && im.base ? l3kImgAt(im.base, im.baseData) : null; }
+function l3kImgAt(path, data) {
+  let e = L3K_IMG.get(path);
   if (!e) {
     e = { img: null };
-    L3K_IMG.set(im.path, e);
-    e.p = (im.data ? Promise.resolve(im.data) : ghReadBinaryUrl(typeof token !== "undefined" ? token : "", im.path)).then(url => new Promise((ok, bad) => { const i = new Image(); i.onload = () => { e.img = i; ok(i); }; i.onerror = () => bad(new Error("bilden kunde inte läsas")); i.src = url; }))
+    L3K_IMG.set(path, e);
+    e.p = (data ? Promise.resolve(data) : ghReadBinaryUrl(typeof token !== "undefined" ? token : "", path)).then(url => new Promise((ok, bad) => { const i = new Image(); i.onload = () => { e.img = i; ok(i); }; i.onerror = () => bad(new Error("bilden kunde inte läsas")); i.src = url; }))
       .then(i => { if (typeof l3kSignsBuild === "function") { l3kSignsBuild(); l3Render(); } return i; })
       .catch(er => { e.err = er; console.warn("Kommentarens bild", er); return null; });
   }
   return e.img;
 }
-async function l3kImgReady(cs) { await Promise.all(cs.filter(c => c.img && c.img.path).map(c => { l3kImg(c); const e = L3K_IMG.get(c.img.path); return e && e.p; })); }
+async function l3kImgReady(cs) {
+  const ps = [];
+  cs.forEach(c => { if (!c.img) return; [[c.img.path, c.img.data], [c.img.base, c.img.baseData]].forEach(([p, d]) => { if (!p) return; l3kImgAt(p, d); const e = L3K_IMG.get(p); if (e && e.p) ps.push(e.p); }); });
+  await Promise.all(ps);
+}
 /* Väljer, skalar ner (högst 1600 px) och laddar upp en bild till kommentaren. */
 /* Bild, PDF eller SVG till skylten (Victor 2026-12-15: "PDF-stöd? SVG?"). PDF och SVG ritas skarpt i hög upplösning (3200 px) och räknas som
    dokument: då blir texten läsbar i IFC. Fotografiska bilder sparas i högst 1600 px. */
@@ -125,10 +131,61 @@ async function l3kImgSrc(file) {
     let nr = 1;
     if (doc.numPages > 1) { const a = prompt(`PDF:en har ${doc.numPages} sidor. Vilken sida ska in på skylten?`, "1"); if (a === null) return null; nr = Math.min(doc.numPages, Math.max(1, parseInt(a, 10) || 1)); }
     const page = await doc.getPage(nr), v0 = page.getViewport({ scale: 1 }), sc = 3200 / Math.max(v0.width, v0.height), vp = page.getViewport({ scale: sc });
-    const cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+    const W = Math.round(vp.width), H = Math.round(vp.height);
+    const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); return [cv, g]; };
+    const [cv, g] = mk();
     await page.render({ canvasContext: g, viewport: vp }).promise;
-    return { src: cv, w: cv.width, h: cv.height, kind: "doc" };
+    // Texten (Victor 2026-12-15: "texten är ju inte läsbar"): sidan ritas en gång till utan text, och texten blir riktig vektortext i IFC
+    // (samma teknik som skylttexten) – skarp hur nära man än zoomar. Textens färg läses ur skillnaden mellan de två bilderna.
+    const [cb, gb] = mk();
+    gb.fillText = () => {}; gb.strokeText = () => {};
+    await page.render({ canvasContext: gb, viewport: vp }).promise;
+    delete gb.fillText; delete gb.strokeText;
+    const tc = await page.getTextContent(), text = [];
+    const A = g.getImageData(0, 0, W, H).data, B = gb.getImageData(0, 0, W, H).data;
+    for (const it of tc.items) {
+      const str = String(it.str || ""); if (!str.trim()) continue;
+      const t = pdfjsLib.Util.transform(vp.transform, it.transform), h = Math.hypot(t[2], t[3]), ang = Math.atan2(t[1], t[0]);
+      const w = (it.width || 0) * sc; if (!(h > 0.5) || !(w > 0)) continue;
+      const x = t[4], y = t[5];
+      const st = tc.styles && tc.styles[it.fontName], fo = page.commonObjs.has(it.fontName) ? page.commonObjs.get(it.fontName) : null;
+      const fname = ((fo && (fo.name || fo.loadedName)) || "") + " " + ((st && st.fontFamily) || "");
+      const bold = /bold|black|heavy|semibold|demi/i.test(fname);
+      // Färg: bildpunkterna där sidan ändrades mest av texten.
+      let col = "#111111";
+      if (Math.abs(ang) < 0.01) {
+        const x0 = Math.max(0, Math.floor(x)), x1 = Math.min(W - 1, Math.ceil(x + w)), y0 = Math.max(0, Math.floor(y - h * 0.8)), y1 = Math.min(H - 1, Math.ceil(y + h * 0.15));
+        let mx = 0; const px = [];
+        for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const i = (yy * W + xx) * 4, d = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]); if (d > 30) { px.push([d, i]); if (d > mx) mx = d; } }
+        const sel = px.filter(([d]) => d >= mx * 0.8);
+        if (sel.length) { const m = [0, 1, 2].map(k => Math.round(sel.reduce((a, [, i]) => a + A[i + k], 0) / sel.length)); col = "#" + m.map(v => v.toString(16).padStart(2, "0")).join(""); }
+        // En textpost kan rymma flera tabellceller ("1d   2026-12-01 04:00 A   2027-01-01"). Bläckets luckor (minst 0,4 radhöjd) delar
+        // posten i grupper, och orden fördelas på grupperna efter sin bredd – så hamnar varje cell där den står i PDF:en.
+        const ink = new Uint8Array(x1 - x0 + 1);
+        for (const [d, i] of px) if (d > mx * 0.25) ink[((i / 4) % W) - x0] = 1;
+        const seg = []; let s0 = -1, gap = 0;
+        for (let k = 0; k < ink.length; k++) { if (ink[k]) { if (s0 < 0) s0 = k; else if (gap >= h * 0.4) { seg.push([s0, k - gap - 1]); s0 = k; } gap = 0; } else if (s0 >= 0) gap++; }
+        if (s0 >= 0) seg.push([s0, ink.length - 1 - gap]);
+        const tok = str.trim().split(/\s+/), gm = ifcCtCtx(8, 8); gm.font = `${bold ? 700 : 400} 100px ${IFC_CT.font}`;
+        const tw = tok.map(q => gm.measureText(q).width), sp = gm.measureText(" ").width, tot = tw.reduce((a2, v) => a2 + v, 0) + sp * (tok.length - 1);
+        const push = (q, a2, b2) => text.push({ s: q, x: +(x0 + a2).toFixed(1), y: +y.toFixed(1), h: +h.toFixed(2), w: +(b2 - a2 + 1).toFixed(1), c: col, ...(bold ? { b: 1 } : {}) });
+        if (seg.length > 1 && tok.length >= seg.length) {
+          // Skala: bläckets totala bredd mot ordens; sedan tas ord till varje grupp tills gruppens bredd är fylld.
+          const inkW = seg.reduce((a2, [u, v]) => a2 + v - u + 1, 0), wordsW = tot - sp * (seg.length - 1) * 0, kk = inkW / Math.max(1, tw.reduce((a2, v) => a2 + v, 0) + sp * (tok.length - seg.length));
+          let ti = 0;
+          seg.forEach(([u, v], si) => {
+            const left = seg.length - si - 1; let acc = 0; const grp = [];
+            while (ti < tok.length - left) { const add = (grp.length ? sp : 0) + tw[ti]; if (grp.length && acc + add / 2 > (v - u + 1) / kk) break; acc += add; grp.push(tok[ti++]); }
+            if (si === seg.length - 1) while (ti < tok.length) grp.push(tok[ti++]);
+            if (grp.length) push(grp.join(" "), u, v);
+          });
+        } else push(str.trim(), seg.length ? seg[0][0] : x - x0, seg.length ? seg[seg.length - 1][1] : x - x0 + w);
+      } else {
+        // Lutande/stående text ritas tillbaka i den textlösa bilden (vektortexten är vågrät).
+        gb.save(); gb.translate(x, y); gb.rotate(ang); gb.font = `${bold ? 700 : 400} ${h}px ${IFC_CT.font}`; gb.fillStyle = "#111"; gb.fillText(str, 0, 0); gb.restore();
+      }
+    }
+    return { src: cv, base: cb, text, w: W, h: H, kind: "doc" };
   }
   const url = URL.createObjectURL(file);
   try {
@@ -158,8 +215,17 @@ async function l3kImgSet(c, file) {
   await e.p;
   c.img = { path, w: cv.width, h: cv.height };
   if (S.kind) c.img.kind = S.kind;
+  if (S.base && S.text && S.text.length && s === 1) {
+    const bb = await new Promise(ok => S.base.toBlob(ok, "image/png")), bpath = path.replace(/\.png$/, "_utantext.png");
+    try {
+      await ghUploadBinary(token, bpath, bb, "3D: bild i kommentar (utan text)");
+      const bl = URL.createObjectURL(bb); L3K_IMG.set(bpath, { img: null, p: null });
+      const eb = L3K_IMG.get(bpath); eb.p = new Promise(ok => { const im = new Image(); im.onload = () => { eb.img = im; ok(im); }; im.src = bl; }); await eb.p;
+      c.img.base = bpath; c.img.text = S.text;
+    } catch (er) { console.warn("PDF utan text", er); }
+  }
   l3kOpen(c); l3kDraw(); await l3kWrite(c);
-  l3Status(`${S.kind === "doc" ? "Sidan" : "Bilden"} ligger på skylten och följer med i IFC-exporten.`);
+  l3Status(`${S.kind === "doc" ? "Sidan" : "Bilden"} ligger på skylten och följer med i IFC-exporten${c.img.text ? ` – ${c.img.text.length} textrader blir vektortext` : ""}.`);
 }
 /* Dokument eller foto? Ett dokument (tidplan, ritning, skärmbild av Excel) har nästan bara några få platta färger. */
 function l3kImgKindOf(src, w, h) {
@@ -228,7 +294,19 @@ function l3kImgLayers(img, res, kind) {
   // Dokument: grå toner från kantutjämnad text slås ihop till textens mörkaste grå – tydligare text och färre lager.
   if (!photo) {
     const grey = C.map((c0, j) => !isW[j] && Math.max(...c0) - Math.min(...c0) < 28 && (c0[0] + c0[1] + c0[2]) / 3 < 205 ? j : -1).filter(j => j >= 0);
-    if (grey.length > 1) { const dk = grey.reduce((a, j) => (C[j][0] + C[j][1] + C[j][2] < C[a][0] + C[a][1] + C[a][2] ? j : a), grey[0]); for (let i = 0; i < N; i++) if (grey.includes(lab[i])) lab[i] = dk; }
+    // Bara gråa som till största delen ligger kant i kant med den mörkaste (textens kantutjämning) – en grå bakgrund (t.ex. summarader i
+    // Powerproject) ska behålla sin färg och inte bli svart (Victor 2026-12-15).
+    if (grey.length > 1) {
+      const dk = grey.reduce((a, j) => (C[j][0] + C[j][1] + C[j][2] < C[a][0] + C[a][1] + C[a][2] ? j : a), grey[0]);
+      const tot = new Uint32Array(C.length), adj = new Uint32Array(C.length);
+      for (let i = 0; i < N; i++) {
+        const l = lab[i]; if (l === dk || !grey.includes(l)) continue;
+        tot[l]++; const x = i % W;
+        if ((x > 0 && lab[i - 1] === dk) || (x < W - 1 && lab[i + 1] === dk) || (i >= W && lab[i - W] === dk) || (i < N - W && lab[i + W] === dk)) adj[l]++;
+      }
+      const go = grey.filter(j => j !== dk && tot[j] && adj[j] / tot[j] >= 0.5);
+      if (go.length) for (let i = 0; i < N; i++) if (go.includes(lab[i])) lab[i] = dk;
+    }
   }
   // Fläckar mindre än minA bildpunkter får den vanligaste färgen runt om (två varv).
   const st = new Int32Array(N);
@@ -289,9 +367,28 @@ const L3K_RES = [[1200, "Låg"], [1800, "Medel"], [2400, "Hög"], [3200, "Max"]]
 const l3kImgRes = () => { const v = Number(l3Prefs().kImgRes); return L3K_RES.some(([x]) => x === v) ? v : 3200; };
 function l3kIfcImg(doc, p, st) {
   const img = l3kImg(p.c); if (!img) return null;
-  const kind = l3kImgKind(p.c, img), r0 = l3kImgRes(), res = Math.round(kind === "photo" ? r0 * 0.5 : r0), ppm = res / p.w;
-  return l3kImgLayers(img, res, kind).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: 0.003 + L.k * 0.0008, flat: true, tol: kind === "photo" ? 1.2 : Math.max(1, res / 2000), style: st(L.color, "Bild"),
+  const kind = l3kImgKind(p.c, img), r0 = l3kImgRes();
+  let res = Math.round(kind === "photo" ? r0 * 0.5 : r0), ppm = res / p.w;
+  const base = p.c.img.text && l3kImgBase(p.c), src = base || img;
+  if (base) { res = Math.min(res, 2000); ppm = res / p.w; }   // utan text räcker lägre upplösning för staplar och linjer
+  const out = l3kImgLayers(src, res, kind).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: 0.003 + L.k * 0.0008, flat: true, tol: kind === "photo" ? 1.2 : Math.max(1, res / 2000), style: st(L.color, "Bild"),
     draw: g => { g.imageSmoothingEnabled = false; g.drawImage(L.mask, 0, 0, p.w * ppm, p.h * ppm); } }));
+  if (base) out.push(...l3kIfcPdfText(doc, p, st));
+  return out;
+}
+/* PDF-text som vektortext: varje textrad ritas med vårt typsnitt, sträckt i sidled till PDF:ens bredd, och spåras som skylttexten
+   (24 bildpunkter per radhöjd räcker för små tidplanstexter och håller filen liten). Ligger 2 mm framför bilden. */
+function l3kIfcPdfText(doc, p, st) {
+  const im = p.c.img, k = p.w / (im.w || 1), z = 0.003 + 0.0008 * 12 + 0.002, PX = 20, out = [];
+  (im.text || []).forEach(t => {
+    const h = t.h * k, ppm = PX / h, weight = t.b ? 700 : 400, font = `${weight} ${PX}px ${IFC_CT.font}`;
+    const g0 = ifcCtCtx(8, 8); g0.font = font; const nat = g0.measureText(t.s).width, sx = nat > 0 ? Math.min(1.6, Math.max(0.6, (t.w * k * ppm) / nat)) : 1;
+    const w = nat * sx / ppm + h * 0.1, x0 = p.x0 + t.x * k, yTop = p.yTop - t.y * k + h * 0.95;
+    const m = ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t: z, flat: true, tol: 0.8, style: st(t.c || "#111111", "Bildtext"),
+      draw: g => { g.save(); g.scale(sx, 1); g.font = font; g.textBaseline = "alphabetic"; g.fillText(t.s, 0, PX * 0.95); g.restore(); } });
+    if (m) out.push(m);
+  });
+  return out;
 }
 /* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet.
    Omgång 2 (Victor 2026-12-15: "ställa skalan på bokstäverna/siffrorna på en texthöjd", "justera status till Pågår, klar och ta bort delen jag pekar på
