@@ -480,10 +480,10 @@ async function l3kExportIfc(ids) {
   const key = "kifc";
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);
   try {
-    if (!window.opener || window.opener.closed) throw new Error("öppna lägesplanen via 4D-planering för att spara i Trimble Connect");
+    if (!window.opener || window.opener.closed) { if (typeof downloadBlob === "function") downloadBlob(file, r.fileName); busyProgress(key, "", null); l3Toast(`${r.n} kommentarer hämtade som IFC till datorn: ${r.fileName}. Öppna lägesplanen via 4D-planering för att också spara i Trimble Connect.`, null, null, 9000); return r; }
     const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000);
     busyProgress(key, "", null);
     l3Toast(`${r.n} kommentarer sparade som 3D-skyltar i Trimble Connect: ${r.fileName}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 9000);
     return r;
-  } catch (e) { busyProgress(key, "", null); l3Status("Kunde inte spara kommentarerna som IFC: " + e.message, true); throw e; }
+  } catch (e) { busyProgress(key, "", null); l3Status("Kunde inte spara kommentarerna i Trimble Connect: " + e.message, true); throw e; }
 }
