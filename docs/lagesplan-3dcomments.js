@@ -115,13 +115,39 @@ function l3kImg(c) {
 }
 async function l3kImgReady(cs) { await Promise.all(cs.filter(c => c.img && c.img.path).map(c => { l3kImg(c); const e = L3K_IMG.get(c.img.path); return e && e.p; })); }
 /* Väljer, skalar ner (högst 1600 px) och laddar upp en bild till kommentaren. */
+/* Bild, PDF eller SVG till skylten (Victor 2026-12-15: "PDF-stöd? SVG?"). PDF och SVG ritas skarpt i hög upplösning (3200 px) och räknas som
+   dokument: då blir texten läsbar i IFC. Fotografiska bilder sparas i högst 1600 px. */
+async function l3kImgSrc(file) {
+  const name = file.name || "", pdf = file.type === "application/pdf" || /\.pdf$/i.test(name), svg = file.type === "image/svg+xml" || /\.svg$/i.test(name);
+  if (pdf) {
+    if (typeof pdfjsLib === "undefined") throw new Error("PDF-läsaren är inte laddad");
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    let nr = 1;
+    if (doc.numPages > 1) { const a = prompt(`PDF:en har ${doc.numPages} sidor. Vilken sida ska in på skylten?`, "1"); if (a === null) return null; nr = Math.min(doc.numPages, Math.max(1, parseInt(a, 10) || 1)); }
+    const page = await doc.getPage(nr), v0 = page.getViewport({ scale: 1 }), sc = 3200 / Math.max(v0.width, v0.height), vp = page.getViewport({ scale: sc });
+    const cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    return { src: cv, w: cv.width, h: cv.height, kind: "doc" };
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const i = await new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error("bilden kunde inte läsas")); im.src = url; });
+    let w = i.naturalWidth || 1600, h = i.naturalHeight || 1000;
+    if (svg) { const k = 3200 / Math.max(w, h); w *= k; h *= k; }
+    return { src: i, w, h, kind: svg ? "doc" : null };
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
 async function l3kImgSet(c, file) {
-  if (!file || !/^image\//.test(file.type)) { l3Status("Välj en bild (PNG eller JPG).", true); return; }
-  const url = URL.createObjectURL(file), i = await new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error("bilden kunde inte läsas")); im.src = url; });
-  const s = Math.min(1, 1600 / Math.max(i.width, i.height)), cv = document.createElement("canvas");
-  cv.width = Math.round(i.width * s); cv.height = Math.round(i.height * s);
-  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(i, 0, 0, cv.width, cv.height);
-  URL.revokeObjectURL(url);
+  if (!file || !(/^image\//.test(file.type) || /\.(pdf|svg)$/i.test(file.name || "") || file.type === "application/pdf")) { l3Status("Välj en bild (PNG, JPG), en PDF eller en SVG.", true); return; }
+  let S;
+  try { l3Status("Läser in…"); S = await l3kImgSrc(file); } catch (e) { l3Status("Kunde inte läsa filen: " + e.message, true); return; }
+  if (!S) return;
+  // Dokument (få platta färger) får behålla upp till 3200 px, foton högst 1600 px.
+  const kind = S.kind || l3kImgKindOf(S.src, S.w, S.h), max = kind === "doc" ? 3200 : 1600;
+  const s = Math.min(1, max / Math.max(S.w, S.h)), cv = document.createElement("canvas");
+  cv.width = Math.round(S.w * s); cv.height = Math.round(S.h * s);
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = "high"; g.drawImage(S.src, 0, 0, cv.width, cv.height);
   const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
   const path = `projects/${encodeURIComponent(projectId)}/comment_images/${c.id}_${Date.now()}.png`;
   l3Status("Laddar upp bilden…");
@@ -131,39 +157,63 @@ async function l3kImgSet(c, file) {
   const e = L3K_IMG.get(path); e.p = new Promise(ok => { const im = new Image(); im.onload = () => { e.img = im; ok(im); }; im.src = local; });
   await e.p;
   c.img = { path, w: cv.width, h: cv.height };
+  if (S.kind) c.img.kind = S.kind;
   l3kOpen(c); l3kDraw(); await l3kWrite(c);
-  l3Status("Bilden ligger på skylten och följer med i IFC-exporten.");
+  l3Status(`${S.kind === "doc" ? "Sidan" : "Bilden"} ligger på skylten och följer med i IFC-exporten.`);
 }
-/* Bildens färgytor för IFC: [{ color, mask: canvas }] i res pixlars bredd. Vitt (bakgrunden) hoppas över. */
+/* Dokument eller foto? Ett dokument (tidplan, ritning, skärmbild av Excel) har nästan bara några få platta färger. */
+function l3kImgKindOf(src, w, h) {
+  const W = 160, H = Math.max(8, Math.round(W * h / w)), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(src, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, hist = new Map(), N = W * H;
+  for (let i = 0; i < N; i++) { const k = (d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4; hist.set(k, (hist.get(k) || 0) + 1); }
+  const top = [...hist.values()].sort((a, b) => b - a).slice(0, 8).reduce((a, b) => a + b, 0);
+  return top / N >= 0.8 ? "doc" : "photo";
+}
+function l3kImgKind(c, img) {
+  const k = c.img && c.img.kind;
+  if (k === "doc" || k === "photo") return k;
+  if (!img) return "doc";
+  if (!img._nsvKind) img._nsvKind = l3kImgKindOf(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+  return img._nsvKind;
+}
+/* Bildens färgytor för IFC: [{ color, mask: canvas, k }] i res pixlars bredd. Vitt (bakgrunden) hoppas över.
+   Omgång 2 (Victor 2026-12-15: "högre upplösning utan att filstorleken exploderar", "svårt att läsa text"):
+   - dokument: få färger, hög upplösning (texten behöver ca 10 bildpunkter i höjd för att gå att läsa);
+   - foto: fler färger men fläckar under en viss yta får grannens färg (bruset var det som gjorde filen stor);
+   - hål i en yta som bara rymmer senare lager fylls (texten ritas ovanpå i stället för att stansas ur bakgrunden), lagren staplas 0,8 mm isär.
+   Provat på en tidplan: 2400 px ger läsbar 9 pt-text för ca 0,5 MB IFC (0,1 MB som .ifczip); 700 px gick inte att läsa. */
 const L3K_IMGL = new Map();
-function l3kImgLayers(img, res, nCol) {
-  const key = img.src + "|" + res + "|" + nCol;
+function l3kImgLayers(img, res, kind) {
+  const key = img.src + "|" + res + "|" + kind;
   if (L3K_IMGL.has(key)) return L3K_IMGL.get(key);
-  const W = Math.max(8, Math.round(res)), H = Math.max(8, Math.round(res * img.height / img.width));
+  const photo = kind === "photo", nCol = photo ? 14 : 8, minA = photo ? Math.round(35 * (res / 1400) ** 2) : 3;
+  const W = Math.max(8, Math.round(res)), H = Math.max(8, Math.round(res * img.height / img.width)), N = W * H;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
-  const d = g.getImageData(0, 0, W, H).data, N = W * H;
-  // Palett: k-means på pixlarna (startar i de vanligaste färgerna med 4 bitar per kanal).
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  // Färgskillnad ungefär som ögat ser den ("redmean").
+  const wd = (r1, g1, b1, r2, g2, b2) => { const rm = (r1 + r2) / 2, dr = r1 - r2, dg = g1 - g2, db = b1 - b2; return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; };
+  const dist = (a, b) => wd(a[0], a[1], a[2], b[0], b[1], b[2]);
+  // Palett: k-means, startar i den vanligaste färgen och sedan om och om igen den som ligger längst från de valda (viktat med hur vanlig den är)
+  // – så får svart text och små färgfält egna färger även om de är få bildpunkter.
   const hist = new Map();
   for (let i = 0; i < N; i++) { const k = (d[i * 4] >> 4) << 8 | (d[i * 4 + 1] >> 4) << 4 | d[i * 4 + 2] >> 4; hist.set(k, (hist.get(k) || 0) + 1); }
-  // Start: den vanligaste färgen, sedan om och om igen den färg som ligger längst från de valda (viktat med hur vanlig den är) – så får
-  // svart text och små färgfält egna färger även om de är få pixlar.
   const H4 = [...hist.entries()].map(([k, n]) => ({ c: [((k >> 8) & 15) * 17, ((k >> 4) & 15) * 17, (k & 15) * 17], n })).filter(x => x.n >= Math.max(3, N / 20000));
   H4.sort((a, b) => b.n - a.n);
   let C = H4.length ? [H4[0].c] : [[255, 255, 255]];
-  const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
   while (C.length < nCol && C.length < H4.length) {
     let best = null, bs = -1;
     H4.forEach(x => { const dm = Math.min(...C.map(c0 => dist(c0, x.c))), sc0 = dm * Math.sqrt(x.n); if (sc0 > bs) { bs = sc0; best = x.c; } });
     if (!best || bs <= 0) break; C.push(best);
   }
   const lab = new Uint8Array(N);
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < 7; it++) {
     const S = C.map(() => [0, 0, 0, 0]);
     for (let i = 0; i < N; i++) {
-      const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; let bi = 0, bd = 1e9;
-      for (let j = 0; j < C.length; j++) { const e = (r - C[j][0]) ** 2 + (gg - C[j][1]) ** 2 + (b - C[j][2]) ** 2; if (e < bd) { bd = e; bi = j; } }
-      lab[i] = bi; const s = S[bi]; s[0] += r; s[1] += gg; s[2] += b; s[3]++;
+      const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; let bi = 0, bd = 1e12;
+      for (let j = 0; j < C.length; j++) { const e = wd(r, gg, b, C[j][0], C[j][1], C[j][2]); if (e < bd) { bd = e; bi = j; } }
+      lab[i] = bi; const s0 = S[bi]; s0[0] += r; s0[1] += gg; s0[2] += b; s0[3]++;
     }
     C = C.map((c0, j) => S[j][3] ? [S[j][0] / S[j][3], S[j][1] / S[j][3], S[j][2] / S[j][3]] : c0);
   }
@@ -172,47 +222,72 @@ function l3kImgLayers(img, res, nCol) {
   if (nonW.length) for (let i = 0; i < N; i++) {
     if (!isW[lab[i]]) continue;
     const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; if (Math.min(r, gg, b) > 205) continue;
-    let bi = nonW[0], bd = 1e9; nonW.forEach(j => { const e = (r - C[j][0]) ** 2 + (gg - C[j][1]) ** 2 + (b - C[j][2]) ** 2; if (e < bd) { bd = e; bi = j; } }); lab[i] = bi;
+    let bi = nonW[0], bd = 1e12; nonW.forEach(j => { const e = wd(r, gg, b, C[j][0], C[j][1], C[j][2]); if (e < bd) { bd = e; bi = j; } }); lab[i] = bi;
   }
-  // Grå toner från kantutjämnad text slås ihop till textens mörkaste grå: tydligare text och färre lager.
-  const grey = C.map((c0, j) => !isW[j] && Math.max(...c0) - Math.min(...c0) < 28 && (c0[0] + c0[1] + c0[2]) / 3 < 185 ? j : -1).filter(j => j >= 0);
-  if (grey.length > 1) { const dk = grey.reduce((a, j) => (C[j][0] + C[j][1] + C[j][2] < C[a][0] + C[a][1] + C[a][2] ? j : a), grey[0]); for (let i = 0; i < N; i++) if (grey.includes(lab[i])) lab[i] = dk; }
+  // Dokument: grå toner från kantutjämnad text slås ihop till textens mörkaste grå – tydligare text och färre lager.
+  if (!photo) {
+    const grey = C.map((c0, j) => !isW[j] && Math.max(...c0) - Math.min(...c0) < 28 && (c0[0] + c0[1] + c0[2]) / 3 < 205 ? j : -1).filter(j => j >= 0);
+    if (grey.length > 1) { const dk = grey.reduce((a, j) => (C[j][0] + C[j][1] + C[j][2] < C[a][0] + C[a][1] + C[a][2] ? j : a), grey[0]); for (let i = 0; i < N; i++) if (grey.includes(lab[i])) lab[i] = dk; }
+  }
+  // Fläckar mindre än minA bildpunkter får den vanligaste färgen runt om (två varv).
+  const st = new Int32Array(N);
+  for (let pass = 0; pass < 2; pass++) {
+    const seen = new Uint8Array(N);
+    for (let s0 = 0; s0 < N; s0++) {
+      if (seen[s0]) continue;
+      const L = lab[s0], mem = []; let top = 0; st[top++] = s0; seen[s0] = 1;
+      while (top) {
+        const i = st[--top]; mem.push(i); const x = i % W;
+        if (x > 0 && !seen[i - 1] && lab[i - 1] === L) { seen[i - 1] = 1; st[top++] = i - 1; }
+        if (x < W - 1 && !seen[i + 1] && lab[i + 1] === L) { seen[i + 1] = 1; st[top++] = i + 1; }
+        if (i >= W && !seen[i - W] && lab[i - W] === L) { seen[i - W] = 1; st[top++] = i - W; }
+        if (i < N - W && !seen[i + W] && lab[i + W] === L) { seen[i + W] = 1; st[top++] = i + W; }
+      }
+      if (mem.length >= minA) continue;
+      const cnt = new Map();
+      for (const i of mem) { const x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < N - W ? i + W : -1]) if (j >= 0 && lab[j] !== L) cnt.set(lab[j], (cnt.get(lab[j]) || 0) + 1); }
+      let bl = L, bn = 0; cnt.forEach((n, l) => { if (n > bn) { bn = n; bl = l; } });
+      for (const i of mem) lab[i] = bl;
+    }
+  }
   const hex = c0 => "#" + c0.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+  const cnt = C.map(() => 0); for (let i = 0; i < N; i++) cnt[lab[i]]++;
+  const order = C.map((c0, j) => j).filter(j => !isW[j] && cnt[j]).sort((a, b) => cnt[b] - cnt[a]);   // störst yta underst
+  const rank = new Int32Array(C.length).fill(-1); order.forEach((j, k) => { rank[j] = k; });
   const out = [];
-  C.forEach((c0, j) => {
-    if (isW[j]) return;   // vitt/nästan vitt = kortets bakgrund
+  order.forEach((j, k) => {
+    const mask = new Uint8Array(N); for (let i = 0; i < N; i++) if (lab[i] === j) mask[i] = 1;
+    // Fyll hål som inte når kanten och bara rymmer lager som ritas ovanpå (inte vitt).
+    const seen = new Uint8Array(N);
+    for (let s0 = 0; s0 < N; s0++) {
+      if (mask[s0] || seen[s0]) continue;
+      const mem = []; let top = 0, ok = true; st[top++] = s0; seen[s0] = 1;
+      while (top) {
+        const i = st[--top]; mem.push(i); const x = i % W;
+        if (x === 0 || x === W - 1 || i < W || i >= N - W) ok = false;
+        if (ok && rank[lab[i]] < k) ok = false;
+        if (x > 0 && !mask[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; st[top++] = i - 1; }
+        if (x < W - 1 && !mask[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; st[top++] = i + 1; }
+        if (i >= W && !mask[i - W] && !seen[i - W]) { seen[i - W] = 1; st[top++] = i - W; }
+        if (i < N - W && !mask[i + W] && !seen[i + W]) { seen[i + W] = 1; st[top++] = i + W; }
+      }
+      if (ok) for (const i of mem) mask[i] = 1;
+    }
     const m = document.createElement("canvas"); m.width = W; m.height = H;
-    const mg = m.getContext("2d"), md = mg.createImageData(W, H); let n = 0;
-    for (let i = 0; i < N; i++) if (lab[i] === j) { md.data[i * 4 + 3] = 255; n++; }
-    if (!n) return;
-    mg.putImageData(md, 0, 0); out.push({ color: hex(c0), mask: m, n, W, H });
+    const mg = m.getContext("2d"), md = mg.createImageData(W, H);
+    for (let i = 0; i < N; i++) if (mask[i]) md.data[i * 4 + 3] = 255;
+    mg.putImageData(md, 0, 0); out.push({ color: hex(C[j]), mask: m, k, W, H });
   });
   L3K_IMGL.set(key, out);
   return out;
 }
-/* Bilden i IFC (Victor 2026-12-15: "Kör båda så testar jag båda"): kImgMode "geo" = färgade platta ytor (syns i alla visare),
-   "tex" = en rektangel med bilden som inbäddad textur (IfcBlobTexture, liten fil – visas bara där visaren klarar texturer). */
+/* Bilden i IFC som färgade platta ytor (texturen, IfcBlobTexture, syntes inte i Trimble Connect – Victor 2026-12-15: "Det som fungerade var
+   färgade ytor"). kImgRes = bildpunkter i bredd för dokument; foton får hälften (bruset kostar annars mycket). */
+const L3K_RES = [[1200, "Låg"], [1800, "Medel"], [2400, "Hög"], [3200, "Max"]];
 function l3kIfcImg(doc, p, st) {
   const img = l3kImg(p.c); if (!img) return null;
-  const E = doc.E, mode = l3Prefs().kImgMode === "tex" ? "tex" : "geo", z = 0.003;
-  if (mode === "tex") {
-    const cv = document.createElement("canvas"), s0 = Math.min(1, 1600 / Math.max(img.width, img.height));
-    cv.width = Math.round(img.width * s0); cv.height = Math.round(img.height * s0);
-    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
-    const b64 = cv.toDataURL("image/jpeg", 0.88).split(",")[1], bin = atob(b64);
-    let hex = ""; for (let i = 0; i < bin.length; i++) hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
-    const tex = E(`IFCBLOBTEXTURE(.F.,.F.,'MODULATE',$,$,'JPG',"0${hex.toUpperCase()}")`);
-    const sty = E(`IFCSURFACESTYLE('Bild',.BOTH.,(${E(`IFCSURFACESTYLESHADING(${E("IFCCOLOURRGB($,1.,1.,1.)")},0.)`)},${E(`IFCSURFACESTYLEWITHTEXTURES((${tex}))`)}))`);
-    const x0 = p.x0, x1 = p.x0 + p.w, y1 = p.yTop, y0 = p.yTop - p.h;
-    const pl = E(`IFCCARTESIANPOINTLIST3D((${[[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(ifcPt).join(",")}))`);
-    const mesh = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,((1,2,3),(1,3,4)),$)`);
-    const tv = E("IFCTEXTUREVERTEXLIST(((0.,0.),(1.,0.),(1.,1.),(0.,1.)))");
-    E(`IFCINDEXEDTRIANGLETEXTUREMAP((${tex}),${mesh},${tv},((1,2,3),(1,3,4)))`);
-    E(`IFCSTYLEDITEM(${mesh},(${sty}),$)`);
-    return mesh;
-  }
-  const res = Number(l3Prefs().kImgRes) || 700, ppm = res / p.w;
-  return l3kImgLayers(img, res, 10).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: z, flat: true, style: st(L.color, "Bild"),
+  const kind = l3kImgKind(p.c, img), r0 = Number(l3Prefs().kImgRes) || 2400, res = Math.round(kind === "photo" ? r0 * 0.5 : r0), ppm = res / p.w;
+  return l3kImgLayers(img, res, kind).map(L => ifcCanvasSolid(doc, { w: p.w, h: p.h, ppm, x0: p.x0, y0: p.yTop, t: 0.003 + L.k * 0.0008, flat: true, tol: kind === "photo" ? 1.2 : 1.0, style: st(L.color, "Bild"),
     draw: g => { g.imageSmoothingEnabled = false; g.drawImage(L.mask, 0, 0, p.w * ppm, p.h * ppm); } }));
 }
 /* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet.
@@ -500,9 +575,9 @@ function l3kCardUi(c) {
     ${row("Text", txt("body", d.body || "Resten av texten"), chk("body", !h.body))}
     ${["by", "date", "obj"].map(k => `<div class="v3-ccard-r"><span class="ck">${chk(k, !h[k])}</span>${labIn(k)}${txt(k, d[k])}</div>`).join("")}
     <div class="v3-ccard-r"><span class="ck">${chk("extra", !h.extra)}</span><input type="text" class="lab" data-cf="extraL" value="${esc(o.extraL || "")}" placeholder="Etikett" title="Etikett för den egna raden (får vara tom)" />${txt("extra", "Valfri text")}</div>
-    ${row("Bild", `<button type="button" data-k="imgpick" title="En bild längst ner på skylten, t.ex. en bit av tidplanen. Du kan också klistra in en skärmbild med Ctrl+V när rutan är öppen.">${c.img ? "Byt bild…" : "Välj bild…"}</button>${c.img ? `<button type="button" data-k="imgdel" title="Ta bort bilden från skylten">Ta bort</button>` : ""}<input type="file" accept="image/*" data-cimg hidden />`, c.img ? chk("img", !h.img) : "")}
+    ${row("Bild", `<button type="button" data-k="imgpick" title="En bild, PDF eller SVG längst ner på skylten, t.ex. tidplanen. PDF och SVG blir skarpast. Du kan också klistra in en skärmbild med Ctrl+V när rutan är öppen.">${c.img ? "Byt bild…" : "Välj bild…"}</button>${c.img ? `<button type="button" data-k="imgdel" title="Ta bort bilden från skylten">Ta bort</button>` : ""}<input type="file" accept="image/*,.pdf,.svg,application/pdf,image/svg+xml" data-cimg hidden />`, c.img ? chk("img", !h.img) : "")}
     ${c.img ? row("Bildbredd", `<input type="text" inputmode="decimal" data-cf="imgW" value="${esc(o.imgW || "")}" placeholder="auto (m)" title="Bildens bredd i meter vid texthöjden ${String(L3K_TH).replace(".", ",")} m" />`) : ""}
-    ${c.img ? row("Bild i IFC", `<select data-cimode title="Geometri syns i alla visare men ger större fil. Textur ger liten fil men visas bara där visaren klarar texturer."><option value="geo" ${l3Prefs().kImgMode !== "tex" ? "selected" : ""}>Färgade ytor</option><option value="tex" ${l3Prefs().kImgMode === "tex" ? "selected" : ""}>Textur</option></select><select data-cires title="Upplösning för färgade ytor (bildpunkter i bredd)">${[[400, "Låg"], [700, "Medel"], [1000, "Hög"]].map(([v, l]) => `<option value="${v}" ${(Number(l3Prefs().kImgRes) || 700) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
+    ${c.img ? row("Bild i IFC", `<select data-cikind title="Dokument: få färger och skarp text (tidplan, ritning, PDF). Foto: fler färger och mindre brus (skärmbild av 3D, foto).">${[["", "Auto"], ["doc", "Dokument"], ["photo", "Foto"]].map(([v, l]) => `<option value="${v}" ${(c.img.kind || "") === v ? "selected" : ""}>${l}${v === "" && l3kImg(c) ? ` (${l3kImgKind({ img: {} }, l3kImg(c)) === "photo" ? "foto" : "dokument"})` : ""}</option>`).join("")}</select><select data-cires title="Upplösning: högre ger skarpare text men större fil. Hög räcker för en tidplan på en 4 m bred skylt.">${L3K_RES.map(([v, l]) => `<option value="${v}" ${(Number(l3Prefs().kImgRes) || 2400) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
     ${row("Svar", "", chk("svar", !h.svar))}
     ${row("Nummer", "", `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
     ${l3kBent(c) ? row("Stolpe", `<span class="v3-ccard-n">${((n2) => n2 === 0 ? "Sned stolpe" : n2 === 1 ? "1 brytpunkt" : n2 + " brytpunkter")(l3kPole(c).length - 1)}</span><button type="button" data-k="cardstraight" title="Ta bort brytpunkterna: skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
@@ -535,7 +610,7 @@ function l3kCardWire(pop, c) {
   on("imgpick", () => fi && fi.click());
   if (fi) fi.onchange = () => { if (fi.files && fi.files[0]) l3kImgSet(c, fi.files[0]); };
   on("imgdel", async () => { delete c.img; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
-  const im2 = det.querySelector("[data-cimode]"); if (im2) im2.onchange = () => l3SetPref("kImgMode", im2.value);
+  const im2 = det.querySelector("[data-cikind]"); if (im2) im2.onchange = async () => { if (im2.value) c.img.kind = im2.value; else delete c.img.kind; if (c !== l3k.draft) await l3kWrite(c); };
   const ir = det.querySelector("[data-cires]"); if (ir) ir.onchange = () => l3SetPref("kImgRes", Number(ir.value));
   // Klistra in en skärmbild (Ctrl+V) medan rutan är öppen.
   pop.onpaste = e => { if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !(e.clipboardData && [...e.clipboardData.items].some(x => /^image\//.test(x.type)))) return; const it = e.clipboardData && [...e.clipboardData.items].find(x => /^image\//.test(x.type)); if (!it) return; e.preventDefault(); l3kImgSet(c, it.getAsFile()); };
@@ -981,14 +1056,20 @@ async function l3kExportIfc(ids) {
   if (!list.length) { l3Status("Inga kommentarer att exportera.", true); return null; }
   await l3kImgReady(list.map(x => x.c));
   const r = l3kIfcBuild(list);
-  const file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
+  let file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
+  // Stora filer (bilder) packas som .ifczip – Trimble Connect läser det direkt och filen blir ca 5 ggr mindre.
+  if (file.size > 400e3 && typeof ifcZipBytes === "function") {
+    try { if (typeof fflate === "undefined" && typeof l3msScript === "function") await l3msScript("vendor/three/fflate.min.js", () => typeof fflate !== "undefined"); r.fileName = r.fileName.replace(/\.ifc$/i, ".ifczip"); file = new File([ifcZipBytes(r.text, r.fileName.replace(/\.ifczip$/i, ".ifc"))], r.fileName, { type: "application/zip" }); }
+    catch (e) { console.warn("Kunde inte packa", e); }
+  }
+  r.kB = Math.round(file.size / 1024);
   const key = "kifc";
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);
   try {
     if (!window.opener || window.opener.closed) { if (typeof downloadBlob === "function") downloadBlob(file, r.fileName); busyProgress(key, "", null); l3Toast(`${r.n} kommentarer hämtade som IFC till datorn: ${r.fileName}. Öppna lägesplanen via 4D-planering för att också spara i Trimble Connect.`, null, null, 9000); return r; }
     const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000);
     busyProgress(key, "", null);
-    l3Toast(`${r.n} kommentarer sparade som 3D-skyltar i Trimble Connect: ${r.fileName}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 9000);
+    l3Toast(`${r.n} kommentarer sparade som 3D-skyltar i Trimble Connect: ${r.fileName} (${r.kB} kB)${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 9000);
     return r;
   } catch (e) { busyProgress(key, "", null); l3Status("Kunde inte spara kommentarerna i Trimble Connect: " + e.message, true); throw e; }
 }

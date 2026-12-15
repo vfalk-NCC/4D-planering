@@ -49,15 +49,23 @@ function ifcCtTrace(img, W, H) {
   }
   return loops;
 }
-function ifcCtSimplify(pts, tol) {   // Ramer–Douglas–Peucker på en sluten slinga
+/* Ramer–Douglas–Peucker på en sluten slinga. Slingan delas först vid sina ytterpunkter (minsta/största x och y), så att smala former
+   (1–2 bildpunkter breda streck, t.ex. "l" och "i") behåller sin bredd i stället för att klappa ihop till en linje och försvinna. */
+function ifcCtSimplify(pts, tol) {
   if (pts.length < 8) return pts;
+  const n = pts.length, P = pts.concat([pts[0]]);
   const rdp = (a, b, out) => {
-    let md = 0, mi = -1; const [x0, y0] = pts[a], [x1, y1] = pts[b], L = Math.hypot(x1 - x0, y1 - y0) || 1;
-    for (let i = a + 1; i < b; i++) { const d = Math.abs((x1 - x0) * (y0 - pts[i][1]) - (x0 - pts[i][0]) * (y1 - y0)) / L; if (d > md) { md = d; mi = i; } }
-    if (md > tol) { rdp(a, mi, out); rdp(mi, b, out); } else out.push(pts[b]);
+    let md = 0, mi = -1; const [x0, y0] = P[a], [x1, y1] = P[b], L = Math.hypot(x1 - x0, y1 - y0) || 1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs((x1 - x0) * (y0 - P[i][1]) - (x0 - P[i][0]) * (y1 - y0)) / L; if (d > md) { md = d; mi = i; } }
+    if (md > tol) { rdp(a, mi, out); rdp(mi, b, out); } else out.push(P[b]);
   };
-  const half = Math.floor(pts.length / 2), out = [pts[0]];
-  rdp(0, half, out); rdp(half, pts.length - 1, out);
+  let ix = [0, 0, 0, 0];
+  for (let i = 1; i < n; i++) {
+    if (pts[i][0] < pts[ix[0]][0]) ix[0] = i; if (pts[i][0] > pts[ix[1]][0]) ix[1] = i;
+    if (pts[i][1] < pts[ix[2]][1]) ix[2] = i; if (pts[i][1] > pts[ix[3]][1]) ix[3] = i;
+  }
+  const A = [...new Set([0, ...ix, n])].sort((a, b) => a - b), out = [P[0]];
+  for (let k = 0; k + 1 < A.length; k++) rdp(A[k], A[k + 1], out);
   if (out.length > 1 && out[out.length - 1][0] === out[0][0] && out[out.length - 1][1] === out[0][1]) out.pop();
   return out;
 }
@@ -66,7 +74,7 @@ const ifcCtInside = (pt, poly) => { let c = false; for (let i = 0, j = poly.leng
 
 /* Ritar med draw(g, px) på en canvas (w×h meter, px pixlar per meter) och gör en sluten kropp av det som fylldes.
    Returnerar IFC-referensen till ett IfcTriangulatedFaceSet (eller null), med stil. x0,y0 = canvasens övre vänstra hörn i det lokala planet. */
-function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat }) {
+function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat, tol }) {
   if (typeof THREE === "undefined" || !THREE.ShapeUtils || typeof document === "undefined") return null;
   const pad = 3, W = Math.ceil(w * ppm) + pad * 2, H = Math.ceil(h * ppm) + pad * 2;
   if (W * H > 24e6) return null;
@@ -74,7 +82,7 @@ function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat }) {
   const img = g.getImageData(0, 0, W, H).data;
   // Trappstegen från pixelkanterna jämnas först (mittpunkt mellan grannhörn, två varv) – då räcker få punkter för mjuka bågar och raka kanter.
   const smooth = l => { for (let k = 0; k < (IFC_CT.smooth || 0); k++) l = l.map((q, i) => { const o = l[(i + 1) % l.length]; return [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2]; }); return l; };
-  const loops = ifcCtTrace(img, W, H).map(l => ifcCtSimplify(smooth(l), IFC_CT.tol)).filter(l => l.length >= 3 && Math.abs(ifcCtArea(l)) > 1.5);
+  const loops = ifcCtTrace(img, W, H).map(l => ifcCtSimplify(smooth(l), tol || IFC_CT.tol)).filter(l => l.length >= 3 && Math.abs(ifcCtArea(l)) > 1.5);
   if (!loops.length) return null;
   // Nästling: djup = antal andra slingor som innehåller en punkt på slingan. Jämnt djup = yttre kontur, udda = hål.
   const depth = loops.map((l, i) => { const p = [l[0][0] + 0.25, l[0][1] + 0.25]; let d = 0; loops.forEach((m, j) => { if (j !== i && Math.abs(ifcCtArea(m)) > Math.abs(ifcCtArea(l)) && ifcCtInside(p, m)) d++; }); return d; });
