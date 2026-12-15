@@ -2,7 +2,7 @@
    Streckfonten i ifc-writer.js har bara versaler och ett tunt streck. Här ritas texten (eller en ikon) med webbläsarens typsnitt på en canvas,
    konturerna spåras (marching squares), förenklas och trianguleras (THREE.ShapeUtils), och blir en sluten kropp (IfcTriangulatedFaceSet) med tjocklek.
    Allt i ett lokalt XY-plan (meter) med tjockleken i +Z, som ifcTextSolid – så det kan läggas på en skylt på samma sätt. */
-const IFC_CT = { px: 48, font: '"Segoe UI", "Segoe UI Variable", Arial, "Helvetica Neue", sans-serif', tol: 1.0, smooth: 0 };   // 48 px per radhöjd och 1 px tolerans: skarp text och ungefär 150 kB per kommentar (Victor 2026-12-15: "minimera filstorleken")
+const IFC_CT = { px: 48, font: '"Segoe UI", "Segoe UI Variable", Arial, "Helvetica Neue", sans-serif', tol: 0.5, smooth: 0, iso: true };   // 48 px per radhöjd och 1 px tolerans: skarp text och ungefär 150 kB per kommentar (Victor 2026-12-15: "minimera filstorleken")
 
 function ifcCtFont(weight, px) { return `${weight || 400} ${px}px ${IFC_CT.font}`; }
 let ifcCtCanvas = null;
@@ -69,6 +69,56 @@ function ifcCtSimplify(pts, tol) {
   if (out.length > 1 && out[out.length - 1][0] === out[0][0] && out[out.length - 1][1] === out[0][1]) out.pop();
   return out;
 }
+/* Kanten på riktigt (Victor 2026-12-15: "liiite mer skarp"): pixelkantens trappsteg ersätts av den kurva där kantutjämningen går genom 50 %.
+   Varje punkt (mitt på en pixelkant) flyttas längs normalen till där alfa (bilinjärt mellan pixelmitterna) passerar 0,5. Då ligger konturen
+   på bråkdelar av en pixel, och förenklingen klarar sig med färre punkter för mjuka bågar och raka kanter. */
+function ifcCtIso(l, img, W, H) {
+  const n = l.length, A = (x, y) => { // alfa 0–1 bilinjärt, pixel (i,j) har mitt i (i+0.5, j+0.5)
+    const fx = x - 0.5, fy = y - 0.5, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+    const a = (ii, jj) => (ii < 0 || jj < 0 || ii >= W || jj >= H) ? 0 : img[(jj * W + ii) * 4 + 3] / 255;
+    return a(i, j) * (1 - u) * (1 - v) + a(i + 1, j) * u * (1 - v) + a(i, j + 1) * (1 - u) * v + a(i + 1, j + 1) * u * v;
+  };
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const p = l[k], q = l[(k + 1) % n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    // normal till kanten (kanten går med fylld yta till vänster → normalen ut = höger)
+    const dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy) || 1, nx = dy / L, ny = -dx / L;
+    let best = 0, prev = A(mx - nx, my - ny), tPrev = -1;
+    for (let t = -0.9; t <= 1.0001; t += 0.1) {
+      const c = A(mx + nx * t, my + ny * t);
+      if ((prev - 0.5) * (c - 0.5) <= 0 && prev !== c) { best = tPrev + (0.5 - prev) / (c - prev) * (t - tPrev); break; }
+      prev = c; tPrev = t;
+    }
+    out.push([mx + nx * best, my + ny * best]);
+  }
+  return out;
+}
+/* Nästan vågräta/lodräta delar görs exakt vågräta/lodräta (raka staplar och stammar). */
+function ifcCtAxis(l) {
+  const n = l.length; if (n < 3) return l;
+  for (let k = 0; k < n; k++) {
+    const p = l[k], q = l[(k + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1];
+    if (Math.abs(dy) < Math.abs(dx) * 0.06) { const m = (p[1] + q[1]) / 2; p[1] = m; q[1] = m; }
+    else if (Math.abs(dx) < Math.abs(dy) * 0.06) { const m = (p[0] + q[0]) / 2; p[0] = m; q[0] = m; }
+  }
+  // Avfasade hörn (en kort sned bit mellan en vågrät och en lodrät del, från 50 %-kurvan i ett skarpt hörn) blir ett riktigt hörn.
+  const ax = (p, q) => p[1] === q[1] ? "h" : p[0] === q[0] ? "v" : "";
+  let out = l.slice();
+  for (let pass = 0; pass < (IFC_CT.corner === false ? 0 : 2) && out.length > 4; pass++) {
+    const r = []; const m = out.length; let skip = new Set();
+    for (let k = 0; k < m; k++) {
+      if (skip.has(k)) continue;
+      const a = out[(k - 1 + m) % m], b = out[k], c = out[(k + 1) % m], d = out[(k + 2) % m];
+      const e1 = ax(a, b), e2 = ax(c, d);
+      if (e1 && e2 && e1 !== e2 && Math.hypot(c[0] - b[0], c[1] - b[1]) < 2.2 && !skip.has((k + 1) % m)) {
+        r.push(e1 === "h" ? [c[0], b[1]] : [b[0], c[1]]); skip.add((k + 1) % m);
+      } else r.push(b);
+    }
+    if (skip.has(0) && r.length) r.shift();
+    out = r;
+  }
+  return out.length >= 3 ? out : l;
+}
 const ifcCtArea = p => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); return a / 2; };
 const ifcCtInside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
 
@@ -82,16 +132,20 @@ function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat, tol }) {
   const img = g.getImageData(0, 0, W, H).data;
   // Trappstegen från pixelkanterna jämnas först (mittpunkt mellan grannhörn, två varv) – då räcker få punkter för mjuka bågar och raka kanter.
   const smooth = l => { for (let k = 0; k < (IFC_CT.smooth || 0); k++) l = l.map((q, i) => { const o = l[(i + 1) % l.length]; return [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2]; }); return l; };
-  const loops = ifcCtTrace(img, W, H).map(l => ifcCtSimplify(smooth(l), tol || IFC_CT.tol)).filter(l => l.length >= 3 && Math.abs(ifcCtArea(l)) > 1.5);
-  if (!loops.length) return null;
+  // Nästlingen räknas på de förenklade pixelkonturerna (hörn i hela pixlar) och formen tas från 50 %-kurvan: punkterna på den ligger mitt på
+  // pixelkanter och duger inte som provpunkter för inuti/utanför.
+  const pairs = ifcCtTrace(img, W, H).map(l => { const r = ifcCtSimplify(smooth(l), tol || IFC_CT.tol); return [r, IFC_CT.iso ? ifcCtAxis(ifcCtSimplify(ifcCtIso(l, img, W, H), tol || IFC_CT.tol)) : ifcCtAxis(r)]; })
+    .filter(([r, l]) => r.length >= 3 && l.length >= 3 && Math.abs(ifcCtArea(r)) > 1.5);
+  if (!pairs.length) return null;
+  const raw = pairs.map(q => q[0]), loops = pairs.map(q => q[1]);
   // Nästling: djup = antal andra slingor som innehåller en punkt på slingan. Jämnt djup = yttre kontur, udda = hål.
-  const depth = loops.map((l, i) => { const p = [l[0][0] + 0.25, l[0][1] + 0.25]; let d = 0; loops.forEach((m, j) => { if (j !== i && Math.abs(ifcCtArea(m)) > Math.abs(ifcCtArea(l)) && ifcCtInside(p, m)) d++; }); return d; });
+  const depth = raw.map((l, i) => { const p = [l[0][0] + 0.25, l[0][1] + 0.25]; let d = 0; raw.forEach((m, j) => { if (j !== i && Math.abs(ifcCtArea(m)) > Math.abs(ifcCtArea(l)) && ifcCtInside(p, m)) d++; }); return d; });
   const toM = ([px, py]) => [x0 + (px - pad) / ppm, y0 - (py - pad) / ppm];
   const pts = [], tris = [];
   const V = (x, y, z) => { pts.push([x, y, z]); return pts.length; };   // 1-baserat i IFC
   loops.forEach((outer, i) => {
     if (depth[i] % 2) return;
-    const holes = loops.filter((h2, j) => depth[j] === depth[i] + 1 && ifcCtInside([h2[0][0] + 0.25, h2[0][1] + 0.25], outer));
+    const holes = loops.filter((h2, j) => depth[j] === depth[i] + 1 && ifcCtInside([raw[j][0][0] + 0.25, raw[j][0][1] + 0.25], raw[i]));
     const v2 = l => l.map(p => { const [x, y] = toM(p); return new THREE.Vector2(x, y); });
     let c2 = v2(outer), h2 = holes.map(v2);
     if (THREE.ShapeUtils.isClockWise(c2)) c2 = c2.reverse();

@@ -384,19 +384,43 @@ function l3kIfcImg(doc, p, st) {
   if (base) out.push(...l3kIfcPdfText(doc, p, st));
   return out;
 }
-/* PDF-text som vektortext: varje textrad ritas med vårt typsnitt, sträckt i sidled till PDF:ens bredd, och spåras som skylttexten
-   (48 bildpunkter per radhöjd och 1,2 px tolerans: knivskarp och ungefär lika stor fil som 20 px med tät tolerans). Ligger 2 mm framför bilden. */
+/* PDF-text som vektortext med återanvända tecken (Victor 2026-12-15: "liiite mindre och liiite mer skarp"): varje tecken (per typsnittsvikt,
+   storlek och färg) spåras EN gång i hög kvalitet och läggs ut som IfcMappedItem på varje plats där det står. En tidplan har några tusen tecken
+   men bara ett hundratal olika, så filen blir många gånger mindre samtidigt som bokstäverna kan göras mjukare. Tecknen läggs i p.mapped och
+   blir ett eget objekt bredvid skylten (en avbildad representation får inte blandas med vanlig geometri). */
+const L3K_GPX = 72;   // bildpunkter per radhöjd när ett tecken spåras
 function l3kIfcPdfText(doc, p, st) {
-  const im = p.c.img, k = p.w / (im.w || 1), z = 0.003 + 0.0008 * 12 + 0.002, PX = 48, out = [];
+  const im = p.c.img, k = p.w / (im.w || 1), z = 0.003 + 0.0008 * 12 + 0.002, E = doc.E, out = p.mapped || (p.mapped = []);
+  const lib = doc._glyphs || (doc._glyphs = new Map());
+  const org = doc._gOrg || (doc._gOrg = E(`IFCAXIS2PLACEMENT3D(${E("IFCCARTESIANPOINT((0.,0.,0.))")},$,$)`));
+  const glyph = (ch, weight, h, col) => {
+    const key = `${ch}|${weight}|${h}|${col}`; if (lib.has(key)) return lib.get(key);
+    const ppm = L3K_GPX / h, font = `${weight} ${L3K_GPX}px ${IFC_CT.font}`, gm = ifcCtCtx(8, 8); gm.font = font;
+    const adv = gm.measureText(ch).width / ppm;
+    const m = ifcCanvasSolid(doc, { w: adv + h * 0.4, h: h * 1.35, ppm, x0: -h * 0.2, y0: h * 1.05, t: 0, flat: true, tol: 0.55, style: st(col, "Bildtext"),
+      draw: g => { g.font = font; g.textBaseline = "alphabetic"; g.fillText(ch, h * 0.2 * ppm, h * 1.05 * ppm); } });
+    const map = m ? E(`IFCREPRESENTATIONMAP(${org},${E(`IFCSHAPEREPRESENTATION(${doc.body},'Body','Tessellation',(${m}))`)})`) : null;
+    lib.set(key, map); return map;
+  };
+  // Egen canvas för mätning: ifcCtCtx återanvänds (och nollställs) när tecknen spåras.
+  const g0 = (l3kIfcPdfText.mc || (l3kIfcPdfText.mc = document.createElement("canvas").getContext("2d")));
   (im.text || []).forEach(t => {
-    const h = t.h * k, ppm = PX / h, weight = t.b ? 700 : 400, font = `${weight} ${PX}px ${IFC_CT.font}`;
-    const g0 = ifcCtCtx(8, 8); g0.font = font; const nat = g0.measureText(t.s).width, sx = nat > 0 ? Math.min(1.6, Math.max(0.6, (t.w * k * ppm) / nat)) : 1;
-    const w = nat * sx / ppm + h * 0.1, x0 = p.x0 + t.x * k, yTop = p.yTop - t.y * k + h * 0.95;
-    const m = ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t: z, flat: true, tol: 1.2, style: st(t.c || "#111111", "Bildtext"),
-      draw: g => { g.save(); if (t.cl) { g.beginPath(); g.rect((t.cl[0] - t.x) * k * ppm, -PX, (t.cl[1] - t.cl[0]) * k * ppm, PX * 3); g.clip(); } g.scale(sx, 1); g.font = font; g.textBaseline = "alphabetic"; g.fillText(t.s, 0, PX * 0.95); g.restore(); } });
-    if (m) out.push(m);
+    const h = Math.round(t.h * k * 4000) / 4000, weight = t.b ? 700 : 400, col = t.c || "#111111";   // storleken avrundas till 0,25 mm: färre olika tecken
+    g0.font = `${weight} 100px ${IFC_CT.font}`;
+    const nat = g0.measureText(t.s).width * h / 100, sx = nat > 0 ? Math.min(1.6, Math.max(0.6, t.w * k / nat)) : 1;
+    const x0 = p.x0 + t.x * k, yb = p.yTop - t.y * k;
+    const chars = [...t.s];
+    let pre = "";
+    chars.forEach(ch => {
+      g0.font = `${weight} 100px ${IFC_CT.font}`;
+      const x = x0 + g0.measureText(pre).width * h / 100 * sx; pre += ch;
+      if (!ch.trim()) return;
+      if (t.cl) { const cx = t.x + (x - x0) / k + g0.measureText(ch).width * h / 100 * sx / 2 / k; if (cx < t.cl[0] || cx > t.cl[1]) return; }
+      const map = glyph(ch, weight, h, col); if (!map) return;
+      out.push(E(`IFCMAPPEDITEM(${map},${E(`IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,${E(`IFCCARTESIANPOINT(${ifcPt([x, yb, z])})`)},$,$)`)})`));
+    });
   });
-  return out;
+  return [];
 }
 /* Primitiver i kortets plan (meter, origo i kortets mitt, Y uppåt): rrect, poly, line, text, ring, icon. base = kant, kort och spets; items = innehållet.
    Omgång 2 (Victor 2026-12-15: "ställa skalan på bokstäverna/siffrorna på en texthöjd", "justera status till Pågår, klar och ta bort delen jag pekar på
@@ -1146,10 +1170,12 @@ function l3kIfcBuild(list) {
     });
     const its = items.flat().filter(Boolean); if (!its.length) return;
     const shp = doc.shape(its.join(","), "Tessellation");
+    const mapped = sp.items.flatMap(p => p.mapped || []), shp2 = mapped.length ? doc.shape(mapped.join(","), "MappedRepresentation") : null;
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
       const dz = T / 2 + 0.006 + 0.004;   // 4 mm framför kortet (1 mm flimrade i Trimble Connect, Victor 2026-12-15)
       const o = [center[0] + sn * n[0] * dz, center[1] + sn * n[1] * dz, center[2]];
       elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id));
+      if (shp2) elems.push(doc.proxy(`${name} – bildtext`, "Text i bilden", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp2, c.id));
     });
   });
   const d2 = new Date(), p2 = x => String(x).padStart(2, "0");
