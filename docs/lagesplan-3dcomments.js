@@ -368,7 +368,7 @@ function l3kRenderTab() {
         <button type="button" class="v3-ic" data-kcmove="${esc(c.id)}" title="Flytta kommentaren: dra punkten (flytta på ytan) och skylten (höjd) i 3D">${L3K_MOVE}</button>
         <button type="button" class="v3-ic" data-kcdel="${esc(c.id)}" title="Ta bort">${I.trash}</button>
       </div>`).join("") : `<div class="v3-pal-hint">${l3k.list.length ? "Ingen kommentar matchar." : "Inga kommentarer än. Högerklicka på ett objekt i 3D → Kommentar här…"}</div>`}</div>
-    ${l3k.list.length ? `<div class="v3-grp-acts"><button type="button" id="v3KIfcSel" ${nSel ? "" : "disabled"} title="De markerade kommentarerna (Ctrl+klick / Skift+klick i listan) som 3D-skyltar i en ny IFC-fil i Trimble Connect">${I.upload} Exportera markerade${nSel ? ` (${nSel})` : ""}</button>${nSel ? `<button type="button" id="v3KSelClr" title="Avmarkera alla">Avmarkera</button>` : ""}<button type="button" id="v3KIfc" title="Alla kommentarer som syns i listan som riktiga 3D-skyltar (skylt, stolpe, 3D-text och egenskaper) i en ny IFC-fil i Trimble Connect – vända mot vyn du har nu">${I.upload} Exportera alla som 3D-skyltar</button></div>` : ""}
+    ${l3k.list.length ? `<div class="v3-grp-acts"><select id="v3KLook" title="Hur kommentarerna ser ut i IFC-filen"><option value="skylt" ${(l3Prefs().kIfcLook || "skylt") === "skylt" ? "selected" : ""}>Skylt</option><option value="bubbla" ${l3Prefs().kIfcLook === "bubbla" ? "selected" : ""}>Pratbubbla</option></select><button type="button" id="v3KIfcSel" ${nSel ? "" : "disabled"} title="De markerade kommentarerna (Ctrl+klick / Skift+klick i listan) som 3D-skyltar i en ny IFC-fil i Trimble Connect">${I.upload} Exportera markerade${nSel ? ` (${nSel})` : ""}</button>${nSel ? `<button type="button" id="v3KSelClr" title="Avmarkera alla">Avmarkera</button>` : ""}<button type="button" id="v3KIfc" title="Alla kommentarer som syns i listan som riktiga 3D-skyltar (skylt, stolpe, 3D-text och egenskaper) i en ny IFC-fil i Trimble Connect – vända mot vyn du har nu">${I.upload} Exportera alla som 3D-skyltar</button></div>` : ""}
     ${l3k.list.length ? `<div class="v3-pal-hint">${open} öppna${done ? ` · ${done} klara` : ""} · högerklick i 3D → Kommentar här… skapar en ny.</div>` : ""}
     </div>
     ${typeof l3mTabHtml === "function" ? l3mTabHtml() : ""}
@@ -387,6 +387,7 @@ function l3kRenderTab() {
   const find = id => l3k.list.find(x => x.id === id);
   const exBtn = (id, ids) => { const ex = host.querySelector(id); if (ex) ex.onclick = async () => { ex.disabled = true; try { await l3kExportIfc(ids && ids()); } catch (e) { /* statusraden */ } if (ex.isConnected) ex.disabled = !!ids && !l3kUi.sel.size; }; };
   exBtn("#v3KIfc", null);
+  const look = host.querySelector("#v3KLook"); if (look) look.onchange = () => l3SetPref("kIfcLook", look.value);
   exBtn("#v3KIfcSel", () => [...l3kUi.sel]);
   const clr = host.querySelector("#v3KSelClr"); if (clr) clr.onclick = () => { l3kUi.sel.clear(); l3kUi.anchor = null; l3kRenderTab(); };
   // Klick zoomar bara till kommentaren (öppnar inte redigeringen); Ctrl+klick väljer flera, Skift+klick ett intervall.
@@ -428,41 +429,67 @@ function l3kIfcBuild(list) {
   const dir = v => E(`IFCDIRECTION(${ifcPt(v)})`);
   const elems = [];
   const W1 = (t, h) => ifcTextStrokes(t).width * h / 6;
+  /* Utseende (Victor 2026-12-15: "tittat i bild 1 hur ful den är, men funktionen är bra" – förslag 1, skylt med statusband):
+     vit skylt med mörk ram, ett färgat band överst med nummer och status (grön = klar, orange = öppen), rubriken stor,
+     resten mindre och vem/datum/objekt längst ner i grått. Tunn ljus stolpe och en rund bricka i kommentarens färg vid punkten. */
+  /* Pratbubbla (Victor 2026-12-15: "Också en pratbubbla som alternativ"): rundad vit bubbla med kant i statusfärg och en spets ned mot punkten,
+     status som färgad text överst i stället för bandet. Väljs vid exportknapparna (sparas som inställning). */
+  const bubble = (l3Prefs().kIfcLook || "skylt") === "bubbla";
+  const S = { status: { klar: "#2e9e4f", oppen: "#e8731c" }, frame: 0.035, band: bubble ? 0.24 : 0.3, bandT: 0.012, rad: 0.16, tail: 0.42 };
+  const white = doc.style("kom-vit", "#ffffff", "Skylt"), dark = doc.style("kom-ram", "#1f2937", "Skyltram"), poleSty = doc.style("kom-stolpe", "#c3c8cf", "Stolpe");
+  const grey = doc.style("__textg", "#5b6472", "Text (grå)");
+  const prof = (w, h, rad) => rad ? E(`IFCROUNDEDRECTANGLEPROFILEDEF(.AREA.,$,$,${ifcNum(w)},${ifcNum(h)},${ifcNum(rad)})`) : E(`IFCRECTANGLEPROFILEDEF(.AREA.,$,$,${ifcNum(w)},${ifcNum(h)})`);
+  const box = (w, h, x, y, z0, t, rad) => E(`IFCEXTRUDEDAREASOLID(${prof(w, h, rad)},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([x, y, z0])})`)},${dir([0, 0, 1])},${dir([1, 0, 0])})`)},${dir([0, 0, 1])},${ifcNum(t)})`);
+  const styled = (item, sty) => { E(`IFCSTYLEDITEM(${item},(${sty}),$)`); return item; };
   list.forEach(({ c, nr }) => {
-    const col = l3kCol(c), lum = (() => { const x = parseInt(col.slice(1), 16); return (0.299 * (x >> 16 & 255) + 0.587 * (x >> 8 & 255) + 0.114 * (x & 255)) / 255; })();
-    const raw = typeof wrapText === "function" ? wrapText(c.text || "", 30) : String(c.text || "");
-    const lines = [{ t: `${nr} · ${c.by || ""} · ${new Date(c.at).toLocaleDateString("sv-SE")}${c.done ? " · klar" : ""}`, h: 0.16 },
-      ...raw.split("\n").filter(Boolean).slice(0, 6).map(t => ({ t, h: 0.2 })), (c.replies || []).length ? { t: `${c.replies.length} svar`, h: 0.13 } : null].filter(Boolean);
-    const W = Math.max(1.2, ...lines.map(l => W1(l.t, l.h))) + L3K_IFC.pad * 2;
-    const H = lines.reduce((a, l) => a + l.h * 1.4, 0) + L3K_IFC.pad * 1.6;
-    const P = c.pos, lift = l3kLift(c), up = lift + H / 2;
-    // Skyltens koordinatsystem: X = läsriktning, Y = uppåt, Z = mot betraktaren.
+    const col = l3kCol(c), stCol = c.done ? S.status.klar : S.status.oppen, stSty = doc.style("kom-st-" + stCol, stCol, c.done ? "Status klar" : "Status öppen");
+    const txt = String(c.text || "").trim(), first = txt.split("\n")[0] || "Kommentar", rest = txt.split("\n").slice(1).join(" ").trim();
+    const wrap = (t, n) => (typeof wrapText === "function" ? wrapText(t, n) : t).split("\n").filter(Boolean);
+    const dt = c.at ? new Date(c.at).toLocaleDateString("sv-SE") : "";
+    const head = { t: `${nr}   ${c.done ? "KLAR" : "ÖPPEN"}`, h: 0.15 };
+    const lines = [...wrap(first, 22).slice(0, 3).map(t => ({ t, h: 0.24 })), ...wrap(rest, 30).slice(0, 4).map(t => ({ t, h: 0.17 }))];
+    const foot = [[c.by, dt].filter(Boolean).join(" · "), (c.target && c.target.name ? String(c.target.name).slice(0, 40) : ""), (c.replies || []).length ? `${c.replies.length} svar` : ""].filter(Boolean).map(t => ({ t, h: 0.11 }));
+    const all = [head, ...lines, ...foot], pad = L3K_IFC.pad * 1.4;
+    const W = Math.max(1.6, ...all.map(l => W1(l.t, l.h))) + pad * 2;
+    const bodyH = lines.reduce((a, l) => a + l.h * 1.45, 0) + (foot.length ? 0.08 + foot.reduce((a, l) => a + l.h * 1.5, 0) : 0);
+    const H = S.band + pad + bodyH + pad * 0.8;
+    const P = c.pos, lift = l3kLift(c) + (bubble ? S.tail : 0), up = lift + H / 2, T = L3K_IFC.T;
     const axes = (o, rx, ry, nx, ny) => E(`IFCLOCALPLACEMENT(${doc.sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(o)})`)},${dir([nx, ny, 0])},${dir([rx, ry, 0])})`)})`);
     const center = [P[0], P[1], P[2] + up];
     const plSign = axes(center, r[0], r[1], n[0], n[1]);
-    const board = E(`IFCEXTRUDEDAREASOLID(${E(`IFCRECTANGLEPROFILEDEF(.AREA.,$,$,${ifcNum(W)},${ifcNum(H)})`)},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, 0, -L3K_IFC.T / 2])})`)},$,$)`)},${dir([0, 0, 1])},${ifcNum(L3K_IFC.T)})`);
-    const sty = doc.style("kom-" + col, col, "Kommentar");
-    E(`IFCSTYLEDITEM(${board},(${sty}),$)`);
-    // Stolpen (lodrät = skyltens Y) och markeringen vid punkten.
-    const pole = E(`IFCEXTRUDEDAREASOLID(${E("IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.035)")},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, -up, 0])})`)},${dir([0, 1, 0])},${dir([1, 0, 0])})`)},${dir([0, 0, 1])},${ifcNum(lift)})`);
-    const dot = E(`IFCEXTRUDEDAREASOLID(${E("IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.12)")},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, -up, 0])})`)},${dir([0, 1, 0])},${dir([1, 0, 0])})`)},${dir([0, 0, 1])},0.05)`);
-    E(`IFCSTYLEDITEM(${pole},(${sty}),$)`); E(`IFCSTYLEDITEM(${dot},(${sty}),$)`);
-    const name = `Kommentar ${nr}: ${String(c.text || "").split("\n")[0].slice(0, 60)}`;
-    const el = doc.proxy(name, c.text || "", "4D-kommentar", plSign, doc.shape([board, pole, dot].join(","), "SweptSolid"), c.id);
+    // Skyltens koordinatsystem: X = läsriktning, Y = uppåt, Z = mot betraktaren.
+    const rim = bubble ? S.frame * 1.6 : S.frame, rr = bubble ? S.rad : 0;
+    const frame = styled(box(W + rim * 2, H + rim * 2, 0, 0, -T / 2 - 0.004, T + 0.008 - 0.0001, rr && rr + rim), bubble ? stSty : dark);
+    const board = styled(box(W, H, 0, 0, -T / 2 - 0.005, T + 0.01, rr), white);
+    const bandY = H / 2 - S.band / 2;
+    const parts = [frame, board];
+    if (bubble) {   // spetsen: en triangel i statusfärg från bubblans underkant ned mot stolpen
+      const tw = Math.min(0.24, W / 4), y0 = -H / 2 - rim + 0.02, pts = [[-tw, y0], [tw, y0], [0, y0 - S.tail], [-tw, y0]];
+      const poly = E(`IFCPOLYLINE((${pts.map(q => E(`IFCCARTESIANPOINT((${ifcNum(q[0])},${ifcNum(q[1])}))`)).join(",")}))`);
+      parts.push(styled(E(`IFCEXTRUDEDAREASOLID(${E(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poly})`)},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, 0, -T / 2 - 0.004])})`)},${dir([0, 0, 1])},${dir([1, 0, 0])})`)},${dir([0, 0, 1])},${ifcNum(T + 0.008)})`), stSty));
+    } else parts.push(styled(box(W, S.band, 0, bandY, T / 2 + 0.005, S.bandT), stSty), styled(box(W, S.band, 0, bandY, -T / 2 - 0.005 - S.bandT, S.bandT), stSty));
+    const pole = styled(E(`IFCEXTRUDEDAREASOLID(${E("IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.025)")},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, -up, 0])})`)},${dir([0, 1, 0])},${dir([1, 0, 0])})`)},${dir([0, 0, 1])},${ifcNum(lift + 0.02)})`), poleSty);
+    const disc = styled(E(`IFCEXTRUDEDAREASOLID(${E("IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.16)")},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, -up, 0])})`)},${dir([0, 1, 0])},${dir([1, 0, 0])})`)},${dir([0, 0, 1])},0.04)`), doc.style("kom-" + col, col, "Kommentar"));
+    const name = `Kommentar ${nr}: ${first.slice(0, 60)}`;
+    const el = doc.proxy(name, c.text || "", "4D-kommentar", plSign, doc.shape([...parts, pole, disc].join(","), "SweptSolid"), c.id);
     elems.push(el);
     doc.props(el, [["Text", c.text || ""], ["Av", c.by || ""], ["Datum", c.at ? c.at.slice(0, 16).replace("T", " ") : ""], ["Status", c.done ? "Klar" : "Öppen"],
       ["Svar", (c.replies || []).map(x => `${x.by || ""}: ${x.text}`).join(" | ")], ["Objekt", (c.target && c.target.name) || ""], ["Objektets GUID", (c.target && c.target.guid) || ""],
       ["Nummer", nr], ["Arbetsyta", plan ? plan.name || "" : ""]]);
     // Texten på båda sidor (baksidan vänd ett halvt varv så att den också läses rätt).
-    const textStyle = lum < 0.6 ? doc.textStyleLight : doc.textStyle;
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
-      const meshes = [];
-      let y = H / 2 - L3K_IFC.pad * 0.8;
-      lines.forEach(({ t, h }) => { const m = ifcTextSolid(doc, t, { h, t: L3K_IFC.tT, rx: 1, ry: 0, start: -W / 2 + L3K_IFC.pad, across: y - h / 2, style: textStyle }); if (m) meshes.push(m); y -= h * 1.4; });
-      if (!meshes.length) return;
-      const o = [center[0] + sn * n[0] * L3K_IFC.T / 2, center[1] + sn * n[1] * L3K_IFC.T / 2, center[2]];
-      // ifcTextSolid ligger i XY med tjockleken i Z – här är Z skyltens normal, så texten står på skylten.
-      elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), c.id));
+      const x0 = -W / 2 + pad, onBand = [], onBoard = [];
+      const put = (arr, t, h, yTop, sty) => { const m = ifcTextSolid(doc, t, { h, t: L3K_IFC.tT, rx: 1, ry: 0, start: x0, across: yTop - h / 2, style: sty }); if (m) arr.push(m); };
+      if (bubble) put(onBoard, head.t, head.h, H / 2 - (S.band - head.h) / 2 - 0.03, doc.style("__textst" + stCol, stCol, "Text (status)"));
+      else put(onBand, head.t, head.h, H / 2 - (S.band - head.h) / 2, doc.textStyleLight);
+      let y = H / 2 - S.band - pad;
+      lines.forEach(({ t, h }) => { put(onBoard, t, h, y, doc.textStyle); y -= h * 1.45; });
+      if (foot.length) { y -= 0.08; foot.forEach(({ t, h }) => { put(onBoard, t, h, y, grey); y -= h * 1.5; }); }
+      const at = dz => [center[0] + sn * n[0] * dz, center[1] + sn * n[1] * dz, center[2]];
+      const pl = dz => axes(at(dz), sr * r[0], sr * r[1], sn * n[0], sn * n[1]);
+      // ifcTextSolid ligger i XY med tjockleken i Z – här är Z skyltens normal, så texten står på skylten (bandets text ovanpå bandet).
+      if (onBoard.length) elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", pl(T / 2 + 0.005), doc.shape(onBoard.join(","), "Tessellation"), c.id));
+      if (onBand.length) elems.push(doc.proxy(`${name} – status`, "Text", "4D-kommentartext", pl(T / 2 + 0.005 + S.bandT), doc.shape(onBand.join(","), "Tessellation"), c.id));
     });
   });
   const d2 = new Date(), p2 = x => String(x).padStart(2, "0");
