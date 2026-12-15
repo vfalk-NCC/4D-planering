@@ -144,7 +144,8 @@ async function l3kImgSrc(file) {
     const tc = await page.getTextContent(), text = [];
     const A = g.getImageData(0, 0, W, H).data, B = gb.getImageData(0, 0, W, H).data;
     for (const it of tc.items) {
-      const str = String(it.str || ""); if (!str.trim()) continue;
+      // Ligaturer (Victor 2026-12-15: "Curing Ɵme", "Scaﬀolding"): Calibris ti-ligatur blir Ɵ, ﬀ/ﬁ/ﬂ delas upp (NFKC).
+      const str = String(it.str || "").replace(/[\u019F\u0275]/g, "ti").normalize("NFKC"); if (!str.trim()) continue;
       const t = pdfjsLib.Util.transform(vp.transform, it.transform), h = Math.hypot(t[2], t[3]), ang = Math.atan2(t[1], t[0]);
       const w = (it.width || 0) * sc; if (!(h > 0.5) || !(w > 0)) continue;
       const x = t[4], y = t[5];
@@ -166,6 +167,8 @@ async function l3kImgSrc(file) {
         const seg = []; let s0 = -1, gap = 0;
         for (let k = 0; k < ink.length; k++) { if (ink[k]) { if (s0 < 0) s0 = k; else if (gap >= h * 0.4) { seg.push([s0, k - gap - 1]); s0 = k; } gap = 0; } else if (s0 >= 0) gap++; }
         if (s0 >= 0) seg.push([s0, ink.length - 1 - gap]);
+        // Ingen synlig text (dold bakom något eller utanför PDF:ens urklipp): hoppas över – annars dyker den upp dubbelt i IFC.
+        if (!seg.length) continue;
         const tok = str.trim().split(/\s+/), gm = ifcCtCtx(8, 8); gm.font = `${bold ? 700 : 400} 100px ${IFC_CT.font}`;
         const tw = tok.map(q => gm.measureText(q).width), sp = gm.measureText(" ").width, tot = tw.reduce((a2, v) => a2 + v, 0) + sp * (tok.length - 1);
         const push = (q, a2, b2) => text.push({ s: q, x: +(x0 + a2).toFixed(1), y: +y.toFixed(1), h: +h.toFixed(2), w: +(b2 - a2 + 1).toFixed(1), c: col, ...(bold ? { b: 1 } : {}) });
@@ -179,7 +182,12 @@ async function l3kImgSrc(file) {
             if (si === seg.length - 1) while (ti < tok.length) grp.push(tok[ti++]);
             if (grp.length) push(grp.join(" "), u, v);
           });
-        } else push(str.trim(), seg.length ? seg[0][0] : x - x0, seg.length ? seg[seg.length - 1][1] : x - x0 + w);
+        } else {
+          // Delvis urklippt text (t.ex. datum vid staplarna som skärs av kolumnkanten): bara den synliga delen ritas.
+          const a2 = seg[0][0], b2 = seg[seg.length - 1][1];
+          if (b2 - a2 + 1 < w * 0.85) text.push({ s: str.trim(), x: +x.toFixed(1), y: +y.toFixed(1), h: +h.toFixed(2), w: +w.toFixed(1), c: col, cl: [+(x0 + a2 - 1).toFixed(1), +(x0 + b2 + 1).toFixed(1)], ...(bold ? { b: 1 } : {}) });
+          else push(str.trim(), x - x0, x - x0 + w - 1);
+        }
       } else {
         // Lutande/stående text ritas tillbaka i den textlösa bilden (vektortexten är vågrät).
         gb.save(); gb.translate(x, y); gb.rotate(ang); gb.font = `${bold ? 700 : 400} ${h}px ${IFC_CT.font}`; gb.fillStyle = "#111"; gb.fillText(str, 0, 0); gb.restore();
@@ -385,7 +393,7 @@ function l3kIfcPdfText(doc, p, st) {
     const g0 = ifcCtCtx(8, 8); g0.font = font; const nat = g0.measureText(t.s).width, sx = nat > 0 ? Math.min(1.6, Math.max(0.6, (t.w * k * ppm) / nat)) : 1;
     const w = nat * sx / ppm + h * 0.1, x0 = p.x0 + t.x * k, yTop = p.yTop - t.y * k + h * 0.95;
     const m = ifcCanvasSolid(doc, { w, h: h * 1.25, ppm, x0, y0: yTop, t: z, flat: true, tol: 0.8, style: st(t.c || "#111111", "Bildtext"),
-      draw: g => { g.save(); g.scale(sx, 1); g.font = font; g.textBaseline = "alphabetic"; g.fillText(t.s, 0, PX * 0.95); g.restore(); } });
+      draw: g => { g.save(); if (t.cl) { g.beginPath(); g.rect((t.cl[0] - t.x) * k * ppm, -PX, (t.cl[1] - t.cl[0]) * k * ppm, PX * 3); g.clip(); } g.scale(sx, 1); g.font = font; g.textBaseline = "alphabetic"; g.fillText(t.s, 0, PX * 0.95); g.restore(); } });
     if (m) out.push(m);
   });
   return out;
