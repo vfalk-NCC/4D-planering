@@ -483,7 +483,7 @@ async function l3ExportSelected() {
   if (!(await uiConfirm(`Exportera de markerade som IFC i Trimble Connect?\n\n• ${parts.join("\n• ")}\n\nDet blir nya filer med datum och klockslag i namnet – inget befintligt skrivs över.`, { ok: "Exportera" }))) { l3Status("Inget exporterades."); return; }
   const done = [], fail = [];
   let graft = null, pending = pids.slice(), kText = null, kLeft = kl.length > 0;
-  if (kl.length) { try { kText = l3kIfcBuild(kl).text; } catch (e) { fail.push("Kommentarerna kunde inte byggas: " + e.message); kLeft = false; } }
+  if (kl.length) { try { if (typeof l3kImgReady === "function") await l3kImgReady(kl.map(x => x.c)); kText = l3kIfcBuild(kl).text; } catch (e) { fail.push("Kommentarerna kunde inte byggas: " + e.message); kLeft = false; } }
   if (nIfc && pids.length) { // etableringsobjekten som IFC-text, att lägga in i IFC-filen
     try { l3Status("Förbereder etableringsobjekten…"); if (typeof placeSaveNow === "function") await placeSaveNow(); const r = await askOpener("placeIfcText", { ids: pids, placementData: pids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean) }, 120000); graft = r && r.text ? r.text : null; if (!graft) l3Status("Etableringsobjekten har ingen form att lägga in i filen – de sparas separat.", true); }
     catch (e) { fail.push("Etableringsobjekten kunde inte förberedas för en gemensam fil: " + e.message); }
