@@ -9,7 +9,7 @@
 // Uppdateras för hand till aktuellt klockslag/datum (Europa/Stockholm) varje
 // gång en ny version pushas till GitHub, så man kan se i appen när den
 // senast uppdaterades.
-const APP_VERSION = "2026-12-16 12:31";
+const APP_VERSION = "2026-12-16 12:49";
 
 let API = null;              // Workspace API-instans
 let projectId = null;        // Aktuellt Trimble Connect-projekt
@@ -291,6 +291,8 @@ async function refreshAllData() {
 }
 
 function onWorkspaceEvent(event, data) {
+  // Snabbcheck vid klick på ett kopplat objekt (tc-organizer-card.js) – går vidare till övriga hanterare.
+  if (event === "viewer.onPicked" && typeof tcocOnPicked === "function" && !lagesplanPick) tcocOnPicked(data && data.data ? data.data : data);
   // Trimble Connect-token (för uppladdning till projektets mappar), se tcAccessToken.
   if (event === "extension.accessToken") {
     const t = data && data.data !== undefined ? data.data : data;
@@ -336,6 +338,8 @@ function onWorkspaceEvent(event, data) {
       return;
     }
     syncSelectionFromModel();
+    // Snabbchecken tas bort när markeringen töms.
+    if (typeof tcocOnSelection === "function") tcocOnSelection();
   }
 }
 
