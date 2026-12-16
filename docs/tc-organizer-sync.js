@@ -1,12 +1,13 @@
 /* Tidplanen som Organizer-träd i Trimble Connect (Victor 2026-12-16: "få in hela min tidplan i organizer i TC per
    automatik så att jag kan lägga till organizer-grupperingar där").
 
-   Bygger upp till tre egna träd ur planeringen som visas (Excel eller Powerproject):
+   Bygger upp till fyra egna träd ur planeringen som visas (Excel eller Powerproject):
      – "Tidplan – Powerproject":  område > del > aktivitet (samma nivåer som tidplanen, området delas vid "/"),
      – "… per vecka":             vecka > aktivitet (aktiviteten ligger i varje vecka den pågår),
+     – "… per månad":             månad > aktivitet (på samma sätt),
      – "… per status":            Klar / Pågår / Försenad / Kommande / Pausad > aktivitet.
-   Varje aktivitet blir en grupp med sina kopplade objekt (länkar "frn:entity:<IFC-id>", samma som Organizer själv).
-   I vecka/status-träden tas bara aktiviteter med kopplade objekt med (annars blir det tusentals tomma grupper).
+   Varje aktivitet blir en grupp med sina kopplade objekt, med start och slut efter namnet ("Hardox-montage · 12 jan–30 jan 2027"), (länkar "frn:entity:<IFC-id>", samma som Organizer själv).
+   I vecka/månad/status-träden tas bara aktiviteter med kopplade objekt med (annars blir det tusentals tomma grupper).
 
    Omsynk efter en ny import: grupperna har egna, stabila id:n (räknade ur aktivitetens nyckel), så en aktivitet som
    bytt namn eller område flyttas/döps om i stället för att dyka upp två gånger. Nya läggs till, och grupper som
@@ -54,6 +55,15 @@ function tcosWeekLabel(w) {
   const d = x => `${x.getUTCDate()} ${TCOS_MON[x.getUTCMonth()]}`;
   return `${w.year} v${String(w.week).padStart(2, "0")} (${d(w.monday)}–${d(sun)})`;
 }
+/* Start och slut efter gruppnamnet (Victor 2026-12-16): "12 jan–30 jan 2027", över årsskiftet "20 dec 2026–8 jan 2027". */
+function tcosDates(a) {
+  const p = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? { y: m[1], t: `${Number(m[3])} ${TCOS_MON[Number(m[2]) - 1]}` } : null; };
+  const s = p(a && a.start), e = p(a && (a.end || a.start));
+  if (!s) return "";
+  if (!e || (s.t === e.t && s.y === e.y)) return `${s.t} ${s.y}`;
+  return s.y === e.y ? `${s.t}–${e.t} ${e.y}` : `${s.t} ${s.y}–${e.t} ${e.y}`;
+}
+const TCOS_MONTHS = ["Januari", "Februari", "Mars", "April", "Maj", "Juni", "Juli", "Augusti", "September", "Oktober", "November", "December"];
 const TCOS_STATUS = [
   ["klar", "Klar"], ["pagaende", "Pågår"], ["forsenad", "Försenad"], ["planerad", "Kommande"], ["pausad", "Pausad"],
 ];
@@ -80,7 +90,7 @@ function tcosActivities(items) {
    Svar: { plan: [{ id, name, links }], week: […], status: […] } – föräldranivåerna finns med som egna grupper
    utan länkar, så att trädet ser likadant ut oavsett hur Organizer bygger upp nivåerna. */
 function tcosBuildNodes(items, opts = {}) {
-  const which = opts.which || { plan: true, week: true, status: true };
+  const which = opts.which || { plan: true, week: true, month: true, status: true };
   const acts = tcosActivities(items).sort((x, y) => String(x.area).localeCompare(String(y.area), "sv") || String(x.start || "").localeCompare(String(y.start || "")) || String(x.name).localeCompare(String(y.name), "sv"));
   const out = {};
   const mkTree = tree => {
@@ -90,8 +100,10 @@ function tcosBuildNodes(items, opts = {}) {
       if (!nodes.has(id)) { nodes.set(id, { id, name: path, links: [] }); used.set(path.toLowerCase(), id); }
       return id;
     };
-    const leaf = (key, parentPath, seg, guids) => {
+    const leaf = (key, parentPath, seg, guids, act) => {
       const id = tcosId(tree, "a:" + key);
+      const dt = act ? tcosDates(act) : "";
+      if (dt) seg = `${seg} · ${dt}`;
       let name = parentPath ? `${parentPath}/${seg}` : seg;
       for (let n = 2; used.has(name.toLowerCase()) && used.get(name.toLowerCase()) !== id; n++) name = (parentPath ? `${parentPath}/` : "") + `${seg} (${n})`;
       used.set(name.toLowerCase(), id);
@@ -116,8 +128,8 @@ function tcosBuildNodes(items, opts = {}) {
       const folders = asLeaf ? segs.slice(0, -1) : segs;
       let path = "";
       folders.forEach((s, i) => { path = path ? `${path}/${s}` : s; t.folder("area:" + folders.slice(0, i + 1).join("/").toLowerCase(), path); });
-      if (asLeaf) t.leaf(a.key, path, segs[segs.length - 1], a.guids);
-      else t.leaf(a.key, path, actSeg(a), a.guids);
+      if (asLeaf) t.leaf(a.key, path, segs[segs.length - 1], a.guids, a);
+      else t.leaf(a.key, path, actSeg(a), a.guids, a);
     });
     out.plan = [...t.nodes.values()];
   }
@@ -133,11 +145,30 @@ function tcosBuildNodes(items, opts = {}) {
         t.folder("w:" + wk, label);
         const segs = tcosSplitArea(a.area), tail = segs[segs.length - 1];
         const seg = tcosSeg(tail && tail.toLowerCase() !== String(a.name).trim().toLowerCase() ? `${a.name} – ${tail}` : a.name);
-        t.leaf(wk + "|" + a.key, label, seg, a.guids);
+        t.leaf(wk + "|" + a.key, label, seg, a.guids, a);
         const nx = new Date(w.monday); nx.setUTCDate(nx.getUTCDate() + 7); w = tcosIsoWeek(nx);
       }
     });
     out.week = [...t.nodes.values()];
+  }
+  if (which.month) {
+    // Månad › aktivitet (Victor 2026-12-16): aktiviteten ligger i varje månad den pågår. "2026-12 December" sorteras rätt.
+    const t = mkTree("month");
+    coupled.filter(a => a.start).sort((x, y) => String(x.start).localeCompare(String(y.start))).forEach(a => {
+      const sm = /^(\d{4})-(\d{2})/.exec(a.start), em = /^(\d{4})-(\d{2})/.exec(a.end && a.end >= a.start ? a.end : a.start);
+      if (!sm || !em) return;
+      let y = Number(sm[1]), m = Number(sm[2]);
+      const ey = Number(em[1]), emo = Number(em[2]);
+      for (let i = 0; i < 24 && (y < ey || (y === ey && m <= emo)); i++) {
+        const mk = `${y}-${String(m).padStart(2, "0")}`, label = `${mk} ${TCOS_MONTHS[m - 1]}`;
+        t.folder("m:" + mk, label);
+        const segs = tcosSplitArea(a.area), tail = segs[segs.length - 1];
+        const seg = tcosSeg(tail && tail.toLowerCase() !== String(a.name).trim().toLowerCase() ? `${a.name} – ${tail}` : a.name);
+        t.leaf(mk + "|" + a.key, label, seg, a.guids, a);
+        if (++m > 12) { m = 1; y++; }
+      }
+    });
+    out.month = [...t.nodes.values()];
   }
   if (which.status) {
     const t = mkTree("status");
@@ -147,7 +178,7 @@ function tcosBuildNodes(items, opts = {}) {
       const k = lab.has(a.status) ? a.status : "planerad";
       const segs = tcosSplitArea(a.area), tail = segs[segs.length - 1];
       const seg = tcosSeg(tail && tail.toLowerCase() !== String(a.name).trim().toLowerCase() ? `${a.name} – ${tail}` : a.name);
-      t.leaf(a.key, lab.get(k), seg, a.guids);
+      t.leaf(a.key, lab.get(k), seg, a.guids, a);
     });
     out.status = [...t.nodes.values()];
   }
@@ -179,6 +210,7 @@ function tcosRowsFromFile(parsed, existing, match, phase) {
 
 const TCOS_TREE_META = {
   plan: { name: src => `Tidplan – ${src}`, desc: "Tidplanen från 4D-planering: område > del > aktivitet med kopplade objekt." },
+  month: { name: src => `Tidplan per månad – ${src}`, desc: "Tidplanen från 4D-planering per månad: varje aktivitet ligger i de månader den pågår." },
   week: { name: src => `Tidplan per vecka – ${src}`, desc: "Tidplanen från 4D-planering per vecka: varje aktivitet ligger i de veckor den pågår." },
   status: { name: src => `Tidplan per status – ${src}`, desc: "Tidplanen från 4D-planering per status i dag: Klar, Pågår, Försenad, Kommande." },
 };
@@ -287,7 +319,7 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
   const built = tcosBuildNodes(req.items, { which: req.which });
   const ctx = { base, H, forest, trees, srcKey: req.srcKey || "plan", srcName: req.srcName || "4D-planering", log, fetchFn };
   const results = [];
-  for (const kind of ["plan", "week", "status"]) {
+  for (const kind of ["plan", "week", "month", "status"]) {
     if (!built[kind]) continue;
     results.push({ kind, ...(await tcosSyncTree(ctx, kind, built[kind])) });
   }
@@ -297,8 +329,8 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
 /* ---- Dialogen i 4D-planering (⋯-menyn i listan: "Synka tidplanen till Organizer i TC…"). ---- */
 const tcosPrefKey = () => "4dplan-orgsync-" + (typeof projectId !== "undefined" ? projectId : "") + "-" + (typeof planSource !== "undefined" ? planSource : "");
 function tcosPrefs() {
-  try { const p = JSON.parse(localStorage.getItem(tcosPrefKey()) || "null"); if (p && p.which) return p; } catch (e) { /* standard */ }
-  return { which: { plan: true, week: true, status: true }, auto: false, last: null };
+  try { const p = JSON.parse(localStorage.getItem(tcosPrefKey()) || "null"); if (p && p.which) { if (p.which.month === undefined) p.which.month = true; return p; } } catch (e) { /* standard */ }
+  return { which: { plan: true, week: true, month: true, status: true }, auto: false, last: null };
 }
 function tcosSavePrefs(p) { try { localStorage.setItem(tcosPrefKey(), JSON.stringify(p)); } catch (e) { /* bara minnet */ } }
 const tcosSrcName = () => (typeof planSource !== "undefined" && planSource === "pp" ? "Powerproject" : "Excel 4v");
@@ -314,7 +346,7 @@ function tcosResultHtml(r) {
 async function tcosRun(opts = {}) {
   const prefs = tcosPrefs();
   const which = opts.which || prefs.which;
-  if (!which.plan && !which.week && !which.status) throw new Error("Välj minst ett träd.");
+  if (!which.plan && !which.week && !which.month && !which.status) throw new Error("Välj minst ett träd.");
   const list = opts.rows || (typeof items !== "undefined" ? items : []).filter(it => !it._pending);
   if (!list.length) throw new Error("Tidplanen är tom – importera eller hämta den först.");
   const token = await tcAccessToken();
@@ -373,6 +405,7 @@ function openOrgSyncDialog() {
         <div class="os-src"></div>
         <label class="os-chk"><input type="checkbox" data-w="plan" /> <span><b>Tidplanen</b> – område › del › aktivitet</span></label>
         <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (kopplade aktiviteter, i varje vecka de pågår)</span></label>
+        <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (kopplade aktiviteter, i varje månad de pågår)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="status" /> <span><b>Per status</b> – Klar / Pågår / Försenad / Kommande i dag</span></label>
         <label class="os-chk os-auto"><input type="checkbox" class="os-autochk" /> <span>Uppdatera Organizer automatiskt efter varje import</span></label>
         <div class="os-msg"></div>
