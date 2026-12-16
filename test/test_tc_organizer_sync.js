@@ -18,8 +18,9 @@ const items = [
   // Bygget.
   const b = S.tcosBuildNodes(items);
   const names = b.plan.map(n => n.name);
-  assert.deepStrictEqual(names.sort(), ['PRODUKTION', 'PRODUKTION/742A Krönlinje J', 'PRODUKTION/742B', 'PRODUKTION/742B/Gjutning a∕b', 'PRODUKTION/742B/Okopplad'].sort());
-  const kr = b.plan.find(n => n.name === 'PRODUKTION/742A Krönlinje J');
+  assert.deepStrictEqual(names.sort(), ['PRODUKTION', 'PRODUKTION/742A Krönlinje J · 14 dec–23 dec 2026', 'PRODUKTION/742B', 'PRODUKTION/742B/Gjutning a∕b · 21 dec–22 dec 2026', 'PRODUKTION/742B/Okopplad · 5 jan–6 jan 2027'].sort());
+  assert.deepStrictEqual(b.month.filter(n => !n.links.length).map(n => n.name), ['2026-12 December']);
+  const kr = b.plan.find(n => n.name.startsWith('PRODUKTION/742A Krönlinje J'));
   assert.deepStrictEqual(kr.links, [`frn:entity:${G(1)}`, `frn:entity:${G(2)}`]);
   assert.ok(b.week.some(n => n.name.startsWith('2026 v51')) && b.week.some(n => n.name.startsWith('2026 v52')));
   assert.ok(!b.week.some(n => n.name.includes('Okopplad')), 'okopplade inte i veckoträdet');
@@ -29,7 +30,7 @@ const items = [
   assert.strictEqual(S.tcosIsoWeek(new Date('2026-12-16T00:00:00Z')).week, 51);
   // Stabila id:n: samma nyckel, annat namn/område → samma id.
   const moved = S.tcosBuildNodes([{ ...items[2], area: 'PRODUKTION / 742C', objectName: 'Gjutning' }], { which: { plan: true } });
-  const idA = b.plan.find(n => n.name.endsWith('Gjutning a∕b')).id, idB = moved.plan.find(n => n.name.endsWith('/Gjutning')).id;
+  const idA = b.plan.find(n => n.name.includes('Gjutning a∕b')).id, idB = moved.plan.find(n => n.name.includes('/Gjutning ·')).id;
   assert.strictEqual(idA, idB);
 
   // Låtsat API.
@@ -54,10 +55,10 @@ const items = [
   };
   const run = its => S.tcOrganizerSyncPlan('tok', { id: 'P1', location: 'europe' }, { items: its, srcKey: 'pp', srcName: 'Powerproject' }, fetchFn);
   const r1 = await run(items);
-  assert.strictEqual(r1.results.length, 3);
+  assert.strictEqual(r1.results.length, 4);
   assert.ok(r1.results.every(x => x.created));
   const created = db.trees.filter(t => t.id.startsWith('N'));
-  assert.deepStrictEqual(created.map(t => t.name), ['Tidplan – Powerproject', 'Tidplan per vecka – Powerproject', 'Tidplan per status – Powerproject']);
+  assert.deepStrictEqual(created.map(t => t.name), ['Tidplan – Powerproject', 'Tidplan per vecka – Powerproject', 'Tidplan per månad – Powerproject', 'Tidplan per status – Powerproject']);
   assert.ok(created.every(t => t.type === 'tc-org' && t.policy && t.policy.statements[0] === 'p-T1'), 'typ och åtkomst kopierade');
   const planTree = created[0];
   assert.strictEqual(db.nodes[planTree.id].length, 5);
@@ -66,10 +67,10 @@ const items = [
   // Ny import: Gjutning flyttad och omdöpt, Okopplad borta.
   const r2 = await run([items[0], items[1], { ...items[2], area: 'PRODUKTION / 742C', objectName: 'Gjutning' }]);
   assert.ok(r2.results.every(x => !x.created), 'inga nya träd vid omsynk');
-  assert.strictEqual(db.trees.length, 4);
+  assert.strictEqual(db.trees.length, 5);
   const pn = db.nodes[planTree.id].map(n => n.name).sort();
-  assert.deepStrictEqual(pn, ['PRODUKTION', 'PRODUKTION/742A Krönlinje J', 'PRODUKTION/742C', 'PRODUKTION/742C/Gjutning', 'PRODUKTION/Min grupp'].sort());
-  assert.ok(db.nodes[planTree.id].find(n => n.id === idA).name === 'PRODUKTION/742C/Gjutning', 'samma grupp flyttad');
+  assert.deepStrictEqual(pn, ['PRODUKTION', 'PRODUKTION/742A Krönlinje J · 14 dec–23 dec 2026', 'PRODUKTION/742C', 'PRODUKTION/742C/Gjutning · 21 dec–22 dec 2026', 'PRODUKTION/Min grupp'].sort());
+  assert.ok(db.nodes[planTree.id].find(n => n.id === idA).name === 'PRODUKTION/742C/Gjutning · 21 dec–22 dec 2026', 'samma grupp flyttad');
   assert.deepStrictEqual(db.nodes.T1, [{ id: 'X', name: 'Etapp 1', links: [] }], 'Victors eget träd orört');
   assert.ok(!db.calls.some(c => /trees\/T1\/(nodes|changeset)/.test(c) && !c.startsWith('GET')), 'inga skrivningar i T1');
   assert.strictEqual(r2.results[0].removed, 2);
@@ -91,9 +92,9 @@ const items = [
   assert.deepStrictEqual(fr.rows.filter(r => r.modelId).map(r => r.objectId), [G(1), G(2)]);
   assert.ok(fr.rows.every(r => r.status === 'planerad'));
   const fb = S.tcosBuildNodes(fr.rows, { which: { plan: true } });
-  assert.deepStrictEqual(fb.plan.find(n => n.name === 'PRODUKTION/742A Ny/Nytt namn').links.length, 2);
+  assert.deepStrictEqual(fb.plan.find(n => n.name === 'PRODUKTION/742A Ny/Nytt namn · 1 feb–3 feb 2027').links.length, 2);
   // Samma grupp-id som när 4D-planeringen (group_id G1) synkas → omsynk flyttar i stället för att dubblera.
   const viaPlan = S.tcosBuildNodes([{ ...items[0], groupId: 'G1' }], { which: { plan: true } }).plan.find(n => n.links.length);
-  assert.strictEqual(fb.plan.find(n => n.name.endsWith('Nytt namn')).id, viaPlan.id);
+  assert.strictEqual(fb.plan.find(n => n.name.includes('Nytt namn')).id, viaPlan.id);
   console.log('OK test_tc_organizer_sync');
 })().catch(e => { console.error(e); process.exit(1); });
