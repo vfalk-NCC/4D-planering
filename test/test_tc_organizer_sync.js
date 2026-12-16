@@ -132,6 +132,15 @@ const items = [
     await S.tcOrganizerSyncPlan('t', P, { items: one, srcKey: 'pp', srcName: 'Powerproject', linkState: s3.linkState }, f3);
     assert.ok(leavesOf().filter(n => n.id.startsWith('nsv4d-')).every(n => n.links.includes('frn:entity:' + G(7)) && !n.links.some(l => l.includes(G(1)))));
     assert.deepStrictEqual(db3.nodes[s1.results[0].id].find(n => n.name === 'PRODUKTION').links, ['egen']);
+    // Ny fil utan aktiviteten: kontrollen listar den (en rad, ihopslagen över träden) och avbryt ändrar inget.
+    const before = JSON.stringify(db3.nodes);
+    let asked = null;
+    await assert.rejects(S.tcOrganizerSyncPlan('t', P, { items: [items[2]], srcKey: 'pp', srcName: 'Powerproject', linkState: s3.linkState, confirm: async l => { asked = l; return false; } }, f3), e => e.cancelled);
+    assert.strictEqual(JSON.stringify(db3.nodes), before, 'inget ändrat vid avbryt');
+    assert.ok(asked.some(g => g.name.endsWith('742A Krönlinje J') && g.links === 2 && g.trees.length === 4), JSON.stringify(asked));
+    assert.ok(asked.some(g => g.name === 'PRODUKTION' && g.links === 1) === false, 'mappen PRODUKTION finns kvar i nya filen');
+    await S.tcOrganizerSyncPlan('t', P, { items: [items[2]], srcKey: 'pp', srcName: 'Powerproject', linkState: s3.linkState, confirm: async () => true }, f3);
+    assert.ok(!Object.values(db3.nodes).flat().some(n => n.name.includes('Krönlinje')));
   }
   console.log('OK test_tc_organizer_sync');
 })().catch(e => { console.error(e); process.exit(1); });
