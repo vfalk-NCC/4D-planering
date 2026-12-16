@@ -170,6 +170,7 @@ const OBJ = ['v 0 0 0', 'v 6 0 0', 'v 6 2.5 0', 'v 0 2.5 0', 'v 0 0 2.6', 'v 6 0
       if (open.want === open.closed) await page.click(`#v3Lib [data-v3grp="${g}"]`);
     }
     await page.locator(from).scrollIntoViewIfNeeded();
+    await page.evaluate(([f, t]) => { const el = document.querySelector(t), src = document.querySelector(f); if (el && src) { el.scrollIntoView({ block: 'start' }); } }, [from, to]);   // målmappen synlig (biblioteket växte med mappen Kranar)
     const a = await page.locator(from).boundingBox(), b = await page.locator(to).boundingBox();
     await page.mouse.move(a.x + 20, a.y + a.height / 2); await page.mouse.down();
     await page.mouse.move(a.x + 40, a.y + a.height / 2 + 10, { steps: 3 }); await page.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
