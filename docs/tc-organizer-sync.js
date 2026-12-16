@@ -7,7 +7,7 @@
      – "… per månad":             månad > aktivitet (alla aktiviteter, i startmånaden),
      – "… per status":            Klar / Pågår / Försenad / Kommande / Pausad > aktivitet.
    Varje aktivitet blir en grupp med sina kopplade objekt, med start och slut först i namnet ("2027-01-12 → 01-30 · Hardox-montage", så att Organizer sorterar i tidsordning), (länkar "frn:entity:<IFC-id>", samma som Organizer själv).
-   I vecka/status-träden tas bara aktiviteter med kopplade objekt med (annars blir det tusentals tomma grupper).
+   Alla aktiviteter är med i alla träd, även de utan objekt.
 
    Omsynk efter en ny import: grupperna har egna, stabila id:n (räknade ur aktivitetens nyckel), så en aktivitet som
    bytt namn eller område flyttas/döps om i stället för att dyka upp två gånger. Nya läggs till, och grupper som
@@ -134,8 +134,8 @@ function tcosBuildNodes(items, opts = {}) {
     });
     out.plan = [...t.nodes.values()];
   }
-  // "Kopplade" = objekt från 4D, eller objekt som Victor kopplat i Organizer (opts.linked: aktiviteter med länkar sedan förra synken).
-  const coupled = acts.filter(a => a.guids.length || (opts.linked && opts.linked.has(a.key)));
+  // Alla aktiviteter i alla träd, även utan objekt (Victor 2026-12-16: "alla akt. ska vara med, även om det inte är länkar").
+  const coupled = acts;
   if (which.week) {
     const t = mkTree("week");
     coupled.filter(a => a.start).sort((x, y) => String(x.start).localeCompare(String(y.start))).forEach(a => {
@@ -496,7 +496,7 @@ function openOrgSyncDialog() {
         <p class="hint">Välj Powerproject-filen (.pp). Bara aktiviteterna i filen läggs in i Organizer – träden nollställs och byggs upp på nytt efter filen vid varje import. Objekten tas från dina kopplingar i 4D-planering, men planeringen där (och dina justeringar) rörs inte och skickas aldrig till Organizer. Dina egna träd i Organizer rörs aldrig.</p>
         <p class="hint"><b>Koppla bara en gång:</b> objekt du lägger till eller tar bort i en aktivitet i Organizer – i vilket av träden som helst – förs över till samma aktivitet i de andra träden när du trycker <i>↔ Synka kopplingar</i> (och vid varje ny fil). De skrivs aldrig över av filen.</p>
         <label class="os-chk"><input type="checkbox" data-w="plan" /> <span><b>Tidplanen</b> – område › del › aktivitet</span></label>
-        <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (aktiviteter med objekt, i varje vecka de pågår)</span></label>
+        <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (alla aktiviteter, i varje vecka de pågår)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (alla aktiviteter, i den månad de börjar)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="status" /> <span><b>Per status</b> – Klar / Pågår / Försenad / Kommande i dag</span></label>
         <div class="os-msg"></div>
