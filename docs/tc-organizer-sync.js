@@ -75,12 +75,13 @@ function tcosActivities(items) {
     const key = it.groupId ? `g:${it.groupId}` : it.sourceKey ? `s:${it.sourceKey}` : `i:${it.id}`;
     let a = map.get(key);
     if (!a) {
-      a = { key, area: it.area || "", name: it.objectName || it.activity || "Aktivitet", activity: it.activity || "", start: it.startDate || null, end: it.endDate || null, status: it.status || "planerad", guids: new Set() };
+      a = { key, area: it.area || "", name: it.objectName || it.activity || "Aktivitet", activity: it.activity || "", start: it.startDate || null, end: it.endDate || null, status: it.status || "planerad", progress: Number(it.progress) || 0, actualStart: it.actualStartDate || null, actualEnd: it.actualEndDate || null, contractor: it.contractor || null, guids: new Set() };
       map.set(key, a);
     }
     if (it.startDate && (!a.start || it.startDate < a.start)) a.start = it.startDate;
     if (it.endDate && (!a.end || it.endDate > a.end)) a.end = it.endDate;
     if (it.modelId && it.objectId) a.guids.add(String(it.objectId));
+    if ((Number(it.progress) || 0) > a.progress) a.progress = Number(it.progress) || 0;
   });
   return [...map.values()].map(a => ({ ...a, guids: [...a.guids].sort() }));
 }
@@ -196,7 +197,7 @@ function tcosRowsFromFile(parsed, existing, match, phase) {
   parsed.forEach((p, i) => {
     const ex = match && match.get(p);
     const base = { id: "fil-" + i, sourceKey: ex ? ex.sourceKey : p.sourceKey, groupId: ex ? ex.groupId || null : null, area: p.area, activity: p.activity, objectName: p.objectName,
-      startDate: p.startDate, endDate: p.endDate, progress: p.progress, actualStartDate: p.actualStartDate, actualEndDate: p.actualEndDate };
+      startDate: p.startDate, endDate: p.endDate, progress: p.progress, actualStartDate: p.actualStartDate, actualEndDate: p.actualEndDate, contractor: p.contractor || (ex && ex.contractor) || null };
     base.status = (phase && p.startDate && phase({ ...base, status: (Number(p.progress) || 0) >= 100 ? "klar" : "planerad" })) || simple(p);
     const objs = ex ? existing.filter(r => r.modelId && r.objectId && ((ex.groupId && r.groupId === ex.groupId) || r.sourceKey === ex.sourceKey)) : [];
     if (objs.length) coupled++;
@@ -402,7 +403,9 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
   if (lost.length && req.confirm && !(await req.confirm(lost))) { const e = new Error("Avbrutet – inget ändrades i Organizer."); e.cancelled = true; e.log = log; throw e; }
   const results = [];
   for (const kind of kinds) results.push({ kind, ...(await tcosSyncTree(ctx, kind, built[kind], tr[kind].tree, tr[kind].created, tr[kind].nodes)) });
-  const linkState = [...keysToIds.entries()].map(([k, ids]) => ({ k, l: merged.get(k), x: merged.sup.get(k), n: ids, t: ids.map(id => treeOf.get(id)) }));
+  // Aktivitetens uppgifter följer med (för aktivitetskortet när man markerar ett objekt i TC, tc-organizer-card.js).
+  const info = new Map(tcosActivities(req.items).map(a => [a.key, { name: a.name, area: a.area, s: a.start, e: a.end, p: a.progress, as: a.actualStart, ae: a.actualEnd, c: a.contractor }]));
+  const linkState = [...keysToIds.entries()].map(([k, ids]) => ({ k, l: merged.get(k), x: merged.sup.get(k), n: ids, t: ids.map(id => treeOf.get(id)), a: info.get(k) }));
   return { forest, results, log, linkState, at: new Date().toISOString() };
 }
 
@@ -483,6 +486,7 @@ async function tcosRun(opts = {}) {
   const linkState = await tcosLoadState();
   const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey, srcName: srcKey === "pp" ? "Powerproject" : "Excel 4v", which, linkState, confirm: opts.confirm }); 
   await tcosSaveState(r.linkState);
+  if (typeof tcocState !== "undefined") tcocState = null;
   tcosSavePrefs({ ...tcosPrefs(), which, last: { at: r.at, results: r.results } });
   return r;
 }
@@ -497,7 +501,7 @@ async function tcosRowsFromPpFile(file) {
   const saved = typeof ppSavedOpts === "function" ? ppSavedOpts() : {};
   const areaLib = saved.area ? (pp.libs.find(l => l.name === saved.area) || {}).id || null : null;
   const groups = new Set(pp.groups.filter(g => !(saved.off || []).includes(g.name)).map(g => g.id));
-  const parsed = ppToParsedItems(pp, { groups: groups.size ? groups : new Set(pp.groups.map(g => g.id)), areaOff: new Set(saved.offAreas || []), areaLib, contractorLib: null, resources: false });
+  const parsed = ppToParsedItems(pp, { groups: groups.size ? groups : new Set(pp.groups.map(g => g.id)), areaOff: new Set(saved.offAreas || []), areaLib, contractorLib: saved.contr ? (pp.libs.find(l => l.name === saved.contr) || {}).id || null : null, resources: false });
   let existing = [];
   if (typeof planSource !== "undefined" && planSource === "pp" && typeof items !== "undefined" && items.length) existing = items;
   else if (typeof ghReadJSON === "function" && typeof settings !== "undefined" && settings.githubToken) {
@@ -523,6 +527,7 @@ function openOrgSyncDialog() {
         <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (alla aktiviteter, i varje vecka de pågår)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (alla aktiviteter, i den månad de börjar)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="status" /> <span><b>Per status</b> – Klar / Pågår / Försenad / Kommande i dag</span></label>
+        <label class="os-chk os-auto"><input type="checkbox" class="os-quick" /> <span><b>Snabbcheck i 3D</b> – klicka på ett kopplat objekt i TC så visas aktivitet, status, framdrift och datum vid klickpunkten</span></label>
         <div class="os-msg"></div>
         <div class="os-last"></div>
       </div>
@@ -535,13 +540,14 @@ function openOrgSyncDialog() {
     dlg.addEventListener("click", ev => { if (ev.target === dlg) close(); });
     document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !dlg.classList.contains("hidden")) close(); });
     dlg.querySelectorAll("[data-w]").forEach(c => c.onchange = () => { const p = tcosPrefs(); p.which[c.dataset.w] = c.checked; tcosSavePrefs(p); });
+    q(".os-quick").onchange = () => { if (typeof tcocSetOn === "function") tcocSetOn(q(".os-quick").checked); };
     q(".os-links").onclick = async () => {
       const msg = q(".os-msg"), btns = [q(".os-fromfile"), q(".os-links")];
       btns.forEach(b => b.disabled = true); msg.className = "os-msg"; msg.textContent = "Synkar kopplingarna mellan träden…";
       try {
         const st = await tcosLoadState();
         const r = await tcOrganizerSyncLinks(await tcAccessToken(), await API.project.getProject(), st);
-        await tcosSaveState(r.linkState);
+        await tcosSaveState(r.linkState); if (typeof tcocState !== "undefined") tcocState = null;
         msg.className = "os-msg " + (r.errors ? "os-warn" : "os-ok");
         msg.innerHTML = r.changed ? `Klart – ${r.changed} grupper uppdaterade (${r.added} objekt tillagda, ${r.removed} borttagna).${r.errors ? ` ${r.errors} gick inte att spara.` : ""}` : "Klart – kopplingarna var redan lika i alla träd.";
       } catch (e) {
@@ -580,6 +586,7 @@ function openOrgSyncDialog() {
   }
   const p = tcosPrefs();
   dlg.querySelectorAll("[data-w]").forEach(c => { c.checked = !!p.which[c.dataset.w]; });
+  dlg.querySelector(".os-quick").checked = typeof tcocOn === "function" ? tcocOn() : true;
   dlg.querySelector(".os-msg").textContent = "";
   dlg.querySelector(".os-last").innerHTML = tcosResultHtml(p.last);
   dlg.classList.remove("hidden");
