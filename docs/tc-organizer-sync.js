@@ -4,10 +4,10 @@
    Bygger upp till fyra egna träd ur planeringen som visas (Excel eller Powerproject):
      – "Tidplan – Powerproject":  område > del > aktivitet (samma nivåer som tidplanen, området delas vid "/"),
      – "… per vecka":             vecka > aktivitet (aktiviteten ligger i varje vecka den pågår),
-     – "… per månad":             månad > aktivitet (på samma sätt),
+     – "… per månad":             månad > aktivitet (alla aktiviteter, i startmånaden),
      – "… per status":            Klar / Pågår / Försenad / Kommande / Pausad > aktivitet.
    Varje aktivitet blir en grupp med sina kopplade objekt, med start och slut först i namnet ("2027-01-12 → 01-30 · Hardox-montage", så att Organizer sorterar i tidsordning), (länkar "frn:entity:<IFC-id>", samma som Organizer själv).
-   I vecka/månad/status-träden tas bara aktiviteter med kopplade objekt med (annars blir det tusentals tomma grupper).
+   I vecka/status-träden tas bara aktiviteter med kopplade objekt med (annars blir det tusentals tomma grupper).
 
    Omsynk efter en ny import: grupperna har egna, stabila id:n (räknade ur aktivitetens nyckel), så en aktivitet som
    bytt namn eller område flyttas/döps om i stället för att dyka upp två gånger. Nya läggs till, och grupper som
@@ -153,21 +153,17 @@ function tcosBuildNodes(items, opts = {}) {
     out.week = [...t.nodes.values()];
   }
   if (which.month) {
-    // Månad › aktivitet (Victor 2026-12-16): aktiviteten ligger i varje månad den pågår. "2026-12 December" sorteras rätt.
+    // Månad › aktivitet (Victor 2026-12-16): ALLA aktiviteter (även okopplade), i den månad de börjar –
+    // "börjar i mars och slutar i juni, då lägger du den i mars". "2026-12 December" sorteras rätt.
     const t = mkTree("month");
-    coupled.filter(a => a.start).sort((x, y) => String(x.start).localeCompare(String(y.start))).forEach(a => {
-      const sm = /^(\d{4})-(\d{2})/.exec(a.start), em = /^(\d{4})-(\d{2})/.exec(a.end && a.end >= a.start ? a.end : a.start);
-      if (!sm || !em) return;
-      let y = Number(sm[1]), m = Number(sm[2]);
-      const ey = Number(em[1]), emo = Number(em[2]);
-      for (let i = 0; i < 24 && (y < ey || (y === ey && m <= emo)); i++) {
-        const mk = `${y}-${String(m).padStart(2, "0")}`, label = `${mk} ${TCOS_MONTHS[m - 1]}`;
-        t.folder("m:" + mk, label);
-        const segs = tcosSplitArea(a.area), tail = segs[segs.length - 1];
-        const seg = tcosSeg(tail && tail.toLowerCase() !== String(a.name).trim().toLowerCase() ? `${a.name} – ${tail}` : a.name);
-        t.leaf(mk + "|" + a.key, label, seg, a.guids, a);
-        if (++m > 12) { m = 1; y++; }
-      }
+    acts.filter(a => a.start).sort((x, y) => String(x.start).localeCompare(String(y.start))).forEach(a => {
+      const sm = /^(\d{4})-(\d{2})/.exec(a.start);
+      if (!sm) return;
+      const m = Number(sm[2]), mk = `${sm[1]}-${sm[2]}`, label = `${mk} ${TCOS_MONTHS[m - 1]}`;
+      t.folder("m:" + mk, label);
+      const segs = tcosSplitArea(a.area), tail = segs[segs.length - 1];
+      const seg = tcosSeg(tail && tail.toLowerCase() !== String(a.name).trim().toLowerCase() ? `${a.name} – ${tail}` : a.name);
+      t.leaf(a.key, label, seg, a.guids, a);
     });
     out.month = [...t.nodes.values()];
   }
@@ -211,7 +207,7 @@ function tcosRowsFromFile(parsed, existing, match, phase) {
 
 const TCOS_TREE_META = {
   plan: { name: src => `Tidplan – ${src}`, desc: "Tidplanen från 4D-planering: område > del > aktivitet med kopplade objekt." },
-  month: { name: src => `Tidplan per månad – ${src}`, desc: "Tidplanen från 4D-planering per månad: varje aktivitet ligger i de månader den pågår." },
+  month: { name: src => `Tidplan per månad – ${src}`, desc: "Tidplanen från Powerproject per månad: varje aktivitet ligger i den månad den börjar." },
   week: { name: src => `Tidplan per vecka – ${src}`, desc: "Tidplanen från 4D-planering per vecka: varje aktivitet ligger i de veckor den pågår." },
   status: { name: src => `Tidplan per status – ${src}`, desc: "Tidplanen från 4D-planering per status i dag: Klar, Pågår, Försenad, Kommande." },
 };
@@ -392,7 +388,7 @@ function openOrgSyncDialog() {
         <p class="hint">Välj Powerproject-filen (.pp). Bara aktiviteterna i filen läggs in i Organizer – träden nollställs och byggs upp på nytt efter filen vid varje import. Objekten tas från dina kopplingar i 4D-planering, men planeringen där (och dina justeringar) rörs inte och skickas aldrig till Organizer. Dina egna träd i Organizer rörs aldrig.</p>
         <label class="os-chk"><input type="checkbox" data-w="plan" /> <span><b>Tidplanen</b> – område › del › aktivitet</span></label>
         <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (kopplade aktiviteter, i varje vecka de pågår)</span></label>
-        <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (kopplade aktiviteter, i varje månad de pågår)</span></label>
+        <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (alla aktiviteter, i den månad de börjar)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="status" /> <span><b>Per status</b> – Klar / Pågår / Försenad / Kommande i dag</span></label>
         <div class="os-msg"></div>
         <div class="os-last"></div>
