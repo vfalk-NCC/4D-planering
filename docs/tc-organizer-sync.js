@@ -304,6 +304,26 @@ function tcosMergeLinks(keysToIds, existing, state, fourD) {
   return out;
 }
 
+/* Aktivitetsgrupper med länkar som en ny fil skulle ta bort: [{ name, links, trees }], en rad per aktivitet
+   (grupperna för samma aktivitet i olika träd slås ihop med hjälp av förra synkens läge). */
+function tcosLostGroups(perTree, state) {
+  const keyOfId = new Map();
+  (state || []).forEach(x => (x.n || []).forEach(id => keyOfId.set(id, x.k)));
+  const byKey = new Map(), order = { plan: 0, month: 1, week: 2, status: 3 };
+  perTree.forEach(({ kind, nodes, want }) => nodes.forEach(n => {
+    if (!String(n.id).startsWith(TCOS_PREFIX) || want.has(n.id) || !Array.isArray(n.links) || !n.links.length) return;
+    if (!String(n.id).startsWith(TCOS_PREFIX + kind + "-")) return;
+    const k = keyOfId.get(n.id) || n.name;
+    if (!byKey.has(k)) byKey.set(k, { name: "", rank: 9, links: new Set(), trees: new Set() });
+    const g = byKey.get(k);
+    n.links.forEach(l => g.links.add(l)); g.trees.add(kind);
+    // Namnet: helst från tidplansträdet (hela sökvägen), annars sista nivån.
+    const r = order[kind] ?? 9;
+    if (r < g.rank) { g.rank = r; g.name = kind === "plan" ? n.name : String(n.name).split("/").pop(); }
+  }));
+  return [...byKey.values()].map(g => ({ name: g.name, links: g.links.size, trees: [...g.trees] })).sort((a, b) => b.links - a.links);
+}
+
 async function tcosSyncTree(ctx, kind, nodes, tree, created, existing) {
   const { base, H, forest, log, fetchFn } = ctx;
   const tUrl = `${base}forests/${encodeURIComponent(forest)}/trees/${encodeURIComponent(tree.id)}`;
@@ -376,6 +396,10 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
   }));
   const merged = tcosMergeLinks(keysToIds, existing, req.linkState, fourD);
   kinds.forEach(kind => built[kind].forEach(n => { if (n.ak) n.links = merged.get(n.ak); }));
+  // Kontroll före skrivningen (Victor 2026-12-16: "så får jag konfirmera"): synkens egna aktivitetsgrupper med länkar
+  // som inte finns i den nya filen skulle tas bort – visa dem och låt Victor avbryta.
+  const lost = tcosLostGroups(kinds.map(k => ({ kind: k, nodes: tr[k].nodes, want: new Set(built[k].map(n => n.id)) })), req.linkState);
+  if (lost.length && req.confirm && !(await req.confirm(lost))) { const e = new Error("Avbrutet – inget ändrades i Organizer."); e.cancelled = true; e.log = log; throw e; }
   const results = [];
   for (const kind of kinds) results.push({ kind, ...(await tcosSyncTree(ctx, kind, built[kind], tr[kind].tree, tr[kind].created, tr[kind].nodes)) });
   const linkState = [...keysToIds.entries()].map(([k, ids]) => ({ k, l: merged.get(k), x: merged.sup.get(k), n: ids, t: ids.map(id => treeOf.get(id)) }));
@@ -457,7 +481,7 @@ async function tcosRun(opts = {}) {
   const project = await API.project.getProject();
   const srcKey = opts.srcKey || (planSource === "pp" ? "pp" : "excel");
   const linkState = await tcosLoadState();
-  const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey, srcName: srcKey === "pp" ? "Powerproject" : "Excel 4v", which, linkState });
+  const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey, srcName: srcKey === "pp" ? "Powerproject" : "Excel 4v", which, linkState, confirm: opts.confirm }); 
   await tcosSaveState(r.linkState);
   tcosSavePrefs({ ...tcosPrefs(), which, last: { at: r.at, results: r.results } });
   return r;
@@ -521,8 +545,8 @@ function openOrgSyncDialog() {
         msg.className = "os-msg " + (r.errors ? "os-warn" : "os-ok");
         msg.innerHTML = r.changed ? `Klart – ${r.changed} grupper uppdaterade (${r.added} objekt tillagda, ${r.removed} borttagna).${r.errors ? ` ${r.errors} gick inte att spara.` : ""}` : "Klart – kopplingarna var redan lika i alla träd.";
       } catch (e) {
-        msg.className = "os-msg os-err";
-        msg.innerHTML = `${tcosEsc(e.message)}${e.log ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
+        msg.className = "os-msg " + (e.cancelled ? "" : "os-err");
+        msg.innerHTML = `${tcosEsc(e.message)}${e.log && !e.cancelled ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
       } finally { btns.forEach(b => b.disabled = false); }
     };
     q(".os-fromfile").onclick = () => { q(".os-file").value = ""; q(".os-file").click(); };
@@ -534,14 +558,23 @@ function openOrgSyncDialog() {
       try {
         const fr = await tcosRowsFromPpFile(f);
         msg.textContent = `${fr.name}: ${fr.total} aktiviteter, ${fr.coupled} med objekt från kopplingarna i 4D. Synkar till Organizer…`;
-        const r = await tcosRun({ rows: fr.rows, srcKey: "pp" });
+        const r = await tcosRun({ rows: fr.rows, srcKey: "pp", confirm: async lost => {
+          const tot = lost.reduce((a, g) => a + g.links, 0);
+          const rows = lost.slice(0, 15).map(g => `• ${g.name} – ${g.links} objekt`).join("\n") + (lost.length > 15 ? `\n… och ${lost.length - 15} till` : "");
+          msg.textContent = "Väntar på ditt svar…";
+          const ok = typeof uiConfirm === "function"
+            ? await uiConfirm(`${lost.length} aktiviteter med kopplade objekt försvinner ur Organizer\n\nDe finns inte (eller känns inte igen) i ${f.name}, så deras grupper tas bort tillsammans med ${tot} objektlänkar:\n\n${rows}\n\nFortsätta ändå? Avbryter du ändras ingenting i Organizer.`, { ok: "Importera ändå", danger: true })
+            : confirm(`${lost.length} aktiviteter med ${tot} objektlänkar försvinner ur Organizer:\n\n${rows}\n\nFortsätta ändå?`);
+          msg.textContent = ok ? "Synkar till Organizer…" : "";
+          return ok;
+        } });
         const errs = r.results.reduce((s, x) => s + x.errors, 0);
         msg.className = "os-msg " + (errs ? "os-warn" : "os-ok");
         msg.innerHTML = `${tcosEsc(fr.name)} skickad till Organizer – ${fr.total} aktiviteter, ${fr.coupled} med objekt. Planeringen i 4D-planering är orörd.${errs ? ` ${errs} grupper gick inte att spara.<details><summary>Detaljer</summary><pre>${tcosEsc(r.log.join("\n"))}</pre></details>` : ""}`;
         q(".os-last").innerHTML = tcosResultHtml(r);
       } catch (e) {
-        msg.className = "os-msg os-err";
-        msg.innerHTML = `${tcosEsc(e.message)}${e.log ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
+        msg.className = "os-msg " + (e.cancelled ? "" : "os-err");
+        msg.innerHTML = `${tcosEsc(e.message)}${e.log && !e.cancelled ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
       } finally { btns.forEach(b => b.disabled = false); }
     };
   }
@@ -558,4 +591,4 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
   const b2 = document.getElementById("btnOrgSyncPp");
   if (b2) b2.onclick = () => openOrgSyncDialog();
 });
-if (typeof module !== "undefined") module.exports = { tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile, tcosMergeLinks, tcOrganizerSyncLinks };
+if (typeof module !== "undefined") module.exports = { tcosLostGroups, tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile, tcosMergeLinks, tcOrganizerSyncLinks };
