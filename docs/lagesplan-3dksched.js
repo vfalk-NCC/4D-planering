@@ -444,7 +444,7 @@ async function l3ksOpen(c, file) {
   l3ksS.c = c;
   try {
     if (file) { l3Status("Läser tidplanen…"); l3ksS.data = await l3ksReadFile(file); l3ksS.dataPath = null; l3ksS.noise = null; }
-    else if (c.img && c.img.sched && c.img.sched.data) { l3Status("Hämtar tidplanen…"); l3ksS.data = await ghReadJSON(token, c.img.sched.data); l3ksS.dataPath = c.img.sched.data; l3ksS.noise = null; }
+    else if (c.img && c.img.sched && c.img.sched.data) { l3Status("Hämtar tidplanen…"); const got = await ghGetFile(token, c.img.sched.data); l3ksS.data = got && got.data; if (!l3ksS.data || !Array.isArray(l3ksS.data.rows)) throw new Error("den sparade tidplanen hittades inte – läs in Excel-filen igen"); l3ksS.dataPath = c.img.sched.data; l3ksS.noise = null; }
     else { l3ksPick(c); return; }
   } catch (e) { l3Status("Kunde inte läsa tidplanen: " + e.message, true); return; }
   l3Status("");
