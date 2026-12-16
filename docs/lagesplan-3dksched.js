@@ -15,7 +15,7 @@ const L3KS_PAL = ["#2f7bff", "#0f9d8a", "#e08a00", "#7c5cff", "#e0445a", "#0b8bd
 // Få färger i bakgrunden: varje färg blir ett lager i IFC-filen och ljusa nyanser nära vitt slås annars ihop med vitt.
 // Helger, rutnät och områdenas rader delar därför en ljus ton, och veckolinjerna en mellanton.
 const L3KS_INK = "#1b2a3d", L3KS_MUTE = "#5d6f86", L3KS_GRID = "#dfe6ef", L3KS_WEND = "#dfe6ef", L3KS_MID = "#aab6c6", L3KS_TODAY = "#e0244a";
-const L3KS_DEF = { noise: null, start: "week", from: "", weeks: 3, depth: 0, hideDone: true, cols: { id: false, start: true, finish: true, dur: false }, colorBy: "grp", title: "", textCm: 12, strip: "", skip: [] };
+const L3KS_DEF = { merge: true, layout: "list", ncol: 0, noise: null, start: "week", from: "", weeks: 3, depth: 0, hideDone: true, cols: { id: false, start: true, finish: true, dur: false }, colorBy: "grp", title: "", textCm: 12, strip: "", skip: [] };
 const L3KS_MON = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const l3ksDay = 864e5;
 
@@ -82,8 +82,8 @@ function l3ksParseRows(aoa) {
     const nm = String(row[col.name] == null ? "" : row[col.name]).trim();
     const ind = raw0.length - raw0.replace(/^[\s ]+/, "").length;
     const lvl = col.lvl != null && Number.isFinite(+row[col.lvl]) ? +row[col.lvl] : Math.floor(ind / 2);
-    if (s == null && f == null) {
-      // Grupprad (P6: bara första kolumnen ifylld).
+    if ((s == null && f == null) || (!nm && col.name !== first && raw0.trim())) {
+      // Grupprad (P6: bara första kolumnen ifylld – WBS-rader kan ha summadatum, men har aldrig aktivitetsnamn).
       const g = (nm && col.name !== first ? "" : nm) || raw0.trim();
       if (g) rows.push({ k: "g", lvl, n: g });
       continue;
@@ -115,14 +115,15 @@ const l3ksTok = s => String(s || "").split(/\s+[-–]\s+/).map(t => t.trim()).fi
 const l3ksKey = t => t.toLowerCase().replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/");
 /* Det som upprepar förälderns namn tas bort ord för ord (" - " skiljer delarna); "Ta bort ur namnen" tar bort valfria delar överallt. */
 function l3ksShort(name, parentName, strip) {
-  let t = l3ksTok(name);
-  const p = l3ksTok(parentName).map(l3ksKey);
-  const same = (a, b) => a === b || (a.length > 5 && b.startsWith(a + " ")) || (a.length > 5 && b.startsWith(a + "("));
+  // Brusorden tas bort först, så att jämförelsen med föräldern inte stannar på dem.
+  const t0 = l3ksTok(name), keep = t0.filter(x => !(strip || []).includes(l3ksKey(x)));
+  let t = keep.length ? keep : t0;
+  const p = l3ksTok(parentName).map(l3ksKey).filter(x => !(strip || []).includes(x));
+  const same = (a, b) => a === b || (a.length > 5 && (b.startsWith(a + " ") || b.startsWith(a + "(")));
   let i = 0; while (i < p.length && i < t.length - 1 && same(l3ksKey(t[i]), p[i])) i++;
-  // Även när föräldern stavas lite annorlunda (dubbla blanksteg, "Concrete Works"): ta bort de delar som finns i föräldern först i namnet.
-  if (i === 0 && p.length) { while (i < t.length - 1 && p.includes(l3ksKey(t[i]))) i++; }
+  // Även när föräldern stavas lite annorlunda: delar som finns någonstans i föräldern tas bort först i namnet.
+  while (i < t.length - 1 && p.some(q => same(l3ksKey(t[i]), q))) i++;
   t = t.slice(i);
-  if (strip && strip.length) { const t2 = t.filter(x => !strip.includes(l3ksKey(x))); if (t2.length) t = t2; }
   return t.join(" – ") || String(name || "");
 }
 /* Ord som bara är brus i namnen (t.ex. "Concrete works" mitt i nästan varje rad): delar som står i minst 4 namn och en femtedel av dem,
@@ -168,7 +169,9 @@ const l3ksDstr = t => { const d = new Date(t); return `${d.getDate()} ${L3KS_MON
 function l3ksRows(top, opt, t0, t1) {
   const skip = new Set(opt.skip || []);
   const today = new Date(); const tday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const actIn = a => a.f >= t0 && a.s <= t1 && !(opt.hideDone && a.done && a.f < tday);
+  // Exporten saknar faktiska datum (inga A-datum, inget % klart): det som enligt planen är avslutat räknas som klart, inte försenat.
+  const noAct = !l3ksHasAct(top), isDone = a => a.done || (noAct && a.f < tday);
+  const actIn = a => a.f >= t0 && a.s <= t1 && !(opt.hideDone && isDone(a) && a.f < tday);
   const span = g => { let s = Infinity, f = -Infinity, n = 0, dn = 0; const walk = x => x.kids.forEach(k => { if (k.k === "g") { if (!skip.has(k.path)) walk(k); } else if (actIn(k)) { s = Math.min(s, k.s); f = Math.max(f, k.f); n++; if (k.done) dn++; } }); walk(g); return n ? { s, f, n, done: dn === n } : null; };
   const out = [];
   const maxD = opt.depth > 0 ? opt.depth : 99;
@@ -182,12 +185,13 @@ function l3ksRows(top, opt, t0, t1) {
         const roll = k.depth >= maxD;
         out.push({ k: "g", d: k.depth, n: k.sn, s: sp.s, f: sp.f, col: c2, roll, cnt: sp.n, done: sp.done, path: k.path });
         if (!roll) walk(k, c2);
-      } else if (actIn(k)) out.push({ k: "a", d: k.depth, n: k.sn, id: k.id, s: k.s, f: k.f, dur: k.dur, done: k.done, col });
+      } else if (actIn(k)) out.push({ k: "a", d: k.depth, n: k.sn, id: k.id, s: k.s, f: k.f, dur: k.dur, done: isDone(k), col });
     });
   };
   walk(top, L3KS_PAL[0]);
   return out;
 }
+function l3ksHasAct(top) { if (top._act != null) return top._act; let a = false; const w = g => g.kids.forEach(k => { if (k.k === "g") w(k); else if (k.done || k.act) a = true; }); w(top); return (top._act = a); }
 /* Hur många rader varje detaljnivå ger – för "Auto": den djupaste nivån som får plats på ungefär 40 rader. */
 function l3ksAutoDepth(top, opt, t0, t1) {
   let best = 1;
@@ -210,6 +214,7 @@ function l3ksRender(data, opt0) {
   const t0 = l3ksFrom(opt), days = Math.max(7, Math.round(opt.weeks * 7)), t1 = t0 + (days - 1) * l3ksDay;
   const depth = opt.depth > 0 ? opt.depth : l3ksAutoDepth(top, opt, t0, t1);
   const rows = l3ksRows(top, { ...opt, depth }, t0, t1);
+  if (opt.layout === "list") return l3ksList(data, opt, rows, { top, t0, t1, days, depth });
   const W = L3KS_W, font = (w, px) => `${w} ${px}px ${IFC_CT.font}`;
   const m = document.createElement("canvas").getContext("2d");
   const tw = (s, px, w = 400) => { m.font = font(w, px); return m.measureText(s).width; };
@@ -217,7 +222,7 @@ function l3ksRender(data, opt0) {
   const nameW = px => Math.max(tw("Aktivitet", px, 700), ...rows.map(r => tw(r.n, px, r.k === "g" && !r.roll ? 700 : 400) + (r.d - 1) * px * 1.1)) + px * 2.1;
   const idW = px => cols.id ? Math.max(tw("ID", px, 700), ...rows.map(r => tw(r.id || "", px))) + px * 1.2 : 0;
   const durW = px => cols.dur ? Math.max(tw("Tid", px, 700), ...rows.map(r => tw(r.dur || "", px))) + px * 1.2 : 0;
-  const fixedW = px => px * 1.2 * 2 + idW(px) + Math.min(nameW(px), W * 0.46) + (cols.start ? dateW(px) : 0) + (cols.finish ? dateW(px) : 0) + durW(px);
+  const fixedW = px => px * 1.2 * 2 + idW(px) + Math.min(nameW(px), W * 0.34) + (cols.start ? dateW(px) : 0) + (cols.finish ? dateW(px) : 0) + durW(px);
   // Textstorleken: så stor som bredden tillåter. En dag behöver minst ~1,5 radhöjd för sitt datum; långa perioder visar bara veckor.
   const perDay = days <= 28 ? 1.55 : days <= 56 ? 0.5 : 0.25;
   let f = 64;
@@ -239,7 +244,7 @@ function l3ksRender(data, opt0) {
   };
   const R = (x, y, w, h, col, r = 0) => { g.fillStyle = col; if (!r) { g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); return; } g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
   // Kolumner
-  const x0 = pad, xId = x0, xName = xId + idW(f), wName = Math.min(nameW(f), W * 0.46), xS = xName + wName, xF = xS + (cols.start ? dateW(f) : 0), xD = xF + (cols.finish ? dateW(f) : 0), xT = xD + durW(f) + f * 0.4;
+  const x0 = pad, xId = x0, xName = xId + idW(f), wName = Math.min(nameW(f), W * 0.34), xS = xName + wName, xF = xS + (cols.start ? dateW(f) : 0), xD = xF + (cols.finish ? dateW(f) : 0), xT = xD + durW(f) + f * 0.4;
   const tlW = W - pad - xT, dW = tlW / days, X = t => xT + ((t - t0) / l3ksDay) * dW;
   const yH = titleH, yR = titleH + hdrH, line = Math.max(3, Math.round(f * 0.07));
   // Rubrik
@@ -314,6 +319,124 @@ function l3ksRender(data, opt0) {
   return { src: cs, base: cb, text, w: W, h: cb.height, kind: "doc", f, rows: rows.length, depth, autoDepth: opt.depth > 0 ? 0 : depth, t0, t1, top, days, groups: l3ksGroups(top, opt, t0, t1) };
 }
 
+/* ---- Listläget (Victor 2026-12-16: "vi måste komprimera mer, kanske radbryt om det ser bra ut. Behöver vi verkligen gantten och all text?") ----
+   Ingen tidsaxel: per område en rubrik, under den aktiviteterna med datumintervall, en statusprick och namnet radbrutet. Raderna fördelas
+   på 1–3 spalter så att bilden blir ungefär liggande A-format, och texten blir stor eftersom inga datumkolumner eller staplar tar plats. */
+const L3KS_ST = [["pagar", "#0f9d8a", "Pågår"], ["kommande", "#2f7bff", "Kommande"], ["sen", "#e0445a", "Försenad"], ["klar", "#9aa8b9", "Klar"]];
+const l3ksRange = (s, f) => { const a = new Date(s), b = new Date(f); if (s === f) return l3ksDstr(s); return a.getMonth() === b.getMonth() ? `${a.getDate()}–${l3ksDstr(f)}` : `${l3ksDstr(s)} – ${l3ksDstr(f)}`; };
+function l3ksList(data, opt, rows0, X) {
+  let rows = rows0;
+  const W = L3KS_W, font = (w, px) => `${w} ${px}px ${IFC_CT.font}`;
+  const m = document.createElement("canvas").getContext("2d");
+  const tw = (s, px, w = 400) => { m.font = font(w, px); return m.measureText(s).width; };
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const st = r => r.done ? "klar" : r.s <= today && r.f >= today ? "pagar" : r.f < today ? "sen" : "kommande";
+  const wrap = (s, px, w, maxW, maxL = 3) => {
+    const words = String(s).split(/\s+/).filter(Boolean), out = []; let cur = "";
+    words.forEach(wd => { const t = cur ? cur + " " + wd : wd; if (tw(t, px, w) <= maxW || !cur) cur = t; else { out.push(cur); cur = wd; } });
+    if (cur) out.push(cur);
+    if (out.length > maxL) { const keep = out.slice(0, maxL); let last = keep[maxL - 1] + " " + out.slice(maxL).join(" "); while (last.length > 1 && tw(last + "…", px, w) > maxW) last = last.slice(0, -1); keep[maxL - 1] = last.replace(/[\s–-]+$/, "") + "…"; return keep; }
+    return out;
+  };
+  // Steg på en rad: en grupp vars rader bara är aktiviteter (Armering, Form, Gjutning, Härdning) blir en rad med gruppens datum och stegen efter varandra.
+  if (opt.merge) {
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.k === "g" && !r.roll && r.d >= 2) {
+        let j = i + 1; const kids = [];
+        while (j < rows.length && rows[j].d > r.d) { kids.push(rows[j]); j++; }
+        if (kids.length >= 1 && kids.every(k => k.k === "a" && k.d === r.d + 1)) {
+          const a = Math.min(...kids.map(k => k.s)), b = Math.max(...kids.map(k => k.f));
+          const cur = kids.find(k => !k.done && k.s <= today && k.f >= today);
+          out.push({ k: "a", d: r.d, n: r.n, s: a, f: b, done: kids.every(k => k.done), col: r.col, steps: kids, cur });
+          i = j - 1; continue;
+        }
+      }
+      out.push(r);
+    }
+    rows = out;
+  }
+  const used = new Set(rows.filter(r => r.k === "a" || r.roll).map(st));
+  const build = ncol => {
+    const pad = Math.round(W * 0.018), gap = Math.round(W * 0.03), colW = (W - pad * 2 - gap * (ncol - 1)) / ncol;
+    const f = Math.round(Math.min(64, colW / 26)), lh = Math.round(f * 1.28), dateW = Math.max(...rows.map(r => r.k === "a" || r.roll ? tw(l3ksRange(Math.max(r.s, X.t0 - 9 * l3ksDay), r.f), f * 0.86) : 0), tw("30 dec", f * 0.86)) + f * 0.9;
+    // Poster: höjd och innehåll (koordinater relativt postens överkant och spaltens vänsterkant)
+    const items = rows.map(r => {
+      const ind = Math.max(0, r.d - 2) * f * 0.9;
+      if (r.k === "g" && !r.roll) {
+        if (r.d === 1) { const px = Math.round(f * 1.12), L = wrap(r.n, px, 700, colW - f * 1.4, 2); return { r, head: 1, px, L, h: Math.round(L.length * px * 1.25 + f * 0.75), gapT: f * 0.55 }; }
+        const L = wrap(r.n, f, 700, colW - ind - f * 0.2, 2); return { r, sub: 1, L, ind, h: L.length * lh + Math.round(f * 0.3), gapT: f * 0.3 };
+      }
+      if (r.steps) {
+        const L = wrap(r.n, f, 700, colW - ind - dateW - f * 1.3, 2), sp = Math.round(f * 0.84);
+        // Stegens gemensamma början (t.ex. "742 Sikthall – Stödmur Linje I/10-12 –" på alla) tas bort.
+        const tk = r.steps.map(k => l3ksTok(k.n.replace(/ – /g, " - "))); let cp = 0;
+        while (tk.every(t => t.length > cp + 1 && l3ksKey(t[cp]) === l3ksKey(tk[0][cp]))) cp++;
+        const S2 = wrap(tk.map(t => t.slice(cp).join(" – ")).join("  ·  "), sp, 400, colW - ind - dateW - f * 1.3, 3);
+        return { r, L, S2, sp, ind, h: L.length * lh + S2.length * Math.round(sp * 1.25) + Math.round(f * 0.4), gapT: f * 0.15 };
+      }
+      const L = wrap(r.n, f, 400, colW - ind - dateW - f * 1.3); return { r, L, ind, h: L.length * lh + Math.round(f * 0.32), gapT: 0 };
+    });
+    // Spalter: fyll till ungefär lika höjd, och bryt hellre före en rubrik än mitt i en grupp.
+    const total = items.reduce((a, it) => a + it.h + it.gapT, 0), target = total / ncol;
+    const colsA = [[]]; let hcur = 0;
+    items.forEach((it, i) => {
+      const nextHead = it.head || it.sub;
+      if (colsA.length < ncol && colsA[colsA.length - 1].length && hcur + it.h > target * (nextHead ? 0.9 : 1.08)) { colsA.push([]); hcur = 0; }
+      colsA[colsA.length - 1].push(it); hcur += it.h + (colsA[colsA.length - 1].length > 1 ? it.gapT : 0);
+    });
+    const titleH = Math.round(f * 2.6), footH = Math.round(f * 1.9);
+    // En spalt som börjar mitt i ett område får områdets rubrik igen ("forts.").
+    colsA.forEach((c, ci) => { if (!ci || c[0].head) return; let j = items.indexOf(c[0]); while (j > 0 && !items[j].head) j--; if (items[j] && items[j].head) { const h0 = items[j]; const L2 = wrap(h0.r.n + " (forts.)", h0.px, 700, colW - f * 1.4, 2); c.unshift({ ...h0, L: L2, h: Math.round(L2.length * h0.px * 1.25 + f * 0.75) }); } });
+    const colH = colsA.map(c => c.reduce((a, it, k) => a + it.h + (k ? it.gapT : 0), 0));
+    const H = titleH + Math.max(...colH) + footH + pad + Math.round(f * 0.8);
+    return { ncol, pad, gap, colW, f, lh, dateW, colsA, titleH, footH, H };
+  };
+  let L = null;
+  if (opt.ncol > 0) L = build(opt.ncol);
+  else for (let n = 1; n <= 3; n++) { const b2 = build(n); if (!L || Math.abs(b2.H / W - 0.62) < Math.abs(L.H / W - 0.62)) L = b2; }
+  const { pad, gap, colW, f, lh, dateW, colsA, titleH, footH, H } = L;
+  const mk = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = Math.max(200, Math.round(H)); const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, cv.height); return [cv, g]; };
+  const [cb, g] = mk(), text = [];
+  const T = (s, x, y, px, col, w = 400, align = "l") => { s = String(s || ""); if (!s) return; const ww = tw(s, px, w); text.push({ s, x: +(align === "r" ? x - ww : x).toFixed(1), y: +y.toFixed(1), h: px, w: +ww.toFixed(1), c: col, ...(w >= 600 ? { b: 1 } : {}) }); };
+  const R = (x, y, w, h, col, r = 0) => { g.fillStyle = col; g.beginPath(); if (r) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fill(); };
+  const line = Math.max(3, Math.round(f * 0.07));
+  // Rubrik och periodens datum
+  const title = String(opt.title || "").trim() || `Tidplan v.${l3ksWeek(X.t0)}${X.days > 7 ? "–" + l3ksWeek(X.t1) : ""}`;
+  T(title, pad, titleH * 0.62, Math.round(f * 1.5), L3KS_INK, 700);
+  T(`${l3ksDstr(X.t0)} – ${l3ksDstr(X.t1)} · idag ${l3ksDstr(today)}`, W - pad, titleH * 0.62, Math.round(f * 0.85), L3KS_MUTE, 400, "r");
+  R(pad, titleH - line, W - pad * 2, line, L3KS_INK);
+  colsA.forEach((col, ci) => {
+    const x0 = pad + ci * (colW + gap); let y = titleH + f * 0.35;
+    if (ci) R(x0 - gap / 2 - line / 2, titleH + f * 0.4, line, H - titleH - footH - f * 0.6, L3KS_GRID);
+    col.forEach((it, k) => {
+      if (k) y += it.gapT;
+      const r = it.r;
+      if (it.head) {
+        R(x0, y, colW, it.h - f * 0.2, L3KS_WEND, f * 0.25); if (opt.colorBy !== "status") R(x0, y, Math.round(f * 0.28), it.h - f * 0.2, opt.colorBy === "one" ? L3KS_PAL[0] : r.col);
+        it.L.forEach((t, i) => T(t, x0 + f * 0.75, y + f * 0.3 + (i + 1) * it.px * 1.12, it.px, L3KS_INK, 700));
+      } else if (it.sub) {
+        it.L.forEach((t, i) => T(t, x0 + it.ind, y + f * 0.15 + i * lh + f * 0.98, f, L3KS_INK, 700));
+      } else {
+        const s2 = st(r), c2 = (L3KS_ST.find(x => x[0] === s2) || L3KS_ST[1])[1], base = y + f * 0.15 + f * 0.98;
+        T(l3ksRange(Math.max(r.s, X.t0 - 9 * l3ksDay), r.f), x0 + it.ind, base, Math.round(f * 0.86), s2 === "sen" ? "#c81e3f" : L3KS_MUTE, s2 === "pagar" ? 700 : 400);
+        g.fillStyle = c2; g.beginPath(); g.arc(x0 + it.ind + dateW - f * 0.15, base - f * 0.34, f * 0.27, 0, Math.PI * 2); g.fill();
+        it.L.forEach((t, i) => T(t, x0 + it.ind + dateW + f * 0.45, base + i * lh, f, r.done ? L3KS_MUTE : L3KS_INK, r.steps ? 700 : 400));
+        if (it.S2) it.S2.forEach((t, i) => T(t, x0 + it.ind + dateW + f * 0.45, base + (it.L.length - 1) * lh + (i + 1) * Math.round(it.sp * 1.25) + f * 0.05, it.sp, L3KS_MUTE, 400));
+      }
+      y += it.h;
+    });
+  });
+  // Teckenförklaring
+  const fy = H - pad - footH * 0.35; let fx = pad;
+  R(pad, H - pad - footH, W - pad * 2, line, L3KS_GRID);
+  L3KS_ST.filter(x => used.has(x[0])).forEach(([, c2, lab]) => { g.fillStyle = c2; g.beginPath(); g.arc(fx + f * 0.3, fy - f * 0.3, f * 0.27, 0, Math.PI * 2); g.fill(); T(lab, fx + f * 0.8, fy, Math.round(f * 0.85), L3KS_MUTE); fx += f * 0.8 + tw(lab, Math.round(f * 0.85)) + f * 1.4; });
+  const [cs, gs] = mk(); gs.drawImage(cb, 0, 0);
+  text.forEach(t => { gs.font = font(t.b ? 700 : 400, t.h); gs.fillStyle = t.c; gs.fillText(t.s, t.x, t.y); });
+  return { src: cs, base: cb, text, w: W, h: cb.height, kind: "doc", f, rows: rows.length, depth: X.depth, t0: X.t0, t1: X.t1, top: X.top, days: X.days, ncol: L.ncol, groups: l3ksGroups(X.top, opt, X.t0, X.t1) };
+}
+
 /* ---- Dialogen ------------------------------------------------------------------------------------------------------ */
 const l3ksS = { data: null, opt: null, c: null, el: null, R: null, tm: 0 };
 /* Öppnar dialogen för kommentaren c. file = en Excel/CSV att läsa in; annars ritas den sparade tidplanen om. */
@@ -354,6 +477,11 @@ function l3ksUi() {
           <div class="l3ks-r"><label>Veckor</label>${seg("weeks", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [6, "6"], [8, "8"], [12, "12"]])}</div>
           <label class="l3ks-ck"><input type="checkbox" data-o="hideDone" ${o.hideDone ? "checked" : ""} /> Dölj det som redan är klart</label>
         </section>
+        <section><h4>${l3ksIco("sliders")}Utseende</h4>
+          <div class="l3ks-r"><label>Form</label>${seg("layout", [["list", "Lista"], ["gantt", "Gantt"]])}</div>
+          <div class="l3ks-r" ${o.layout === "list" ? "" : "hidden"}><label>Spalter</label>${seg("ncol", [[0, "Auto"], [1, "1"], [2, "2"], [3, "3"]])}</div>
+          <label class="l3ks-ck" ${o.layout === "list" ? "" : "hidden"} title="En grupp som bara består av steg (armering, form, gjutning, härdning) blir en rad med stegen efter varandra"><input type="checkbox" data-o="merge" ${o.merge ? "checked" : ""} /> Stegen på en rad</label>
+        </section>
         <section><h4>${l3ksIco("layers")}Detaljnivå</h4>
           <div class="l3ks-r">${seg("depth", [[0, "Auto"], [1, "Område"], [2, "2"], [3, "3"], [4, "4"], [9, "Allt"]])}</div>
           <p class="l3ks-n" data-n="depth"></p>
@@ -361,8 +489,8 @@ function l3ksUi() {
         </section>
         <section><h4>${l3ksIco("type")}Innehåll</h4>
           <div class="l3ks-r"><label>Rubrik</label><input type="text" data-o="title" value="${esc(o.title || "")}" placeholder="Tidplan v.51–53" /></div>
-          <div class="l3ks-r"><label>Kolumner</label><div class="l3ks-chips">${[["id", "ID"], ["start", "Start"], ["finish", "Slut"], ["dur", "Tid"]].map(([k, l]) => `<label class="${o.cols[k] ? "on" : ""}"><input type="checkbox" data-col="${k}" ${o.cols[k] ? "checked" : ""} />${l}</label>`).join("")}</div></div>
-          <div class="l3ks-r"><label>Färg</label>${seg("colorBy", [["grp", "Område"], ["status", "Status"], ["one", "En färg"]])}</div>
+          <div class="l3ks-r" ${o.layout === "list" ? "hidden" : ""}><label>Kolumner</label><div class="l3ks-chips">${[["id", "ID"], ["start", "Start"], ["finish", "Slut"], ["dur", "Tid"]].map(([k, l]) => `<label class="${o.cols[k] ? "on" : ""}"><input type="checkbox" data-col="${k}" ${o.cols[k] ? "checked" : ""} />${l}</label>`).join("")}</div></div>
+          <div class="l3ks-r"><label>${o.layout === "list" ? "Område" : "Färg"}</label>${seg("colorBy", [["grp", "Område"], ["status", "Status"], ["one", "En färg"]])}</div>
           <div class="l3ks-r"><label title="Delar av namnen som ska bort överallt. Förslagen är ord som står mitt i många namn; klicka för att behålla dem.">Ta bort</label><input type="text" data-o="strip" value="${esc(o.strip || "")}" placeholder="Egna ord, skilj med komma" /></div>
           ${noise.length ? `<div class="l3ks-chips l3ks-noise">${noise.map(x => `<label class="${noiseOn.includes(x.k) ? "on" : ""}" title="Står i ${x.n} namn"><input type="checkbox" data-nz="${esc(x.k)}" ${noiseOn.includes(x.k) ? "checked" : ""} />${esc(x.t)}</label>`).join("")}</div>` : ""}
         </section>
