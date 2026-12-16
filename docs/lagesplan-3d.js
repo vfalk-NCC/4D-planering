@@ -929,11 +929,15 @@ function l3PlacementGroup(p) {
     const a = lib.model, mesh = a && typeof placeMeshCache !== "undefined" ? placeMeshCache.get(a.id) : null;
     const k = placeScale(p);
     if (mesh) {
+      // Inbyggd kran (place-kranar.js): överdelen (s: 1) i en egen grupp som vrids kring svängaxeln (p.slew).
+      const slewG = lib.kran ? new THREE.Group() : null;
+      if (slewG) { slewG.userData.kranSlew = true; slewG.rotation.z = placeKranSlew(p) * Math.PI / 180; grp.add(slewG); }
       mesh.parts.forEach(pt => {
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(pt.p.map(v => v / 1000 * k), 3));
         g.setIndex(pt.i); g.computeVertexNormals();
-        add(g, pt.c, pt.t || 0);
+        const m = add(g, pt.c, pt.t || 0);
+        if (slewG && pt.s) slewG.add(m);
       });
     } else if (a && a.bbox) {
       // Geometrin är inte hämtad än (modellen placerades nu): lådan visas tills den kommit, sedan ritas alla om.
@@ -1536,6 +1540,7 @@ function l3RenderSide(liveOnly) {
     <div class="v3-grid">${f("x", "X")}${f("y", "Y")}${f("zAbs", "Z underkant", "0.01", placeBaseZ(p))}${f("dz", "Över ytan")}${lib.fence ? "" : f("rot", "Vridning", "1", p.rot, "°")}</div>
     <div class="v3-sub v3-ztop" title="Modellens koordinater: SWEREF 99 20 15 och modellens höjdsystem">${l3ZText(p)}</div>
     ${lib.fence ? "" : `<div class="v3-handles"><span>Handtag</span><button type="button" data-v3mode="translate" title="Pilar för att flytta (W)">↔ Flytta</button><button type="button" data-v3mode="rotate" title="Ring för att vrida (E)">⟳ Vrid</button></div>`}
+    ${typeof l3kranHtml === "function" ? l3kranHtml(p) : ""}
     ${lib.crew && typeof crewSideHtml === "function" ? crewSideHtml(p) : ""}${lib.smart && typeof smartSideHtml === "function" ? smartSideHtml(p) : ""}
     ${typeof detSideHtml === "function" ? detSideHtml(p) : ""}
     ${typeof l3edSideHtml === "function" ? l3edSideHtml(p) : ""}
@@ -1589,6 +1594,7 @@ function l3RenderSide(liveOnly) {
   });
   if (typeof l3edSideBind === "function") l3edSideBind(side, p);
   if (typeof l3reachBind === "function") l3reachBind(side, p);
+  if (typeof l3kranBind === "function") l3kranBind(side, p);
   if (typeof l3poseBind === "function") l3poseBind(side, p);
   if (typeof l3glowSideBind === "function") l3glowSideBind(side, p);
   if (typeof detSideBind === "function") detSideBind(side, p, () => { side.dataset.id = ""; l3RenderSide(); });

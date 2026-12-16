@@ -32,6 +32,7 @@ function placeLib(type) {
   if (String(type || "").startsWith("sm:") && typeof smartLib === "function") return smartLib(type);
   if (String(type || "").startsWith("model:")) {
     const a = typeof placeAssetOf === "function" ? placeAssetOf(type.slice(6)) : null;
+    if (a && a.builtin) return { group: "Kranar", label: a.name, color: "#f59e0b", model: a, isModel: true, kran: a };   // inbyggd kran (place-kranar.js)
     return { group: "Egna modeller", label: a ? a.name : "Modell (saknas)", color: "#64748b", model: a || null, isModel: true };
   }
   return null;
@@ -501,8 +502,12 @@ function buildPlacementsIfc(projName, only) {
       return el;
     };
     const el = mk("body", p.name || lib.label, "");
-    const props = [["Typ", lib.isModel ? "Egen modell" : lib.label], ["Namn", p.name || ""]];
-    if (lib.isModel) {
+    const props = [["Typ", lib.kran ? "Kran" : lib.isModel ? "Egen modell" : lib.label], ["Namn", p.name || ""]];
+    if (lib.kran) {   // inbyggd kran (place-kranar.js): kranens data och överdelens vridning
+      const a = lib.kran;
+      props.push(["Kran", a.family], ["Arbetsläge", a.state], ["Källa", a.ifc + ".ifc"], ...a.info, ["Vridning grader", Number(p.rot) || 0], ["Överdelens vridning grader", placeKranSlew(p)]);
+      p = { ...p, H: a.bbox.max[2] - a.bbox.min[2] };
+    } else if (lib.isModel) {
       const a = lib.model, b = a.bbox, k = placeScale(p);
       props.push(["Modell", a.name || ""], ["Källa", a.source || ""], ["Upphov", a.author || ""], ["Licens", a.license || ""], ["Länk", a.url || ""],
         ["Skala", k], ["Vridning grader", Number(p.rot) || 0], ["Bredd m", placeR3((b.max[0] - b.min[0]) * k)], ["Djup m", placeR3((b.max[1] - b.min[1]) * k)]);
@@ -714,6 +719,7 @@ function renderPlacePanel() {
   const act = placeActive();
   const esc = typeof escapeHtml === "function" ? escapeHtml : s => String(s);
   const assets = typeof placeAssets !== "undefined" ? placeAssets : [];
+  if (typeof PLACE_KRANAR !== "undefined" && PLACE_KRANAR.length) groups["Kranar"] = PLACE_KRANAR.map(a => [`model:${a.id}`, { label: a.name, color: "#f59e0b", title: `${a.title} · ${a.info.map(r => r.join(" ")).join(" · ")}` }]);
   groups["Egna modeller"] = assets.map(a => [`model:${a.id}`, { label: a.name, color: a.kind === "ifc" ? "#0e7490" : "#64748b", title: [a.kind === "ifc" ? "IFC-fil" : "3D-modell", a.author ? `av ${a.author}` : "", a.license || ""].filter(Boolean).join(" · ") }]);
   const lib = Object.entries(groups).map(([g, list]) => `<div class="place-group"><span class="place-gl">${g}</span>${list.map(([k, l]) =>
     `<button type="button" data-place-type="${esc(k)}" class="${placeMode && placeMode.type === k ? "active" : ""}" ${l.title ? `title="${esc(l.title)}"` : ""}><i style="background:${l.color}"></i>${esc(l.label)}</button>`).join("")}${g === "Egna modeller" ? `<button type="button" id="placeOpenBrowser" class="place-add">+ Hämta modell</button>` : ""}</div>`).join("");

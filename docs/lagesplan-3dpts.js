@@ -113,6 +113,7 @@ function l3xyzFly(g) {
 /* ---- Objekt på punkterna ---------------------------------------------------------------------------- */
 function l3xyzLibOptions() {
   const out = []; if (typeof PLACE_LIB !== "undefined") Object.entries(PLACE_LIB).forEach(([k, l]) => { if (l && !l.hidden && !l.fence && !l.path) out.push([k, `${l.group || "Objekt"} – ${l.label}`]); });
+  if (typeof PLACE_KRANAR !== "undefined") PLACE_KRANAR.forEach(a => out.push(["model:" + a.id, `Kranar – ${a.name}`]));
   if (typeof placeAssets !== "undefined") placeAssets.forEach(a => out.push(["model:" + a.id, `Egna modeller – ${a.name || a.id}`]));
   return out;
 }

@@ -36,7 +36,7 @@ async function placeAssetsLoad(opts = {}) {
   try { placeAssets = (await ghReadJSON(settings.githubToken, pmAssetsPath(), opts.fresh ? { fresh: true } : undefined)) || []; }
   catch (e) { placeAssets = []; console.warn("Kunde inte läsa plan_models.json", e); }
 }
-function placeAssetOf(id) { return placeAssets.find(a => a.id === id) || null; }
+function placeAssetOf(id) { return placeAssets.find(a => a.id === id) || (typeof placeKranById !== "undefined" && placeKranById.get(id)) || null; }   // + inbyggda kranar (place-kranar.js)
 function placeMeshReady(id) { return placeMeshCache.has(id); }
 function sfToken() { try { return localStorage.getItem(SF_TOKEN_KEY) || ""; } catch (e) { return ""; } }
 function sfSetToken(t) { try { if (t) localStorage.setItem(SF_TOKEN_KEY, t); else localStorage.removeItem(SF_TOKEN_KEY); } catch (e) {} }
@@ -484,6 +484,13 @@ const pmOutlineBusy = new Set();
 async function placeEnsureOutline(a) {
   if (!a || pmOutlineBusy.has(a.id) || a._meshFailed) return;
   if (a.kind === "ifc" ? a.meshPath && a.outline : a.outline) return;
+  if (a.builtin) {   // inbyggd kran: konturen räknas i webbläsaren, inget sparas
+    pmOutlineBusy.add(a.id);
+    try { const mesh = await placeKranMesh(a); a.outline = pmOutline(mesh, a.bbox); placeRedraw(); if (typeof l3RebuildAsset === "function") l3RebuildAsset(a.id); }
+    catch (e) { a._meshFailed = true; console.warn("Kranens geometri", e); }
+    finally { pmOutlineBusy.delete(a.id); }
+    return;
+  }
   pmOutlineBusy.add(a.id);
   try {
     let mesh = placeMeshCache.get(a.id), extra = {};
@@ -631,10 +638,11 @@ function placeModelMeshes(doc, p, o) {
   if (!mesh) return [];
   const k = placeScale(p), t = (Number(p.rot) || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
   const z = (Number(p.z) || 0) + (Number(p.dz) || 0);
+  const slew = a.builtin && typeof placeKranSlew === "function" ? placeKranSlew(p) : 0;   // kranens överdel (place-kranar.js)
   return mesh.parts.filter(pt => pt.i.length >= 3).map(pt => {
-    const pts = [];
-    for (let i = 0; i < pt.p.length; i += 3) {
-      const lx = pt.p[i] / 1000 * k, ly = pt.p[i + 1] / 1000 * k, lz = pt.p[i + 2] / 1000 * k;
+    const pts = [], PP = slew && pt.s ? placeKranPartPts(pt, slew) : pt.p;
+    for (let i = 0; i < PP.length; i += 3) {
+      const lx = PP[i] / 1000 * k, ly = PP[i + 1] / 1000 * k, lz = PP[i + 2] / 1000 * k;
       pts.push(`(${ifcNum(p.x + lx * c - ly * s - o[0])},${ifcNum(p.y + lx * s + ly * c - o[1])},${ifcNum(z + lz - o[2])})`);
     }
     const faces = [];
@@ -650,6 +658,7 @@ async function pmReadJsonPath(path) {
   try { return (await fetch(url)).json(); } finally { URL.revokeObjectURL(url); }
 }
 async function pmReadAssetFile(a) {
+  if (a.builtin) return placeKranMesh(a);
   const url = await ghReadBinaryUrl(settings.githubToken, a.path);
   try { const r = await fetch(url); return a.kind === "ifc" ? r.text() : r.json(); }
   finally { URL.revokeObjectURL(url); }
@@ -660,6 +669,7 @@ async function placeModelsPrepare() {
   for (const id of ids) {
     const a = placeAssetOf(id);
     if (!a || placeMeshCache.has(id) || (a.kind === "ifc" && !a.meshPath)) continue;
+    if (a.builtin) { try { await placeKranMesh(a); } catch (e) { setPlaceStatus(`Kunde inte läsa kranen "${a.name}": ${e.message}`, true); } continue; }
     try { placeMeshCache.set(id, a.kind === "ifc" ? await pmReadJsonPath(a.meshPath) : await pmReadAssetFile(a)); }
     catch (e) { setPlaceStatus(`Kunde inte läsa modellen "${a.name}": ${e.message}`, true); }
   }
@@ -671,6 +681,7 @@ function placeMeshEnsure(id) {
   if (placeMeshCache.has(id)) return Promise.resolve(placeMeshCache.get(id));
   const a = placeAssetOf(id);
   if (!a || (a.kind === "ifc" && !a.meshPath)) return Promise.resolve(null);
+  if (a.builtin) return placeKranMesh(a).catch(e => { setPlaceStatus(`Kunde inte läsa kranen "${a.name}": ${e.message}`, true); return null; });
   if (!placeMeshLoading.has(id)) placeMeshLoading.set(id, (async () => {
     try { const m = a.kind === "ifc" ? await pmReadJsonPath(a.meshPath) : await pmReadAssetFile(a); placeMeshCache.set(id, m); return m; }
     catch (e) { setPlaceStatus(`Kunde inte läsa modellen "${a.name}": ${e.message}`, true); return null; }
