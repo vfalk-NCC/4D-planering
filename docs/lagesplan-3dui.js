@@ -50,12 +50,29 @@ function l3UiTip(b) {
 }
 function l3UiTips() { if (l3ui) l3ui.bar.querySelectorAll("button[title], .v3-seg button[title]").forEach(l3UiTip); }
 
+/* Ikon efter knappens text – fungerar för alla högerklicksmenyer (objekt, mått, snitt, IFC) utan att varje meny behöver ändras. */
+const L3UI_CTX_ICO = [[/^ta bort|^radera/, "trash"], [/^dölj/, "eyeoff"], [/^visa uppgifter|^egenskaper|^info/, "help"], [/^visa|^tänd/, "eye"], [/^kommentar/, "message"],
+  [/^exportera|^skicka|^till tc/, "upload"], [/^flytta|^dra/, "move"], [/^vrid|^rotera/, "rotcw"], [/^rikta/, "setsquare"], [/^duplicera/, "files"], [/^kopiera/, "copy"],
+  [/^lås upp/, "unlock"], [/^lås/, "lock"], [/^ställ på/, "download"], [/^sammanfoga|^slå ihop/, "layers"], [/^klistra/, "clipboard"], [/snitt|^klipp/, "scissors"],
+  [/^vänd/, "swap"], [/^zooma|^rama|^fokus|^gå till/, "target"], [/^välj|^markera/, "filter"], [/^mät|^avstånd/, "ruler"], [/färg/, "palette"],
+  [/^ändra|^byt namn|^redigera|^anteckning/, "pencil"], [/^uppifrån|^vy/, "map"], [/^återställ|^ångra/, "undo"], [/^uppdatera|^ladda om/, "refresh"], [/^sök/, "search"], [/^ny |^lägg till/, "plus"]];
+function l3UiCtxIcons(cx) {
+  if (typeof uiIcon !== "function") return;
+  cx.querySelectorAll(":scope > button").forEach(b => {
+    if (b.querySelector(".ui-ic, svg")) return;
+    const t = (b.textContent || "").trim().toLowerCase(), hit = L3UI_CTX_ICO.find(([re]) => re.test(t));
+    b.insertAdjacentHTML("afterbegin", hit ? uiIcon(hit[1], "v3-ctx-ic") : '<i class="v3-ctx-ic"></i>');
+  });
+}
 function l3UiInit(box) {
   setTimeout(() => l3UiPressSync(box), 0);
   if (l3ui) return;
   const bar = box.querySelector(".v3-bar"), canvas = box.querySelector("#v3Canvas");
   l3ui = { box, bar, canvas, drag: null, radial: null };
   box.classList.add("v3-nordic");
+  // Högerklicksmenyn får linjeikoner (Victor 2026-12-16: "fixa till menyerna"); menyn byggs av flera filer, så ikonerna sätts när den ändras.
+  const cx = box.querySelector("#v3Ctx");
+  if (cx && typeof MutationObserver === "function") new MutationObserver(() => l3UiCtxIcons(cx)).observe(cx, { childList: true });
   const mk = (tag, id, cls, html) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   // Lås och layout i raden, före Sök-kommando
   const launch = bar.querySelector("#v3LaunchBtn");

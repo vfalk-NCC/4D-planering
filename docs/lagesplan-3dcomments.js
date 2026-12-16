@@ -67,7 +67,7 @@ function l3kDraw() {
     const el = document.createElement("button");
     el.type = "button"; el.className = "v3-cpin" + (c.done ? " done" : "") + (l3k.open && l3k.open.id === c.id ? " on" : "");
     el.innerHTML = `<span>${l3k.list.indexOf(c) + 1}</span>`;
-    el.style.background = `linear-gradient(135deg, ${l3kLight(l3kCol(c))}, ${l3kCol(c)})`;
+    el.style.background = l3kCol(c);
     el.title = `${c.target && c.target.name ? c.target.name + ": " : ""}${c.text}`.slice(0, 200);
     el.onclick = e => { e.stopPropagation(); l3kOpen(c); };
     el.onpointerdown = e => e.stopPropagation();
@@ -204,10 +204,17 @@ async function l3kImgSrc(file) {
   } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
 }
 async function l3kImgSet(c, file) {
-  if (!file || !(/^image\//.test(file.type) || /\.(pdf|svg)$/i.test(file.name || "") || file.type === "application/pdf")) { l3Status("Välj en bild (PNG, JPG), en PDF eller en SVG.", true); return; }
+  // Excel/CSV = en tidplan: öppnas i verktyget som ritar om den för skylten (lagesplan-3dksched.js).
+  if (file && /\.(xlsx|xlsm|xls|csv)$/i.test(file.name || "") && typeof l3ksOpen === "function") { l3ksOpen(c, file); return; }
+  if (!file || !(/^image\//.test(file.type) || /\.(pdf|svg)$/i.test(file.name || "") || file.type === "application/pdf")) { l3Status("Välj en bild (PNG, JPG), en PDF, en SVG eller en tidplan i Excel.", true); return; }
   let S;
   try { l3Status("Läser in…"); S = await l3kImgSrc(file); } catch (e) { l3Status("Kunde inte läsa filen: " + e.message, true); return; }
   if (!S) return;
+  if (await l3kImgApply(c, S)) l3Status(`${S.kind === "doc" ? "Sidan" : "Bilden"} ligger på skylten och följer med i IFC-exporten${c.img.text ? ` – ${c.img.text.length} textrader blir vektortext` : ""}.`);
+}
+/* Lägger en färdig bild på skylten: S = { src, w, h, kind?, base?, text? } (base + text = bilden utan text och texten som vektortext).
+   extra läggs till i c.img (t.ex. sched för en omritad tidplan). Ger true när bilden är sparad. */
+async function l3kImgApply(c, S, extra) {
   // Dokument (få platta färger) får behålla upp till 3200 px, foton högst 1600 px.
   const kind = S.kind || l3kImgKindOf(S.src, S.w, S.h), max = kind === "doc" ? 3200 : 1600;
   const s = Math.min(1, max / Math.max(S.w, S.h)), cv = document.createElement("canvas");
@@ -217,7 +224,7 @@ async function l3kImgSet(c, file) {
   const path = `projects/${encodeURIComponent(projectId)}/comment_images/${c.id}_${Date.now()}.png`;
   l3Status("Laddar upp bilden…");
   try { await ghUploadBinary(token, path, blob, "3D: bild i kommentar"); }
-  catch (e) { l3Status("Kunde inte spara bilden: " + e.message, true); return; }
+  catch (e) { l3Status("Kunde inte spara bilden: " + e.message, true); return false; }
   const local = URL.createObjectURL(blob); L3K_IMG.set(path, { img: null, p: null });
   const e = L3K_IMG.get(path); e.p = new Promise(ok => { const im = new Image(); im.onload = () => { e.img = im; ok(im); }; im.src = local; });
   await e.p;
@@ -230,10 +237,11 @@ async function l3kImgSet(c, file) {
       const bl = URL.createObjectURL(bb); L3K_IMG.set(bpath, { img: null, p: null });
       const eb = L3K_IMG.get(bpath); eb.p = new Promise(ok => { const im = new Image(); im.onload = () => { eb.img = im; ok(im); }; im.src = bl; }); await eb.p;
       c.img.base = bpath; c.img.text = S.text;
-    } catch (er) { console.warn("PDF utan text", er); }
+    } catch (er) { console.warn("Bild utan text", er); }
   }
+  if (extra) Object.assign(c.img, extra);
   l3kOpen(c); l3kDraw(); await l3kWrite(c);
-  l3Status(`${S.kind === "doc" ? "Sidan" : "Bilden"} ligger på skylten och följer med i IFC-exporten${c.img.text ? ` – ${c.img.text.length} textrader blir vektortext` : ""}.`);
+  return true;
 }
 /* Dokument eller foto? Ett dokument (tidplan, ritning, skärmbild av Excel) har nästan bara några få platta färger. */
 function l3kImgKindOf(src, w, h) {
@@ -632,25 +640,33 @@ function l3kPlace() {
 }
 
 /* ---- Popupen ------------------------------------------------------------------------------------- */
+/* Färgrutorna (kommentarens färg) – i redigeringen och under Färg. */
+const l3kColsHtml = c => `${L3K_COLORS.map(col => `<button type="button" data-kcol="${col}" class="${(c.color || L3K_COLORS[0]) === col ? "on" : ""}" style="background:${col}" title="${col}"></button>`).join("")}<label class="v3-cpop-own" title="Egen färg"><input type="color" data-kcolin value="${escHtml(c.color || L3K_COLORS[0])}" />${uiIcon("plus")}</label>`;
 function l3kOpen(c, edit) {
   l3k.open = c; l3k.editMode = !!edit && c !== l3k.draft;
   let pop = document.getElementById("v3CPop");
   if (!pop) { pop = document.createElement("div"); pop.id = "v3CPop"; pop.className = "v3-cpop"; l3.renderer.domElement.parentElement.appendChild(pop); pop.onpointerdown = e => e.stopPropagation(); pop.onclick = e => e.stopPropagation(); pop.onkeydown = e => e.stopPropagation(); }
   const esc = escHtml, isNew = c === l3k.draft, t = c.target || {};
   const kindLbl = { place: "Etablering", ifc: "IFC-objekt", item: "Planerat objekt", point: "" }[t.kind] || "";
-  pop.innerHTML = `<div class="v3-cpop-h"><i style="background:linear-gradient(135deg, ${l3kLight(l3kCol(c))}, ${l3kCol(c)})"></i><div><b title="${esc(t.name || "")}">${esc(t.name || "Kommentar")}</b><em>${esc([kindLbl, t.model].filter(Boolean).join(" · "))}</em></div><button type="button" class="v3-x" data-k="close" title="Stäng (Esc)">✕</button></div>
-    <div class="v3-cpop-cols" title="Kommentarens färg">${L3K_COLORS.map(col => `<button type="button" data-kcol="${col}" class="${(c.color || L3K_COLORS[0]) === col ? "on" : ""}" style="background:${col}" title="${col}"></button>`).join("")}<label class="v3-cpop-own" title="Egen färg"><input type="color" data-kcolin value="${esc(c.color || L3K_COLORS[0])}" />＋</label></div>
-    ${isNew || edit ? `<div class="v3-cpop-meta">${esc(l3kMe())} · ${esc(l3kDate(c.at))}</div>
+  const I = n => uiIcon(n), col = l3kCol(c), nr = l3k.list.indexOf(c) + 1, stv = l3kStatus(c);
+  const ini = n => String(n || "?").split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join("") || "?";
+  const msg = (by, at, text, cls) => `<div class="v3-cmsg ${cls}"><span class="v3-cav">${esc(ini(by))}</span><div><div class="v3-cpop-meta"><b>${esc(by || "Okänd")}</b>${esc(l3kDate(at))}</div><p>${esc(text).replace(/\n/g, "<br>")}</p></div></div>`;
+  // Omgjord 2026-12-16 (Victor: "kommentarsmenyn saknar ikoner och ser allmänt basic och barnslig ut"): samma formspråk som resten av 3D-vyn –
+  // ljus glasruta, raka linjeikoner, verktygsrad i rubriken, status som segment och svaret med skicka-knapp.
+  pop.innerHTML = `<div class="v3-cpop-h"><span class="v3-cpop-badge" style="--kc:${col}">${isNew ? I("message") : nr}</span><div class="v3-cpop-t"><b title="${esc(t.name || "")}">${esc(t.name || (isNew ? "Ny kommentar" : "Kommentar"))}</b><em>${esc([kindLbl, t.model].filter(Boolean).join(" · ") || (isNew ? "Punkt i 3D" : l3kDate(c.at)))}</em></div>
+      <div class="v3-cpop-tb">${isNew || edit ? "" : `<button type="button" data-k="edit" title="Ändra texten och läget">${I("pencil")}</button><button type="button" data-k="dup" title="Duplicera: klicka sedan där kopian ska sitta">${I("copy")}</button><button type="button" data-k="moveto" title="Flytta till ett annat objekt eller en annan plats">${I("move")}</button><button type="button" class="bad" data-k="del" title="Ta bort kommentaren">${I("trash")}</button><i></i>`}<button type="button" data-k="close" title="Stäng (Esc)">${I("x")}</button></div></div>
+    ${isNew || edit ? `<div class="v3-cpop-cols" title="Kommentarens färg">${l3kColsHtml(c)}</div>
+      <div class="v3-cpop-meta solo"><b>${esc(l3kMe())}</b>${esc(l3kDate(c.at))}</div>
       <textarea id="v3CText" rows="4" placeholder="Skriv en kommentar…">${esc(c.text || "")}</textarea>
-      <div class="v3-cpop-f"><button type="button" data-k="cancel">Avbryt</button><button type="button" class="pri" data-k="save">Spara</button></div>`
-    : `<div class="v3-cpop-body">
-        <div class="v3-cmsg ${c.done ? "done" : ""}"><div class="v3-cpop-meta">${esc(c.by || "")} · ${esc(l3kDate(c.at))}${c.done ? " · <b>klar</b>" : ""}</div><p>${esc(c.text).replace(/\n/g, "<br>")}</p></div>
-        ${(c.replies || []).map(r => `<div class="v3-cmsg reply"><div class="v3-cpop-meta">${esc(r.by || "")} · ${esc(l3kDate(r.at))}</div><p>${esc(r.text).replace(/\n/g, "<br>")}</p></div>`).join("")}
+      <div class="v3-cpop-f"><span class="v3-cpop-k">Ctrl+Enter sparar</span><button type="button" data-k="cancel">Avbryt</button><button type="button" class="pri" data-k="save">${I("check")}Spara</button></div>`
+    : `<div class="v3-cpop-st" role="radiogroup" aria-label="Status">${Object.entries(L3K_STATUS).map(([k, v]) => `<button type="button" data-kst="${k}" class="s-${k} ${stv === k ? "on" : ""}" role="radio" aria-checked="${stv === k}"><i></i>${v}</button>`).join("")}</div>
+      <div class="v3-cpop-body">
+        ${msg(c.by, c.at, c.text, c.done ? "done" : "")}
+        ${(c.replies || []).map(r => msg(r.by, r.at, r.text, "reply")).join("")}
       </div>
-      ${l3kCardUi(c)}
-      <div class="v3-cpop-mv"><button type="button" data-k="dup" title="En kopia med samma text, skylt och stolpe – klicka sedan där den ska sitta">Duplicera</button><button type="button" data-k="moveto" title="Klicka sedan på objektet eller platsen där kommentaren ska sitta – den följer med det nya objektet">Flytta till…</button></div>
-      <textarea id="v3CReply" rows="2" placeholder="Svara…"></textarea>
-      <div class="v3-cpop-f"><button type="button" class="bad" data-k="del" title="Ta bort kommentaren">${L3_ICO.trash}</button><button type="button" data-k="edit" title="Ändra texten och läget (handtagen för att flytta kommentaren visas)">${L3_ICO.edit}</button><button type="button" data-k="done">${c.done ? "Öppna igen" : "Klar ✓"}</button><button type="button" class="pri" data-k="reply">Svara</button></div>`}`;
+      <div class="v3-cpop-rp"><textarea id="v3CReply" rows="1" placeholder="Svara…"></textarea><button type="button" class="pri" data-k="reply" title="Skicka svaret (Ctrl+Enter)">${I("send")}</button></div>
+      <details class="v3-csec" ${l3k.colOpen ? "open" : ""} data-sec="col"><summary>${I("palette")}<span>Färg</span><em><i class="sw" style="background:${col}"></i></em>${I("chevR")}</summary><div class="v3-cpop-cols">${l3kColsHtml(c)}</div></details>
+      ${l3kCardUi(c)}`}`;
   pop.classList.remove("hidden");
   const on = (k, fn) => { const b = pop.querySelector(`[data-k="${k}"]`); if (b) b.onclick = fn; };
   on("close", l3kClose); on("cancel", l3kClose);
@@ -673,7 +689,8 @@ function l3kOpen(c, edit) {
     c.replies = [...(c.replies || []), { by: l3kMe(), at: new Date().toISOString(), text: v }];
     l3kOpen(c); await l3kWrite(c);
   });
-  on("done", async () => { c.done = !c.done; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
+  pop.querySelectorAll("[data-kst]").forEach(b => { b.onclick = async () => { const v = b.dataset.kst; if (v === l3kStatus(c)) return; c.done = v === "klar"; c.card = c.card || {}; if (v === "pagar") c.card.pagar = true; else delete c.card.pagar; if (!Object.keys(c.card).length) delete c.card; l3kOpen(c); l3kDraw(); await l3kWrite(c); }; });
+  const cs = pop.querySelector('[data-sec="col"]'); if (cs) cs.ontoggle = () => { l3k.colOpen = cs.open; };
   on("edit", () => l3kOpen(c, true));
   on("dup", () => l3kPickStart(c, true));
   on("moveto", () => l3kPickStart(c, false));
@@ -686,6 +703,7 @@ function l3kOpen(c, edit) {
   const ta = pop.querySelector("#v3CText");
   if (ta) { ta.focus(); ta.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) pop.querySelector('[data-k="save"]').click(); if (e.key === "Escape") l3kClose(); }; }
   const rp = pop.querySelector("#v3CReply");
+  if (rp) rp.oninput = () => { rp.style.height = "auto"; rp.style.height = Math.min(120, rp.scrollHeight) + "px"; };
   if (rp) rp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) pop.querySelector('[data-k="reply"]').click(); if (e.key === "Escape") l3kClose(); };
   l3kDraw();
 }
@@ -699,21 +717,25 @@ function l3kCardUi(c) {
   const labIn = k => `<input type="text" class="lab" data-cl="${k}" value="${esc(lab[k] != null ? lab[k] : "")}" placeholder="${esc(L3K_LAB[k])}" title="Etikett (t.ex. Entreprenör i stället för Av)" />`;
   const row = (name, inner, ck = "") => `<div class="v3-ccard-r"><span class="ck">${ck}</span><label>${name}</label>${inner}</div>`;
   const glob = Number(l3Prefs().kTextH) || L3K_TH;
-  return `<details class="v3-ccard" ${l3k.cardOpen ? "open" : ""}><summary>Skylt</summary>
-    ${row("Utseende", `<select data-clook><option value="skylt" ${look === "skylt" ? "selected" : ""}>Skylt</option><option value="bubbla" ${look === "bubbla" ? "selected" : ""}>Pratbubbla</option></select>`)}
+  const I = n => uiIcon(n), sub = (ic, t) => `<div class="v3-ccard-sh">${I(ic)}${t}</div>`, sc = c.img && c.img.sched;
+  return `<details class="v3-csec v3-ccard" ${l3k.cardOpen ? "open" : ""}><summary>${I("tag")}<span>Skylt</span><em>${look === "bubbla" ? "Pratbubbla" : "Skylt"}${c.img ? " · bild" : ""}</em>${I("chevR")}</summary>
+    ${sub("sliders", "Utseende")}
+    ${row("Form", `<select data-clook><option value="skylt" ${look === "skylt" ? "selected" : ""}>Skylt</option><option value="bubbla" ${look === "bubbla" ? "selected" : ""}>Pratbubbla</option></select>`)}
     ${row("Texthöjd", `<input type="text" inputmode="decimal" data-cf="th" value="${esc(o.th || "")}" placeholder="${String(glob).replace(".", ",")} m" title="Rubrikens höjd i meter. Resten av skylten skalas med. Tomt = samma som alla (${String(glob).replace(".", ",")} m)." /><button type="button" data-k="thall" title="Använd den här texthöjden på alla skyltar som inte har en egen">Alla</button>`)}
-    ${row("Status", `<select data-cstat>${Object.entries(L3K_STATUS).map(([k, v]) => `<option value="${k}" ${stv === k ? "selected" : ""}>${v}</option>`).join("")}</select>`, chk("status", !h.status))}
+    ${row("Status", `<span class="v3-ccard-n">${L3K_STATUS[stv]} – visas som chip</span>`, chk("status", !h.status))}
+    ${row("Nummer", `<span class="v3-ccard-n">Ring med kommentarens nummer</span>`, `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
+    ${sub("type", "Innehåll")}
     ${row("Rubrik", txt("title", d.title), chk(null, true, "Rubriken visas alltid"))}
     ${row("Text", txt("body", d.body || "Resten av texten"), chk("body", !h.body))}
     ${["by", "date", "obj"].map(k => `<div class="v3-ccard-r"><span class="ck">${chk(k, !h[k])}</span>${labIn(k)}${txt(k, d[k])}</div>`).join("")}
     <div class="v3-ccard-r"><span class="ck">${chk("extra", !h.extra)}</span><input type="text" class="lab" data-cf="extraL" value="${esc(o.extraL || "")}" placeholder="Etikett" title="Etikett för den egna raden (får vara tom)" />${txt("extra", "Valfri text")}</div>
-    ${row("Bild", `<button type="button" data-k="imgpick" title="En bild, PDF eller SVG längst ner på skylten, t.ex. tidplanen. PDF och SVG blir skarpast. Du kan också klistra in en skärmbild med Ctrl+V när rutan är öppen.">${c.img ? "Byt bild…" : "Välj bild…"}</button>${c.img ? `<button type="button" data-k="imgdel" title="Ta bort bilden från skylten">Ta bort</button>` : ""}<input type="file" accept="image/*,.pdf,.svg,application/pdf,image/svg+xml" data-cimg hidden />`, c.img ? chk("img", !h.img) : "")}
-    ${c.img ? row("Bildbredd", `<input type="text" inputmode="decimal" data-cf="imgW" value="${esc(o.imgW || "")}" placeholder="auto (m)" title="Bildens bredd i meter vid texthöjden ${String(L3K_TH).replace(".", ",")} m" />`) : ""}
-    ${c.img ? row("Bild i IFC", `<select data-cikind title="Dokument: få färger och skarp text (tidplan, ritning, PDF). Foto: fler färger och mindre brus (skärmbild av 3D, foto).">${[["", "Auto"], ["doc", "Dokument"], ["photo", "Foto"]].map(([v, l]) => `<option value="${v}" ${(c.img.kind || "") === v ? "selected" : ""}>${l}${v === "" && l3kImg(c) ? ` (${l3kImgKind({ img: {} }, l3kImg(c)) === "photo" ? "foto" : "dokument"})` : ""}</option>`).join("")}</select><select data-cires title="Upplösning: högre ger skarpare text men större fil. Max behövs för en tät tidplan.">${L3K_RES.map(([v, l]) => `<option value="${v}" ${(l3kImgRes()) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
-    ${row("Svar", "", chk("svar", !h.svar))}
-    ${row("Nummer", "", `<input type="checkbox" data-cnr ${o.showNr ? "checked" : ""} title="Ring med kommentarens nummer" />`)}
-    ${l3kBent(c) ? row("Stolpe", `<span class="v3-ccard-n">${((n2) => n2 === 0 ? "Sned stolpe" : n2 === 1 ? "1 brytpunkt" : n2 + " brytpunkter")(l3kPole(c).length - 1)}</span><button type="button" data-k="cardstraight" title="Ta bort brytpunkterna: skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
-    <div class="v3-ccard-f"><span>Tomt fält = standard. Stolpen: + lägger till en brytpunkt, dra i punkternas pilar, dubbelklick tar bort.</span><button type="button" data-k="cardreset">Återställ</button></div></details>`;
+    ${row("Svar", `<span class="v3-ccard-n">Antal svar</span>`, chk("svar", !h.svar))}
+    ${sub("image", "Bild")}
+    <div class="v3-ccard-img">${c.img ? `<span class="ck">${chk("img", !h.img)}</span>` : ""}<button type="button" data-k="imgpick" title="En bild, PDF eller SVG längst ner på skylten. Du kan också klistra in en skärmbild med Ctrl+V när rutan är öppen.">${I("upload")}${c.img ? "Byt bild" : "Bild eller PDF"}</button><button type="button" data-k="sched" title="${sc ? "Rita om tidplanen (t.ex. för en ny vecka) eller ändra urvalet" : "Läs in en tidplan från Excel (P6, Powerproject) och rita om den för skylten: bara perioden som gäller, korta namn och stor text"}">${I("calendar")}${sc ? "Ändra tidplan" : "Tidplan från Excel"}</button>${c.img ? `<button type="button" class="ic bad" data-k="imgdel" title="Ta bort bilden från skylten">${I("trash")}</button>` : ""}<input type="file" accept="image/*,.pdf,.svg,.xlsx,.xls,.csv,application/pdf,image/svg+xml" data-cimg hidden /></div>
+    ${c.img ? row("Bredd", `<input type="text" inputmode="decimal" data-cf="imgW" value="${esc(o.imgW || "")}" placeholder="auto (m)" title="Bildens bredd i meter vid texthöjden ${String(L3K_TH).replace(".", ",")} m" />`) : ""}
+    ${c.img ? row("I IFC", `<select data-cikind title="Dokument: få färger och skarp text (tidplan, ritning, PDF). Foto: fler färger och mindre brus (skärmbild av 3D, foto).">${[["", "Auto"], ["doc", "Dokument"], ["photo", "Foto"]].map(([v, l]) => `<option value="${v}" ${(c.img.kind || "") === v ? "selected" : ""}>${l}${v === "" && l3kImg(c) ? ` (${l3kImgKind({ img: {} }, l3kImg(c)) === "photo" ? "foto" : "dokument"})` : ""}</option>`).join("")}</select><select data-cires title="Upplösning: högre ger skarpare text men större fil. Max behövs för en tät tidplan.">${L3K_RES.map(([v, l]) => `<option value="${v}" ${(l3kImgRes()) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
+    ${l3kBent(c) ? sub("route", "Stolpe") + row("Brytpunkter", `<span class="v3-ccard-n">${((n2) => n2 === 0 ? "Sned stolpe" : n2 === 1 ? "1 brytpunkt" : n2 + " st")(l3kPole(c).length - 1)}</span><button type="button" data-k="cardstraight" title="Ta bort brytpunkterna: skylten rakt ovanför punkten igen">Rak stolpe</button>`) : ""}
+    <div class="v3-ccard-f"><span>Tomt fält = standard. Stolpen: + lägger till en brytpunkt, dubbelklick tar bort.</span><button type="button" data-k="cardreset" title="Återställ skylten till standard">${I("undo")}Återställ</button></div></details>`;
 }
 function l3kCardWire(pop, c) {
   const det = pop.querySelector(".v3-ccard"); if (!det) return;
@@ -741,6 +763,7 @@ function l3kCardWire(pop, c) {
   const fi = det.querySelector("[data-cimg]");
   on("imgpick", () => fi && fi.click());
   if (fi) fi.onchange = () => { if (fi.files && fi.files[0]) l3kImgSet(c, fi.files[0]); };
+  on("sched", () => { if (typeof l3ksOpen === "function") l3ksOpen(c); });
   on("imgdel", async () => { delete c.img; l3kOpen(c); l3kDraw(); await l3kWrite(c); });
   const im2 = det.querySelector("[data-cikind]"); if (im2) im2.onchange = async () => { if (im2.value) c.img.kind = im2.value; else delete c.img.kind; if (c !== l3k.draft) await l3kWrite(c); };
   const ir = det.querySelector("[data-cires]"); if (ir) ir.onchange = () => l3SetPref("kImgRes", Number(ir.value));
@@ -1032,9 +1055,9 @@ function l3kRenderTab() {
     <div class="v3-kc-list">${list.length ? list.map(({ c, nr }) => `<div class="v3-kc ${typeof l3aOn !== "function" || l3aOn(c) ? "" : "off"} ${c.done ? "done" : ""} ${l3k.open && l3k.open.id === c.id ? "on" : ""} ${l3kUi.sel.has(c.id) ? "sel" : ""}">
         <label class="v3-kc-col" title="Byt färg"><input type="color" data-kccol="${esc(c.id)}" value="${esc(c.color || L3K_COLORS[0])}" /><i style="background:${l3kCol(c)}">${nr}</i></label>
         <button type="button" class="v3-kc-b" data-kcgo="${esc(c.id)}" title="Klick: zooma till kommentaren · Ctrl+klick: välj flera · Skift+klick: välj flera i rad"><b>${esc(String(c.text).slice(0, 160))}</b><em>${c.folder && typeof l3aFolderName === "function" && l3aFolderName(c.folder) ? `<span class="v3-fchip">${esc(l3aFolderName(c.folder))}</span>` : ""}${esc([c.target && c.target.name, c.by, new Date(c.at).toLocaleDateString("sv-SE", { day: "numeric", month: "short" }), (c.replies || []).length ? `${c.replies.length} svar` : ""].filter(Boolean).join(" · "))}</em></button>
-        <button type="button" class="v3-ic" data-kcdone="${esc(c.id)}" title="${c.done ? "Öppna igen" : "Markera som klar"}">${c.done ? "↺" : "✓"}</button>
-        <button type="button" class="v3-ic" data-kcdup="${esc(c.id)}" title="Duplicera: klicka sedan där kopian ska sitta">⧉</button>
-        <button type="button" class="v3-ic" data-kcmove="${esc(c.id)}" title="Flytta kommentaren: dra punkten (flytta på ytan) och skylten (höjd) i 3D">${L3K_MOVE}</button>
+        <button type="button" class="v3-ic" data-kcdone="${esc(c.id)}" title="${c.done ? "Öppna igen" : "Markera som klar"}">${uiIcon(c.done ? "undo" : "check")}</button>
+        <button type="button" class="v3-ic" data-kcdup="${esc(c.id)}" title="Duplicera: klicka sedan där kopian ska sitta">${uiIcon("copy")}</button>
+        <button type="button" class="v3-ic" data-kcmove="${esc(c.id)}" title="Flytta kommentaren: dra punkten (flytta på ytan) och skylten (höjd) i 3D">${uiIcon("move")}</button>
         <button type="button" class="v3-ic" data-kcdel="${esc(c.id)}" title="Ta bort">${I.trash}</button>
       </div>`).join("") : `<div class="v3-pal-hint">${l3k.list.length ? "Ingen kommentar matchar." : "Inga kommentarer än. Högerklicka på ett objekt i 3D → Kommentar här…"}</div>`}</div>
     ${l3k.list.length ? `<div class="v3-grp-acts"><select id="v3KLook" title="Hur kommentarerna ser ut i IFC-filen"><option value="skylt" ${(l3Prefs().kIfcLook || "skylt") === "skylt" ? "selected" : ""}>Skylt</option><option value="bubbla" ${l3Prefs().kIfcLook === "bubbla" ? "selected" : ""}>Pratbubbla</option></select><button type="button" id="v3KIfcSel" ${nSel ? "" : "disabled"} title="De markerade kommentarerna (Ctrl+klick / Skift+klick i listan) som 3D-skyltar i en ny IFC-fil i Trimble Connect">${I.upload} Exportera markerade${nSel ? ` (${nSel})` : ""}</button>${nSel ? `<button type="button" id="v3KSelClr" title="Avmarkera alla">Avmarkera</button>` : ""}<button type="button" id="v3KIfc" title="Alla kommentarer som syns i listan som riktiga 3D-skyltar (skylt, stolpe, 3D-text och egenskaper) i en ny IFC-fil i Trimble Connect – vända mot vyn du har nu">${I.upload} Exportera alla som 3D-skyltar</button></div>` : ""}
