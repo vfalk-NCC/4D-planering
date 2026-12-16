@@ -98,5 +98,40 @@ const items = [
   // Samma grupp-id som när 4D-planeringen (group_id G1) synkas → omsynk flyttar i stället för att dubblera.
   const viaPlan = S.tcosBuildNodes([{ ...items[0], groupId: 'G1' }], { which: { plan: true } }).plan.find(n => n.links.length);
   assert.strictEqual(fb.plan.find(n => n.name.includes('Nytt namn')).id, viaPlan.id);
+  // Kopplingar mellan träden: koppla i ett träd → alla träd; ta bort i ett → borta i alla; filen skriver inte över.
+  {
+    const db3 = { trees: [{ id: 'T1', name: 'Mina', type: 'tc-org' }], nodes: { T1: [] } };
+    let nt = 1;
+    const f3 = async (url, o = {}) => {
+      const m = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null; let r;
+      if (m === 'GET' && /forests\/P1\/trees\?/.test(url)) return json({ items: db3.trees.map(t => ({ ...t })) });
+      if (m === 'GET' && /forests\/[^/]+\/trees\?/.test(url)) return json({}, 404);
+      if (m === 'GET' && /\/policy$/.test(url)) return json({}, 404);
+      if (m === 'POST' && /forests\/P1\/trees$/.test(url)) { const t = { id: 'Z' + nt++, ...body }; db3.trees.push(t); db3.nodes[t.id] = []; return json(t, 201); }
+      if (m === 'GET' && (r = url.match(/trees\/(\w+)\/nodes\?/))) return json({ items: db3.nodes[r[1]].map(n => ({ ...n, links: [...(n.links || [])] })) });
+      if (m === 'POST' && (r = url.match(/trees\/(\w+)\/changeset$/))) { const list = db3.nodes[r[1]]; body.nodes.forEach(c => { const i = list.findIndex(n => n.id === c.id); if (c.deleted) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) Object.assign(list[i], c); else list.push({ links: [], ...c }); }); return json({ status: 'Done', errorCount: 0 }); }
+      if (m === 'PATCH' && (r = url.match(/trees\/(\w+)\/nodes\/([^/?]+)$/))) { const n = db3.nodes[r[1]].find(x => x.id === decodeURIComponent(r[2])); if (body.add) n.links = [...new Set([...n.links, ...body.add])]; if (body.remove) n.links = n.links.filter(l => !body.remove.includes(l)); return json(n); }
+      return json({}, 404);
+    };
+    const P = { id: 'P1' };
+    const one = [items[0], items[1]]; // en aktivitet, två objekt, 14–23 dec
+    const s1 = await S.tcOrganizerSyncPlan('t', P, { items: one, srcKey: 'pp', srcName: 'Powerproject' }, f3);
+    const leavesOf = () => Object.values(db3.nodes).flat().filter(n => String(n.id).startsWith('nsv4d-') && n.links.some(l => l.startsWith('frn:')));
+    assert.strictEqual(leavesOf().length, 5, 'plan + 2 veckor + månad + status');
+    // Victor kopplar G(7) i veckoträdet och lägger något på en mapp.
+    const wk = db3.nodes[s1.results[1].id].find(n => n.links.length); wk.links.push('frn:entity:' + G(7));
+    const folder = db3.nodes[s1.results[0].id].find(n => n.name === 'PRODUKTION'); folder.links = ['egen'];
+    const s2 = await S.tcOrganizerSyncLinks('t', P, s1.linkState, f3);
+    assert.strictEqual(s2.changed, 4);
+    assert.ok(leavesOf().every(n => n.links.includes('frn:entity:' + G(7))), 'G7 i alla träd');
+    // Tar bort G(1) i statusträdet.
+    const st = db3.nodes[s1.results[3].id].find(n => n.links.length); st.links = st.links.filter(l => !l.includes(G(1)));
+    const s3 = await S.tcOrganizerSyncLinks('t', P, s2.linkState, f3);
+    assert.ok(leavesOf().every(n => !n.links.some(l => l.includes(G(1)))), 'G1 borta i alla');
+    // Ny fil: G7 kvar, G1 kommer inte tillbaka, mappens egna länk kvar.
+    await S.tcOrganizerSyncPlan('t', P, { items: one, srcKey: 'pp', srcName: 'Powerproject', linkState: s3.linkState }, f3);
+    assert.ok(leavesOf().filter(n => n.id.startsWith('nsv4d-')).every(n => n.links.includes('frn:entity:' + G(7)) && !n.links.some(l => l.includes(G(1)))));
+    assert.deepStrictEqual(db3.nodes[s1.results[0].id].find(n => n.name === 'PRODUKTION').links, ['egen']);
+  }
   console.log('OK test_tc_organizer_sync');
 })().catch(e => { console.error(e); process.exit(1); });

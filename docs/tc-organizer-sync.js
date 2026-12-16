@@ -108,7 +108,7 @@ function tcosBuildNodes(items, opts = {}) {
       let name = parentPath ? `${parentPath}/${seg}` : seg;
       for (let n = 2; used.has(name.toLowerCase()) && used.get(name.toLowerCase()) !== id; n++) name = (parentPath ? `${parentPath}/` : "") + `${seg} (${n})`;
       used.set(name.toLowerCase(), id);
-      nodes.set(id, { id, name, links: guids.map(g => "frn:entity:" + encodeURIComponent(g)) });
+      nodes.set(id, { id, name, links: guids.map(g => "frn:entity:" + encodeURIComponent(g)), ...(act ? { ak: act.key } : {}) });
     };
     return { nodes, folder, leaf };
   };
@@ -134,7 +134,8 @@ function tcosBuildNodes(items, opts = {}) {
     });
     out.plan = [...t.nodes.values()];
   }
-  const coupled = acts.filter(a => a.guids.length);
+  // "Kopplade" = objekt från 4D, eller objekt som Victor kopplat i Organizer (opts.linked: aktiviteter med länkar sedan förra synken).
+  const coupled = acts.filter(a => a.guids.length || (opts.linked && opts.linked.has(a.key)));
   if (which.week) {
     const t = mkTree("week");
     coupled.filter(a => a.start).sort((x, y) => String(x.start).localeCompare(String(y.start))).forEach(a => {
@@ -258,22 +259,63 @@ async function tcosEnsureTree(ctx, kind) {
 }
 
 /* Skriver grupperna i ett träd: upsert av alla, borttagning av synkens egna som inte längre finns. */
-async function tcosSyncTree(ctx, kind, nodes) {
+/* Trädets befintliga grupper, med länkarna (även utlagda länklistor, linksUrl). */
+async function tcosReadNodes(ctx, tree) {
   const { base, H, forest, log, fetchFn } = ctx;
-  const { tree, created } = await tcosEnsureTree(ctx, kind);
   const tUrl = `${base}forests/${encodeURIComponent(forest)}/trees/${encodeURIComponent(tree.id)}`;
-  let existing = [];
-  if (!created) {
-    try { existing = (await tcOrgPaged(`${tUrl}/nodes?top=500&nolinks`, H, fetchFn)).filter(n => !n.deleted); }
-    catch (e) { log.push(`Trädet ${tree.name}: grupperna gick inte att läsa (${e.status || e.message}).`); }
+  let nodes = [];
+  try { nodes = (await tcOrgPaged(`${tUrl}/nodes?top=500`, { Authorization: H.Authorization }, fetchFn)).filter(n => !n.deleted); }
+  catch (e) { log.push(`Trädet ${tree.name}: grupperna gick inte att läsa (${e.status || e.message}).`); const x = new Error(`Trädet "${tree.name}" gick inte att läsa – inget ändrades.`); x.log = log; throw x; }
+  for (const n of nodes) {
+    if (Array.isArray(n.links) || !n.linksUrl || !String(n.id).startsWith(TCOS_PREFIX)) continue;
+    try { let r = await fetchFn(n.linksUrl); if (r.status === 401 || r.status === 403) r = await fetchFn(n.linksUrl, { headers: { Authorization: H.Authorization } }); const d = r.ok ? await r.json() : null; n.links = Array.isArray(d) ? d : (d && (d.links || d.items)) || []; }
+    catch (e) { n.links = null; } // okänt: rörs inte
   }
+  return nodes;
+}
+
+/* Kopplingarna synkas mellan träden (Victor 2026-12-16: "så att jag inte behöver koppla samma aktivitet fyra gånger").
+   En aktivitet finns som grupp i flera träd (tidplan, vecka, månad, status). Det som lagts till i NÅGON av dem
+   sedan förra synken läggs in i alla, och det som tagits bort ur någon tas bort ur alla. state = förra synkens
+   läge per aktivitet: { k, l: [länkar], x: [bortplockade], n: [grupp-id], t: [träd-id] }. existing = Map(grupp-id → grupp med links).
+   Svar: Map(aktivitet → slutliga länkar). fourD = Map(aktivitet → länkar från kopplingarna i 4D). */
+function tcosMergeLinks(keysToIds, existing, state, fourD) {
+  const prev = new Map((state || []).map(x => [x.k, x]));
+  const out = new Map(), sups = new Map();
+  keysToIds.forEach((ids, key) => {
+    const pe = prev.get(key), prevL = new Set(pe ? pe.l || [] : []), prevIds = new Set(pe ? pe.n || [] : []);
+    const added = new Set(), removed = new Set();
+    new Set([...ids, ...prevIds]).forEach(id => {
+      const n = existing.get(id);
+      if (!n || !Array.isArray(n.links)) return;
+      const L = new Set(n.links);
+      if (pe && prevIds.has(id)) { L.forEach(l => { if (!prevL.has(l)) added.add(l); }); prevL.forEach(l => { if (!L.has(l)) removed.add(l); }); }
+      else L.forEach(l => added.add(l)); // första gången: allt som finns räknas
+    });
+    // Bortplockat i Organizer kommer inte tillbaka från 4D-kopplingarna vid nästa fil (x = bortplockade).
+    const sup = new Set(pe ? pe.x || [] : []);
+    removed.forEach(l => sup.add(l)); added.forEach(l => sup.delete(l));
+    const fin = new Set([...prevL, ...added, ...[...(fourD && fourD.get(key) || [])].filter(l => !sup.has(l))]);
+    removed.forEach(l => { if (!added.has(l)) fin.delete(l); });
+    out.set(key, [...fin].sort());
+    sups.set(key, [...sup].sort());
+  });
+  out.sup = sups;
+  return out;
+}
+
+async function tcosSyncTree(ctx, kind, nodes, tree, created, existing) {
+  const { base, H, forest, log, fetchFn } = ctx;
+  const tUrl = `${base}forests/${encodeURIComponent(forest)}/trees/${encodeURIComponent(tree.id)}`;
   const exist = new Map(existing.map(n => [n.id, n]));
   const want = new Set(nodes.map(n => n.id));
   const stale = existing.filter(n => String(n.id).startsWith(TCOS_PREFIX) && !want.has(n.id));
   const stats = { tree: tree.name || TCOS_TREE_META[kind].name(ctx.srcName), id: tree.id, created, added: 0, updated: 0, removed: 0, errors: 0, links: 0 };
   nodes.forEach(n => { if (exist.has(n.id)) stats.updated++; else stats.added++; stats.links += n.links.length; });
   stats.removed = stale.length;
-  const changes = [...nodes.map(n => ({ id: n.id, name: n.name, links: n.links })), ...stale.map(n => ({ id: n.id, deleted: true }))];
+  // Mapparna (område, vecka, månad, status) skickas utan länkar, så att objekt Victor lagt direkt på en mapp i Organizer blir kvar.
+  const body = n => n.ak ? { id: n.id, name: n.name, links: n.links } : { id: n.id, name: n.name };
+  const changes = [...nodes.map(body), ...stale.map(n => ({ id: n.id, deleted: true }))];
   let useChangeset = ctx.changeset !== false;
   for (let i = 0; i < changes.length && useChangeset; i += TCOS_CHUNK) {
     const part = changes.slice(i, i + TCOS_CHUNK);
@@ -295,8 +337,8 @@ async function tcosSyncTree(ctx, kind, nodes) {
     for (const n of nodes) {
       const isNew = !exist.has(n.id);
       const res = isNew
-        ? await fetchFn(`${tUrl}/nodes`, { method: "POST", headers: H, body: JSON.stringify({ id: n.id, name: n.name, links: n.links }) })
-        : await fetchFn(`${tUrl}/nodes/${encodeURIComponent(n.id)}`, { method: "PATCH", headers: H, body: JSON.stringify({ name: n.name, links: n.links }) });
+        ? await fetchFn(`${tUrl}/nodes`, { method: "POST", headers: H, body: JSON.stringify(body(n)) })
+        : await fetchFn(`${tUrl}/nodes/${encodeURIComponent(n.id)}`, { method: "PATCH", headers: H, body: JSON.stringify((({ id, ...b }) => b)(body(n))) });
       if (!res.ok) { stats.errors++; if (stats.errors === 1) log.push(`Trädet "${stats.tree}": gruppen "${n.name}" svarade ${res.status}.`); if (res.status === 401 || res.status === 403) throw await tcosFail(res, `Trädet "${stats.tree}"`); }
     }
     for (const n of stale) {
@@ -313,14 +355,31 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
   const base = await tcOrgBase(tokenVal, project, log, fetchFn);
   const H = { Authorization: `Bearer ${tokenVal}`, "Content-Type": "application/json" };
   const { forest, trees } = await tcosFindForest(base, { Authorization: H.Authorization }, project, log, fetchFn);
-  const built = tcosBuildNodes(req.items, { which: req.which });
+  const built = tcosBuildNodes(req.items, { which: req.which, linked: new Set((req.linkState || []).filter(x => x.l && x.l.length).map(x => x.k)) });
   const ctx = { base, H, forest, trees, srcKey: req.srcKey || "plan", srcName: req.srcName || "4D-planering", log, fetchFn };
-  const results = [];
-  for (const kind of ["plan", "week", "month", "status"]) {
-    if (!built[kind]) continue;
-    results.push({ kind, ...(await tcosSyncTree(ctx, kind, built[kind])) });
+  const kinds = ["plan", "week", "month", "status"].filter(k => built[k]);
+  // Alla träd först (skapa/hitta och läs grupperna med länkar), så att kopplingarna kan synkas mellan dem.
+  const tr = {}, existing = new Map();
+  for (const kind of kinds) {
+    const { tree, created } = await tcosEnsureTree(ctx, kind);
+    const nodes = created ? [] : await tcosReadNodes(ctx, tree);
+    nodes.forEach(n => existing.set(n.id, n));
+    tr[kind] = { tree, created, nodes };
   }
-  return { forest, results, log, at: new Date().toISOString() };
+  // Aktivitet → dess grupper i alla träd, och länkarna från 4D-kopplingarna.
+  const keysToIds = new Map(), fourD = new Map(), treeOf = new Map();
+  kinds.forEach(kind => built[kind].forEach(n => {
+    if (!n.ak) return;
+    if (!keysToIds.has(n.ak)) { keysToIds.set(n.ak, []); fourD.set(n.ak, new Set()); }
+    keysToIds.get(n.ak).push(n.id); treeOf.set(n.id, tr[kind].tree.id);
+    n.links.forEach(l => fourD.get(n.ak).add(l));
+  }));
+  const merged = tcosMergeLinks(keysToIds, existing, req.linkState, fourD);
+  kinds.forEach(kind => built[kind].forEach(n => { if (n.ak) n.links = merged.get(n.ak); }));
+  const results = [];
+  for (const kind of kinds) results.push({ kind, ...(await tcosSyncTree(ctx, kind, built[kind], tr[kind].tree, tr[kind].created, tr[kind].nodes)) });
+  const linkState = [...keysToIds.entries()].map(([k, ids]) => ({ k, l: merged.get(k), x: merged.sup.get(k), n: ids, t: ids.map(id => treeOf.get(id)) }));
+  return { forest, results, log, linkState, at: new Date().toISOString() };
 }
 
 /* ---- Dialogen i 4D-planering (⋯-menyn i listan: "Synka tidplanen till Organizer i TC…"). ---- */
@@ -339,6 +398,53 @@ function tcosResultHtml(r) {
   return `<div class="os-res"><div>Senaste synk ${tcosEsc(when)}</div><ul>${rows}</ul></div>`;
 }
 
+/* Bara kopplingarna mellan träden, utan ny fil (knappen "Synka kopplingar mellan träden"): läser de grupper som
+   förra synken skapade och lägger till/tar bort länkar med PATCH { add } / { remove } där de skiljer sig. */
+async function tcOrganizerSyncLinks(tokenVal, project, state, fetchFn = fetch) {
+  if (!state || !state.length) throw new Error("Skicka en Powerproject-fil till Organizer först – sedan kan kopplingarna synkas mellan träden.");
+  const log = [];
+  const base = await tcOrgBase(tokenVal, project, log, fetchFn);
+  const H = { Authorization: `Bearer ${tokenVal}`, "Content-Type": "application/json" };
+  const { forest, trees } = await tcosFindForest(base, { Authorization: H.Authorization }, project, log, fetchFn);
+  const ctx = { base, H, forest, log, fetchFn };
+  const treeIds = [...new Set(state.flatMap(x => x.t || []))].filter(id => trees.some(t => t.id === id && !t.deleted));
+  const existing = new Map();
+  for (const id of treeIds) (await tcosReadNodes(ctx, trees.find(t => t.id === id))).forEach(n => existing.set(n.id, { ...n, treeId: id }));
+  const keysToIds = new Map(state.map(x => [x.k, (x.n || []).filter(id => existing.has(id))]));
+  const merged = tcosMergeLinks(keysToIds, existing, state, null);
+  let changed = 0, addedN = 0, removedN = 0, errors = 0;
+  for (const [k, ids] of keysToIds) {
+    const want = new Set(merged.get(k));
+    for (const id of ids) {
+      const n = existing.get(id);
+      if (!n || !Array.isArray(n.links)) continue;
+      const have = new Set(n.links), add = [...want].filter(l => !have.has(l)), remove = [...have].filter(l => !want.has(l));
+      if (!add.length && !remove.length) continue;
+      const url = `${base}forests/${encodeURIComponent(forest)}/trees/${encodeURIComponent(n.treeId)}/nodes/${encodeURIComponent(id)}`;
+      for (const [key, list] of [["add", add], ["remove", remove]]) {
+        for (let i = 0; i < list.length; i += 500) {
+          const res = await fetchFn(url, { method: "PATCH", headers: H, body: JSON.stringify({ [key]: list.slice(i, i + 500) }) });
+          if (!res.ok) { errors++; if (errors === 1) log.push(`Gruppen "${n.name}" svarade ${res.status}.`); if (res.status === 401 || res.status === 403) throw await tcosFail(res, `Gruppen "${n.name}"`); }
+        }
+      }
+      changed++; addedN += add.length; removedN += remove.length;
+    }
+  }
+  const linkState = state.map(x => ({ ...x, l: merged.get(x.k) || x.l, x: merged.sup.get(x.k) || x.x || [] }));
+  return { changed, added: addedN, removed: removedN, errors, log, linkState, at: new Date().toISOString() };
+}
+
+/* Förra synkens läge per aktivitet sparas i 4D-data (pp/tc_organizer_links.json), så att det fungerar från alla datorer. */
+const tcosStatePath = () => `projects/${encodeURIComponent(projectId)}/pp/tc_organizer_links.json`;
+async function tcosLoadState() {
+  if (typeof ghReadJSON !== "function" || typeof settings === "undefined" || !settings.githubToken) return [];
+  try { return await ghReadJSON(settings.githubToken, tcosStatePath(), { fresh: true }); } catch (e) { return []; }
+}
+async function tcosSaveState(st) {
+  if (typeof ghWriteJSON !== "function" || typeof settings === "undefined" || !settings.githubToken) return;
+  try { await ghWriteJSON(settings.githubToken, tcosStatePath(), () => st, "Organizer: kopplingar per aktivitet"); } catch (e) { console.warn("Kunde inte spara Organizer-läget", e); }
+}
+
 async function tcosRun(opts = {}) {
   const prefs = tcosPrefs();
   const which = opts.which || prefs.which;
@@ -350,7 +456,9 @@ async function tcosRun(opts = {}) {
   const token = await tcAccessToken();
   const project = await API.project.getProject();
   const srcKey = opts.srcKey || (planSource === "pp" ? "pp" : "excel");
-  const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey, srcName: srcKey === "pp" ? "Powerproject" : "Excel 4v", which });
+  const linkState = await tcosLoadState();
+  const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey, srcName: srcKey === "pp" ? "Powerproject" : "Excel 4v", which, linkState });
+  await tcosSaveState(r.linkState);
   tcosSavePrefs({ ...tcosPrefs(), which, last: { at: r.at, results: r.results } });
   return r;
 }
@@ -386,14 +494,15 @@ function openOrgSyncDialog() {
       <div class="os-head"><b>🌳 Tidplanen till Organizer i Trimble Connect</b><button type="button" class="os-x" title="Stäng">✕</button></div>
       <div class="os-body">
         <p class="hint">Välj Powerproject-filen (.pp). Bara aktiviteterna i filen läggs in i Organizer – träden nollställs och byggs upp på nytt efter filen vid varje import. Objekten tas från dina kopplingar i 4D-planering, men planeringen där (och dina justeringar) rörs inte och skickas aldrig till Organizer. Dina egna träd i Organizer rörs aldrig.</p>
+        <p class="hint"><b>Koppla bara en gång:</b> objekt du lägger till eller tar bort i en aktivitet i Organizer – i vilket av träden som helst – förs över till samma aktivitet i de andra träden när du trycker <i>↔ Synka kopplingar</i> (och vid varje ny fil). De skrivs aldrig över av filen.</p>
         <label class="os-chk"><input type="checkbox" data-w="plan" /> <span><b>Tidplanen</b> – område › del › aktivitet</span></label>
-        <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (kopplade aktiviteter, i varje vecka de pågår)</span></label>
+        <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (aktiviteter med objekt, i varje vecka de pågår)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (alla aktiviteter, i den månad de börjar)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="status" /> <span><b>Per status</b> – Klar / Pågår / Försenad / Kommande i dag</span></label>
         <div class="os-msg"></div>
         <div class="os-last"></div>
       </div>
-      <div class="os-foot"><input type="file" class="os-file" accept=".pp" hidden /><button type="button" class="os-fromfile primary" title="Läs en ny Powerproject-fil (.pp) och skicka den direkt till Organizer. Planeringen i 4D-planering rörs inte – dina justeringar där är kvar. Objekten tas från kopplingarna i 4D (samma aktiviteter känns igen som vid en import).">📂 Välj Powerproject-fil (.pp) och skicka…</button><span class="os-sp"></span><button type="button" class="os-cancel">Stäng</button></div>
+      <div class="os-foot"><input type="file" class="os-file" accept=".pp" hidden /><button type="button" class="os-fromfile primary" title="Läs en ny Powerproject-fil (.pp) och skicka den direkt till Organizer. Planeringen i 4D-planering rörs inte – dina justeringar där är kvar. Objekten tas från kopplingarna i 4D (samma aktiviteter känns igen som vid en import).">📂 Skicka .pp-fil…</button><button type="button" class="os-links" title="Det du kopplat eller tagit bort i en aktivitetsgrupp i Organizer (i något av träden) läggs in i samma aktivitet i de andra träden. Görs också automatiskt vid varje ny fil.">↔ Synka kopplingar</button><span class="os-sp"></span><button type="button" class="os-cancel">Stäng</button></div>
     </div>`;
     document.body.appendChild(dlg);
     const q = c => dlg.querySelector(c);
@@ -402,11 +511,25 @@ function openOrgSyncDialog() {
     dlg.addEventListener("click", ev => { if (ev.target === dlg) close(); });
     document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !dlg.classList.contains("hidden")) close(); });
     dlg.querySelectorAll("[data-w]").forEach(c => c.onchange = () => { const p = tcosPrefs(); p.which[c.dataset.w] = c.checked; tcosSavePrefs(p); });
+    q(".os-links").onclick = async () => {
+      const msg = q(".os-msg"), btns = [q(".os-fromfile"), q(".os-links")];
+      btns.forEach(b => b.disabled = true); msg.className = "os-msg"; msg.textContent = "Synkar kopplingarna mellan träden…";
+      try {
+        const st = await tcosLoadState();
+        const r = await tcOrganizerSyncLinks(await tcAccessToken(), await API.project.getProject(), st);
+        await tcosSaveState(r.linkState);
+        msg.className = "os-msg " + (r.errors ? "os-warn" : "os-ok");
+        msg.innerHTML = r.changed ? `Klart – ${r.changed} grupper uppdaterade (${r.added} objekt tillagda, ${r.removed} borttagna).${r.errors ? ` ${r.errors} gick inte att spara.` : ""}` : "Klart – kopplingarna var redan lika i alla träd.";
+      } catch (e) {
+        msg.className = "os-msg os-err";
+        msg.innerHTML = `${tcosEsc(e.message)}${e.log ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
+      } finally { btns.forEach(b => b.disabled = false); }
+    };
     q(".os-fromfile").onclick = () => { q(".os-file").value = ""; q(".os-file").click(); };
     q(".os-file").onchange = async () => {
       const f = q(".os-file").files && q(".os-file").files[0];
       if (!f) return;
-      const msg = q(".os-msg"), btns = [q(".os-fromfile")];
+      const msg = q(".os-msg"), btns = [q(".os-fromfile"), q(".os-links")];
       btns.forEach(b => b.disabled = true); msg.className = "os-msg"; msg.textContent = `Läser ${f.name}…`;
       try {
         const fr = await tcosRowsFromPpFile(f);
@@ -435,4 +558,4 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
   const b2 = document.getElementById("btnOrgSyncPp");
   if (b2) b2.onclick = () => openOrgSyncDialog();
 });
-if (typeof module !== "undefined") module.exports = { tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile };
+if (typeof module !== "undefined") module.exports = { tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile, tcosMergeLinks, tcOrganizerSyncLinks };
