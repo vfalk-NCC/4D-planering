@@ -400,8 +400,8 @@ const ppFmtDate = d => (d ? d.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, "$3/$2 $1")
    3) samma namn: exakt en aktivitet i filen utan träff och exakt en tidigare aktivitet med samma
       namn som inte längre finns i filen – samma regel som namnbytena i Excel-importen.
    Den känns då igen och behåller 3D-kopplingar, kommentarer och markeringar. */
-function ppMatchExisting(parsed) {
-  const pp = items.filter(it => it.origin !== "manuell" && /^PP .*\|\|\d+$/.test(it.sourceKey || ""));
+function ppMatchExisting(parsed, list = items) {
+  const pp = list.filter(it => it.origin !== "manuell" && /^PP .*\|\|\d+$/.test(it.sourceKey || ""));
   const idOf = it => Number(/\|\|(\d+)$/.exec(it.sourceKey)[1]);
   const byId = new Map(), byGuid = new Map();
   pp.forEach(it => { if (!byId.has(idOf(it))) byId.set(idOf(it), it); if (it.ppGuid && !byGuid.has(it.ppGuid)) byGuid.set(it.ppGuid, it); });

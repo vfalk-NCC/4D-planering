@@ -103,21 +103,23 @@ function tcosBuildNodes(items, opts = {}) {
 
   if (which.plan) {
     const t = mkTree("plan");
+    // Aktiviteten står ofta redan sist i området (Powerproject: "PRODUKTION / 742A Krönlinje J" · "742A Krönlinje J"):
+    // då blir områdets sista nivå själva aktivitetsgruppen (med aktivitetens id, så att den känns igen vid omsynk),
+    // så länge ingen annan aktivitet behöver nivån som mapp.
+    const segsOf = a => tcosSplitArea(a.area).map(tcosSeg);
+    const isDup = a => { const g = segsOf(a); return g.length && g[g.length - 1].toLowerCase() === actSeg(a).toLowerCase(); };
+    const needed = new Set();
+    acts.forEach(a => { const g = segsOf(a), n = isDup(a) ? g.length - 1 : g.length; for (let i = 1; i <= n; i++) needed.add(g.slice(0, i).join("/").toLowerCase()); });
     acts.forEach(a => {
-      const segs = tcosSplitArea(a.area).map(tcosSeg);
+      const segs = segsOf(a);
+      const full = segs.join("/"), asLeaf = isDup(a) && !needed.has(full.toLowerCase()); // två likadana: den andra får " (2)"
+      const folders = asLeaf ? segs.slice(0, -1) : segs;
       let path = "";
-      segs.forEach((s, i) => { path = path ? `${path}/${s}` : s; t.folder("area:" + segs.slice(0, i + 1).join("/").toLowerCase(), path); });
-      // Aktiviteten står ofta redan sist i området (Powerproject: "PRODUKTION / 742A Krönlinje J" · "742A Krönlinje J"):
-      // då får områdets sista nivå objekten direkt i stället för en likadan undergrupp.
-      const last = segs[segs.length - 1];
-      if (last && last.toLowerCase() === actSeg(a).toLowerCase()) {
-        const fid = tcosId("plan", "f:area:" + segs.join("/").toLowerCase()), f = t.nodes.get(fid);
-        // Två aktiviteter med samma område och namn: den andra blir en egen undergrupp.
-        if (f && !f._act) { f._act = a.key; f.links = a.guids.map(g => "frn:entity:" + encodeURIComponent(g)); return; }
-      }
-      t.leaf(a.key, path, actSeg(a), a.guids);
+      folders.forEach((s, i) => { path = path ? `${path}/${s}` : s; t.folder("area:" + folders.slice(0, i + 1).join("/").toLowerCase(), path); });
+      if (asLeaf) t.leaf(a.key, path, segs[segs.length - 1], a.guids);
+      else t.leaf(a.key, path, actSeg(a), a.guids);
     });
-    out.plan = [...t.nodes.values()].map(({ _act, ...n }) => n);
+    out.plan = [...t.nodes.values()];
   }
   const coupled = acts.filter(a => a.guids.length);
   if (which.week) {
@@ -150,6 +152,29 @@ function tcosBuildNodes(items, opts = {}) {
     out.status = [...t.nodes.values()];
   }
   return out;
+}
+
+/* Ny tidplan direkt från fil (Victor 2026-12-16: "importera en ny tidplan istället för att vara inne och kladda
+   där"): filens aktiviteter (ppToParsedItems-form) blir rader för synken, och objekten hämtas från kopplingarna i
+   4D-planerings Powerproject-planering (matchas som vid en vanlig import: aktivitets-id, GUID, unikt namn).
+   Inget i 4D-planering ändras. match: Map(parsed → befintlig rad) (ppMatchExisting), existing: alla befintliga rader.
+   phase(it) → status i dag (computeItemPhase), annars räknas den enkelt ur datum/framdrift. */
+function tcosRowsFromFile(parsed, existing, match, phase) {
+  const today = new Date().toISOString().slice(0, 10);
+  const simple = p => (Number(p.progress) || 0) >= 100 ? "klar" : (Number(p.progress) || 0) >= 1 ? "pagaende" : p.endDate && p.endDate < today ? "forsenad" : p.startDate && p.startDate <= today ? "forsenad" : "planerad";
+  const out = [];
+  let coupled = 0;
+  parsed.forEach((p, i) => {
+    const ex = match && match.get(p);
+    const base = { id: "fil-" + i, sourceKey: ex ? ex.sourceKey : p.sourceKey, groupId: ex ? ex.groupId || null : null, area: p.area, activity: p.activity, objectName: p.objectName,
+      startDate: p.startDate, endDate: p.endDate, progress: p.progress, actualStartDate: p.actualStartDate, actualEndDate: p.actualEndDate };
+    base.status = (phase && p.startDate && phase({ ...base, status: (Number(p.progress) || 0) >= 100 ? "klar" : "planerad" })) || simple(p);
+    const objs = ex ? existing.filter(r => r.modelId && r.objectId && ((ex.groupId && r.groupId === ex.groupId) || r.sourceKey === ex.sourceKey)) : [];
+    if (objs.length) coupled++;
+    if (!objs.length) out.push({ ...base, modelId: null, objectId: null });
+    objs.forEach((r, k) => out.push({ ...base, id: `fil-${i}-${k}`, modelId: r.modelId, objectId: r.objectId }));
+  });
+  return { rows: out, coupled, total: parsed.length };
 }
 
 const TCOS_TREE_META = {
@@ -290,13 +315,35 @@ async function tcosRun(opts = {}) {
   const prefs = tcosPrefs();
   const which = opts.which || prefs.which;
   if (!which.plan && !which.week && !which.status) throw new Error("Välj minst ett träd.");
-  const list = (typeof items !== "undefined" ? items : []).filter(it => !it._pending);
+  const list = opts.rows || (typeof items !== "undefined" ? items : []).filter(it => !it._pending);
   if (!list.length) throw new Error("Tidplanen är tom – importera eller hämta den först.");
   const token = await tcAccessToken();
   const project = await API.project.getProject();
-  const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey: planSource === "pp" ? "pp" : "excel", srcName: tcosSrcName(), which });
+  const srcKey = opts.srcKey || (planSource === "pp" ? "pp" : "excel");
+  const r = await tcOrganizerSyncPlan(token, project, { items: list, srcKey, srcName: srcKey === "pp" ? "Powerproject" : "Excel 4v", which });
   tcosSavePrefs({ ...tcosPrefs(), which, last: { at: r.at, results: r.results } });
   return r;
+}
+
+/* Läser en .pp-fil och gör om den till rader för synken (se tcosRowsFromFile). Kopplingarna läses ur
+   Powerproject-planeringens plan_items.json i 4D-data, oavsett vilken planering som visas. */
+async function tcosRowsFromPpFile(file) {
+  if (typeof parsePowerproject !== "function") throw new Error("Powerproject-läsaren saknas.");
+  const pp = await parsePowerproject(await file.arrayBuffer(), file.name);
+  if (!pp.tasks.length) throw new Error("Hittade inga aktiviteter med datum i filen.");
+  // Samma val som vid importen (område från kodbibliotek, bortvalda delar/rader) – annars hela tidplanen.
+  const saved = typeof ppSavedOpts === "function" ? ppSavedOpts() : {};
+  const areaLib = saved.area ? (pp.libs.find(l => l.name === saved.area) || {}).id || null : null;
+  const groups = new Set(pp.groups.filter(g => !(saved.off || []).includes(g.name)).map(g => g.id));
+  const parsed = ppToParsedItems(pp, { groups: groups.size ? groups : new Set(pp.groups.map(g => g.id)), areaOff: new Set(saved.offAreas || []), areaLib, contractorLib: null, resources: false });
+  let existing = [];
+  if (typeof planSource !== "undefined" && planSource === "pp" && typeof items !== "undefined" && items.length) existing = items;
+  else if (typeof ghReadJSON === "function" && typeof settings !== "undefined" && settings.githubToken) {
+    try { existing = (await ghReadJSON(settings.githubToken, `projects/${encodeURIComponent(projectId)}/pp/plan_items.json`)).map(fromRowStored); } catch (e) { existing = []; }
+  }
+  const match = typeof ppMatchExisting === "function" ? ppMatchExisting(parsed, existing) : new Map();
+  const phase = typeof computeItemPhase === "function" ? it => computeItemPhase(it, new Date().toISOString().slice(0, 10)) : null;
+  return { ...tcosRowsFromFile(parsed, existing, match, phase), name: pp.project.name || file.name };
 }
 
 /* Efter en import: synka om automatiskt om det är påslaget (och redan gjorts en gång). */
@@ -322,6 +369,7 @@ function openOrgSyncDialog() {
       <div class="os-head"><b>🌳 Tidplanen till Organizer i Trimble Connect</b><button type="button" class="os-x" title="Stäng">✕</button></div>
       <div class="os-body">
         <p class="hint">Tidplanen läggs in som egna träd i Organizer, med de kopplade objekten i varje aktivitet. Bygg dina egna grupperingar i Organizer – en ny synk uppdaterar bara de här träden (flyttar och döper om grupper, lägger till nya, tar bort de som försvunnit) och rör aldrig dina egna träd eller grupper du själv lagt till.</p>
+        <p class="hint"><b>Ny tidplan från Powerproject?</b> Tryck på <i>📂 Ny tidplan från fil</i> nedan. Då skickas filen rakt till Organizer, och objekten tas från dina kopplingar i 4D. Planeringen i 4D-planering och dina justeringar där rörs inte.</p>
         <div class="os-src"></div>
         <label class="os-chk"><input type="checkbox" data-w="plan" /> <span><b>Tidplanen</b> – område › del › aktivitet</span></label>
         <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (kopplade aktiviteter, i varje vecka de pågår)</span></label>
@@ -330,7 +378,7 @@ function openOrgSyncDialog() {
         <div class="os-msg"></div>
         <div class="os-last"></div>
       </div>
-      <div class="os-foot"><button type="button" class="os-cancel">Stäng</button><button type="button" class="os-go primary">Synka nu</button></div>
+      <div class="os-foot"><input type="file" class="os-file" accept=".pp" hidden /><button type="button" class="os-fromfile" title="Läs en ny Powerproject-fil (.pp) och skicka den direkt till Organizer. Planeringen i 4D-planering rörs inte – dina justeringar där är kvar. Objekten tas från kopplingarna i 4D (samma aktiviteter känns igen som vid en import).">📂 Ny tidplan från fil (.pp)…</button><span class="os-sp"></span><button type="button" class="os-cancel">Stäng</button><button type="button" class="os-go primary">Synka nu</button></div>
     </div>`;
     document.body.appendChild(dlg);
     const q = c => dlg.querySelector(c);
@@ -340,6 +388,25 @@ function openOrgSyncDialog() {
     document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !dlg.classList.contains("hidden")) close(); });
     dlg.querySelectorAll("[data-w]").forEach(c => c.onchange = () => { const p = tcosPrefs(); p.which[c.dataset.w] = c.checked; tcosSavePrefs(p); });
     q(".os-autochk").onchange = () => { const p = tcosPrefs(); p.auto = q(".os-autochk").checked; tcosSavePrefs(p); };
+    q(".os-fromfile").onclick = () => { q(".os-file").value = ""; q(".os-file").click(); };
+    q(".os-file").onchange = async () => {
+      const f = q(".os-file").files && q(".os-file").files[0];
+      if (!f) return;
+      const msg = q(".os-msg"), btns = [q(".os-go"), q(".os-fromfile")];
+      btns.forEach(b => b.disabled = true); msg.className = "os-msg"; msg.textContent = `Läser ${f.name}…`;
+      try {
+        const fr = await tcosRowsFromPpFile(f);
+        msg.textContent = `${fr.name}: ${fr.total} aktiviteter, ${fr.coupled} med objekt från kopplingarna i 4D. Synkar till Organizer…`;
+        const r = await tcosRun({ rows: fr.rows, srcKey: "pp" });
+        const errs = r.results.reduce((s, x) => s + x.errors, 0);
+        msg.className = "os-msg " + (errs ? "os-warn" : "os-ok");
+        msg.innerHTML = `${tcosEsc(fr.name)} skickad till Organizer – ${fr.total} aktiviteter, ${fr.coupled} med objekt. Planeringen i 4D-planering är orörd.${errs ? ` ${errs} grupper gick inte att spara.<details><summary>Detaljer</summary><pre>${tcosEsc(r.log.join("\n"))}</pre></details>` : ""}`;
+        q(".os-last").innerHTML = tcosResultHtml(r);
+      } catch (e) {
+        msg.className = "os-msg os-err";
+        msg.innerHTML = `${tcosEsc(e.message)}${e.log ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
+      } finally { btns.forEach(b => b.disabled = false); }
+    };
     q(".os-go").onclick = async () => {
       const btn = q(".os-go"), msg = q(".os-msg");
       btn.disabled = true; msg.className = "os-msg"; msg.textContent = "Synkar till Organizer… (godkänn åtkomsten i Trimble Connect om den frågar)";
@@ -369,5 +436,7 @@ function openOrgSyncDialog() {
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", () => {
   const b = document.getElementById("btnOrgSync");
   if (b) b.onclick = () => { const m = document.getElementById("listMenu"); if (m) m.classList.add("hidden"); openOrgSyncDialog(); };
+  const b2 = document.getElementById("btnOrgSyncPp");
+  if (b2) b2.onclick = () => openOrgSyncDialog();
 });
-if (typeof module !== "undefined") module.exports = { tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan };
+if (typeof module !== "undefined") module.exports = { tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile };

@@ -79,5 +79,21 @@ const items = [
   const fetch2 = async (url, o = {}) => { db2calls.push(`${o.method || 'GET'} ${url}`); if (/changeset$/.test(url)) return json({}, 404); if ((o.method || 'GET') !== 'GET' && /\/nodes(\/|$)/.test(url)) return json({}); return fetchFn(url, o); };
   const r3 = await S.tcOrganizerSyncPlan('tok', { id: 'P1' }, { items, srcKey: 'excel', srcName: 'Excel 4v', which: { plan: true } }, fetch2);
   assert.ok(r3.results[0].created && db2calls.filter(c => c.startsWith('POST') && /\/nodes$/.test(c)).length === 5, 'POST per grupp');
+  // Ny tidplan från fil: objekten från kopplingarna i 4D, områden/namn/datum från filen.
+  const parsed = [
+    { sourceKey: 'PP A||1', area: 'PRODUKTION / 742A Ny', objectName: 'Nytt namn', activity: 'x', startDate: '2027-02-01', endDate: '2027-02-03', progress: 0 },
+    { sourceKey: 'PP A||9', area: 'PRODUKTION / Ny del', objectName: 'Helt ny', activity: 'y', startDate: '2027-03-01', endDate: '2027-03-02', progress: 0 },
+  ];
+  const existing = [{ ...items[0], groupId: 'G1' }, { ...items[1], groupId: 'G1' }, items[3]];
+  const match = new Map([[parsed[0], existing[0]]]);
+  const fr = S.tcosRowsFromFile(parsed, existing, match, null);
+  assert.strictEqual(fr.total, 2); assert.strictEqual(fr.coupled, 1);
+  assert.deepStrictEqual(fr.rows.filter(r => r.modelId).map(r => r.objectId), [G(1), G(2)]);
+  assert.ok(fr.rows.every(r => r.status === 'planerad'));
+  const fb = S.tcosBuildNodes(fr.rows, { which: { plan: true } });
+  assert.deepStrictEqual(fb.plan.find(n => n.name === 'PRODUKTION/742A Ny/Nytt namn').links.length, 2);
+  // Samma grupp-id som när 4D-planeringen (group_id G1) synkas → omsynk flyttar i stället för att dubblera.
+  const viaPlan = S.tcosBuildNodes([{ ...items[0], groupId: 'G1' }], { which: { plan: true } }).plan.find(n => n.links.length);
+  assert.strictEqual(fb.plan.find(n => n.name.endsWith('Nytt namn')).id, viaPlan.id);
   console.log('OK test_tc_organizer_sync');
 })().catch(e => { console.error(e); process.exit(1); });
