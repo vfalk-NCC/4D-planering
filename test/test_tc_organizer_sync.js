@@ -25,9 +25,9 @@ const items = [
   const kr = b.plan.find(n => n.name.endsWith('742A Krönlinje J'));
   assert.deepStrictEqual(kr.links, [`frn:entity:${G(1)}`, `frn:entity:${G(2)}`]);
   assert.ok(b.week.some(n => n.name.startsWith('2026 v51')) && b.week.some(n => n.name.startsWith('2026 v52')));
-  assert.ok(!b.week.some(n => n.name.includes('Okopplad')), 'okopplade inte i veckoträdet');
+  assert.ok(b.week.some(n => n.name.includes('Okopplad')) && b.status.some(n => n.name.includes('Okopplad')), 'okopplade med i alla träd');
   assert.strictEqual(b.week.filter(n => n.name.includes('742A')).length, 2, 'Krönlinje i v51 och v52');
-  assert.deepStrictEqual(b.status.filter(n => !n.links.length).map(n => n.name).sort(), ['Kommande', 'Pågår']);
+  assert.deepStrictEqual(b.status.filter(n => !n.ak).map(n => n.name).sort(), ['Kommande', 'Pågår']);
   assert.strictEqual(S.tcosIsoWeek(new Date('2027-01-01T00:00:00Z')).week, 53);
   assert.strictEqual(S.tcosIsoWeek(new Date('2026-12-16T00:00:00Z')).week, 51);
   // Stabila id:n: samma nyckel, annat namn/område → samma id.
