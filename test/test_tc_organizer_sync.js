@@ -19,7 +19,9 @@ const items = [
   const b = S.tcosBuildNodes(items);
   const names = b.plan.map(n => n.name);
   assert.deepStrictEqual(names.sort(), ['PRODUKTION', 'PRODUKTION/2026-12-14 → 12-23 · 742A Krönlinje J', 'PRODUKTION/742B', 'PRODUKTION/742B/2026-12-21 → 12-22 · Gjutning a∕b', 'PRODUKTION/742B/2027-01-05 → 01-06 · Okopplad'].sort());
-  assert.deepStrictEqual(b.month.filter(n => !n.links.length).map(n => n.name), ['2026-12 December']);
+  assert.deepStrictEqual(b.month.filter(n => /^\d{4}-\d{2} \w+$/.test(n.name)).map(n => n.name), ['2026-12 December', '2027-01 Januari']);
+  assert.strictEqual(b.month.filter(n => n.name.includes('Krönlinje')).length, 1, 'bara i startmånaden');
+  assert.ok(b.month.some(n => n.name.includes('Okopplad')), 'okopplade med');
   const kr = b.plan.find(n => n.name.endsWith('742A Krönlinje J'));
   assert.deepStrictEqual(kr.links, [`frn:entity:${G(1)}`, `frn:entity:${G(2)}`]);
   assert.ok(b.week.some(n => n.name.startsWith('2026 v51')) && b.week.some(n => n.name.startsWith('2026 v52')));
