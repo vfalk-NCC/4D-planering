@@ -9,7 +9,7 @@
 // Uppdateras för hand till aktuellt klockslag/datum (Europa/Stockholm) varje
 // gång en ny version pushas till GitHub, så man kan se i appen när den
 // senast uppdaterades.
-const APP_VERSION = "2026-12-16 11:43";
+const APP_VERSION = "2026-12-16 11:53";
 
 let API = null;              // Workspace API-instans
 let projectId = null;        // Aktuellt Trimble Connect-projekt
@@ -4158,8 +4158,6 @@ async function onConfirmPlanImport() {
     buildFilterOptions();
     renderItemList();
     initTimelineRange();
-    // Organizer i TC (tc-organizer-sync.js): träden uppdateras efter importen om det är påslaget.
-    if (typeof tcosAfterImport === "function") tcosAfterImport();
   } catch (e) {
     console.error("Import misslyckades:", e);
     confirmMsgEl.innerText = "Kunde inte importera: " + e.message;

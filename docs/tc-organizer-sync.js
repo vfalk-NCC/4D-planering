@@ -6,7 +6,7 @@
      – "… per vecka":             vecka > aktivitet (aktiviteten ligger i varje vecka den pågår),
      – "… per månad":             månad > aktivitet (på samma sätt),
      – "… per status":            Klar / Pågår / Försenad / Kommande / Pausad > aktivitet.
-   Varje aktivitet blir en grupp med sina kopplade objekt, med start och slut efter namnet ("Hardox-montage · 12 jan–30 jan 2027"), (länkar "frn:entity:<IFC-id>", samma som Organizer själv).
+   Varje aktivitet blir en grupp med sina kopplade objekt, med start och slut först i namnet ("2027-01-12 → 01-30 · Hardox-montage", så att Organizer sorterar i tidsordning), (länkar "frn:entity:<IFC-id>", samma som Organizer själv).
    I vecka/månad/status-träden tas bara aktiviteter med kopplade objekt med (annars blir det tusentals tomma grupper).
 
    Omsynk efter en ny import: grupperna har egna, stabila id:n (räknade ur aktivitetens nyckel), så en aktivitet som
@@ -55,13 +55,12 @@ function tcosWeekLabel(w) {
   const d = x => `${x.getUTCDate()} ${TCOS_MON[x.getUTCMonth()]}`;
   return `${w.year} v${String(w.week).padStart(2, "0")} (${d(w.monday)}–${d(sun)})`;
 }
-/* Start och slut efter gruppnamnet (Victor 2026-12-16): "12 jan–30 jan 2027", över årsskiftet "20 dec 2026–8 jan 2027". */
-function tcosDates(a) {
-  const p = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? { y: m[1], t: `${Number(m[3])} ${TCOS_MON[Number(m[2]) - 1]}` } : null; };
-  const s = p(a && a.start), e = p(a && (a.end || a.start));
+/* "2027-01-12 → 01-30" (samma år), "2026-12-20 → 2027-01-08" (över årsskiftet), "2027-01-12" (en dag). */
+function tcosDatePrefix(a) {
+  const s = /^\d{4}-\d{2}-\d{2}/.exec(String((a && a.start) || "")), e = /^\d{4}-\d{2}-\d{2}/.exec(String((a && (a.end || a.start)) || ""));
   if (!s) return "";
-  if (!e || (s.t === e.t && s.y === e.y)) return `${s.t} ${s.y}`;
-  return s.y === e.y ? `${s.t}–${e.t} ${e.y}` : `${s.t} ${s.y}–${e.t} ${e.y}`;
+  if (!e || e[0] === s[0]) return s[0];
+  return `${s[0]} → ${e[0].slice(0, 4) === s[0].slice(0, 4) ? e[0].slice(5) : e[0]}`;
 }
 const TCOS_MONTHS = ["Januari", "Februari", "Mars", "April", "Maj", "Juni", "Juli", "Augusti", "September", "Oktober", "November", "December"];
 const TCOS_STATUS = [
@@ -102,8 +101,10 @@ function tcosBuildNodes(items, opts = {}) {
     };
     const leaf = (key, parentPath, seg, guids, act) => {
       const id = tcosId(tree, "a:" + key);
-      const dt = act ? tcosDates(act) : "";
-      if (dt) seg = `${seg} · ${dt}`;
+      // Datumet först (Victor 2026-12-16: "sorterat på datum också i organizern"): Organizer sorterar på namnet,
+      // och "2027-01-12 → 01-30 · Hardox-montage" hamnar då i tidsordning utan numrering som måste göras om.
+      const dt = act ? tcosDatePrefix(act) : "";
+      if (dt) seg = `${dt} · ${seg}`;
       let name = parentPath ? `${parentPath}/${seg}` : seg;
       for (let n = 2; used.has(name.toLowerCase()) && used.get(name.toLowerCase()) !== id; n++) name = (parentPath ? `${parentPath}/` : "") + `${seg} (${n})`;
       used.set(name.toLowerCase(), id);
@@ -327,13 +328,12 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
 }
 
 /* ---- Dialogen i 4D-planering (⋯-menyn i listan: "Synka tidplanen till Organizer i TC…"). ---- */
-const tcosPrefKey = () => "4dplan-orgsync-" + (typeof projectId !== "undefined" ? projectId : "") + "-" + (typeof planSource !== "undefined" ? planSource : "");
+const tcosPrefKey = () => "4dplan-orgsync-" + (typeof projectId !== "undefined" ? projectId : "") + "-pp";
 function tcosPrefs() {
   try { const p = JSON.parse(localStorage.getItem(tcosPrefKey()) || "null"); if (p && p.which) { if (p.which.month === undefined) p.which.month = true; return p; } } catch (e) { /* standard */ }
   return { which: { plan: true, week: true, month: true, status: true }, auto: false, last: null };
 }
 function tcosSavePrefs(p) { try { localStorage.setItem(tcosPrefKey(), JSON.stringify(p)); } catch (e) { /* bara minnet */ } }
-const tcosSrcName = () => (typeof planSource !== "undefined" && planSource === "pp" ? "Powerproject" : "Excel 4v");
 const tcosEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function tcosResultHtml(r) {
@@ -347,8 +347,10 @@ async function tcosRun(opts = {}) {
   const prefs = tcosPrefs();
   const which = opts.which || prefs.which;
   if (!which.plan && !which.week && !which.month && !which.status) throw new Error("Välj minst ett träd.");
-  const list = opts.rows || (typeof items !== "undefined" ? items : []).filter(it => !it._pending);
-  if (!list.length) throw new Error("Tidplanen är tom – importera eller hämta den först.");
+  // Bara från en Powerproject-fil (Victor 2026-12-16: "Jag ska inte kunna synka mellan min tidplan i tc och organizer,
+  // endast från importerad Powerproject") – planeringen i 4D-planering skickas aldrig.
+  const list = opts.rows || [];
+  if (!list.length) throw new Error("Filen innehöll inga aktiviteter.");
   const token = await tcAccessToken();
   const project = await API.project.getProject();
   const srcKey = opts.srcKey || (planSource === "pp" ? "pp" : "excel");
@@ -378,19 +380,6 @@ async function tcosRowsFromPpFile(file) {
   return { ...tcosRowsFromFile(parsed, existing, match, phase), name: pp.project.name || file.name };
 }
 
-/* Efter en import: synka om automatiskt om det är påslaget (och redan gjorts en gång). */
-async function tcosAfterImport() {
-  const p = tcosPrefs();
-  if (!p.auto || !p.last) return;
-  try {
-    const r = await tcosRun();
-    const n = r.results.reduce((s, x) => s + x.added + x.updated, 0);
-    if (typeof showLagesplanBanner === "function") showLagesplanBanner(`🌳 Organizer i TC uppdaterad – ${n} grupper i ${r.results.length} träd.`, 6000);
-  } catch (e) {
-    if (typeof showLagesplanBanner === "function") showLagesplanBanner(`Organizer i TC kunde inte uppdateras: ${e.message}`, 8000);
-  }
-}
-
 function openOrgSyncDialog() {
   let dlg = document.getElementById("orgSyncDialog");
   if (!dlg) {
@@ -400,18 +389,15 @@ function openOrgSyncDialog() {
     dlg.innerHTML = `<div class="dialog-box os-box">
       <div class="os-head"><b>🌳 Tidplanen till Organizer i Trimble Connect</b><button type="button" class="os-x" title="Stäng">✕</button></div>
       <div class="os-body">
-        <p class="hint">Tidplanen läggs in som egna träd i Organizer, med de kopplade objekten i varje aktivitet. Bygg dina egna grupperingar i Organizer – en ny synk uppdaterar bara de här träden (flyttar och döper om grupper, lägger till nya, tar bort de som försvunnit) och rör aldrig dina egna träd eller grupper du själv lagt till.</p>
-        <p class="hint"><b>Ny tidplan från Powerproject?</b> Tryck på <i>📂 Ny tidplan från fil</i> nedan. Då skickas filen rakt till Organizer, och objekten tas från dina kopplingar i 4D. Planeringen i 4D-planering och dina justeringar där rörs inte.</p>
-        <div class="os-src"></div>
+        <p class="hint">Välj Powerproject-filen (.pp). Bara aktiviteterna i filen läggs in i Organizer – träden nollställs och byggs upp på nytt efter filen vid varje import. Objekten tas från dina kopplingar i 4D-planering, men planeringen där (och dina justeringar) rörs inte och skickas aldrig till Organizer. Dina egna träd i Organizer rörs aldrig.</p>
         <label class="os-chk"><input type="checkbox" data-w="plan" /> <span><b>Tidplanen</b> – område › del › aktivitet</span></label>
         <label class="os-chk"><input type="checkbox" data-w="week" /> <span><b>Per vecka</b> – vecka › aktivitet (kopplade aktiviteter, i varje vecka de pågår)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="month" /> <span><b>Per månad</b> – månad › aktivitet (kopplade aktiviteter, i varje månad de pågår)</span></label>
         <label class="os-chk"><input type="checkbox" data-w="status" /> <span><b>Per status</b> – Klar / Pågår / Försenad / Kommande i dag</span></label>
-        <label class="os-chk os-auto"><input type="checkbox" class="os-autochk" /> <span>Uppdatera Organizer automatiskt efter varje import</span></label>
         <div class="os-msg"></div>
         <div class="os-last"></div>
       </div>
-      <div class="os-foot"><input type="file" class="os-file" accept=".pp" hidden /><button type="button" class="os-fromfile" title="Läs en ny Powerproject-fil (.pp) och skicka den direkt till Organizer. Planeringen i 4D-planering rörs inte – dina justeringar där är kvar. Objekten tas från kopplingarna i 4D (samma aktiviteter känns igen som vid en import).">📂 Ny tidplan från fil (.pp)…</button><span class="os-sp"></span><button type="button" class="os-cancel">Stäng</button><button type="button" class="os-go primary">Synka nu</button></div>
+      <div class="os-foot"><input type="file" class="os-file" accept=".pp" hidden /><button type="button" class="os-fromfile primary" title="Läs en ny Powerproject-fil (.pp) och skicka den direkt till Organizer. Planeringen i 4D-planering rörs inte – dina justeringar där är kvar. Objekten tas från kopplingarna i 4D (samma aktiviteter känns igen som vid en import).">📂 Välj Powerproject-fil (.pp) och skicka…</button><span class="os-sp"></span><button type="button" class="os-cancel">Stäng</button></div>
     </div>`;
     document.body.appendChild(dlg);
     const q = c => dlg.querySelector(c);
@@ -420,12 +406,11 @@ function openOrgSyncDialog() {
     dlg.addEventListener("click", ev => { if (ev.target === dlg) close(); });
     document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !dlg.classList.contains("hidden")) close(); });
     dlg.querySelectorAll("[data-w]").forEach(c => c.onchange = () => { const p = tcosPrefs(); p.which[c.dataset.w] = c.checked; tcosSavePrefs(p); });
-    q(".os-autochk").onchange = () => { const p = tcosPrefs(); p.auto = q(".os-autochk").checked; tcosSavePrefs(p); };
     q(".os-fromfile").onclick = () => { q(".os-file").value = ""; q(".os-file").click(); };
     q(".os-file").onchange = async () => {
       const f = q(".os-file").files && q(".os-file").files[0];
       if (!f) return;
-      const msg = q(".os-msg"), btns = [q(".os-go"), q(".os-fromfile")];
+      const msg = q(".os-msg"), btns = [q(".os-fromfile")];
       btns.forEach(b => b.disabled = true); msg.className = "os-msg"; msg.textContent = `Läser ${f.name}…`;
       try {
         const fr = await tcosRowsFromPpFile(f);
@@ -440,27 +425,9 @@ function openOrgSyncDialog() {
         msg.innerHTML = `${tcosEsc(e.message)}${e.log ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
       } finally { btns.forEach(b => b.disabled = false); }
     };
-    q(".os-go").onclick = async () => {
-      const btn = q(".os-go"), msg = q(".os-msg");
-      btn.disabled = true; msg.className = "os-msg"; msg.textContent = "Synkar till Organizer… (godkänn åtkomsten i Trimble Connect om den frågar)";
-      try {
-        const r = await tcosRun();
-        const errs = r.results.reduce((s, x) => s + x.errors, 0);
-        msg.className = "os-msg " + (errs ? "os-warn" : "os-ok");
-        msg.innerHTML = errs ? `Klart, men ${errs} grupper gick inte att spara.<details><summary>Detaljer</summary><pre>${tcosEsc(r.log.join("\n"))}</pre></details>` : "Klart – öppna Organizer i Trimble Connect (uppdatera sidan om träden inte syns direkt).";
-        q(".os-last").innerHTML = tcosResultHtml(r);
-      } catch (e) {
-        msg.className = "os-msg os-err";
-        msg.innerHTML = `${tcosEsc(e.message)}${e.log ? `<details><summary>Vad som provades</summary><pre>${tcosEsc(e.log.join("\n"))}</pre></details>` : ""}`;
-      } finally { btn.disabled = false; }
-    };
   }
   const p = tcosPrefs();
   dlg.querySelectorAll("[data-w]").forEach(c => { c.checked = !!p.which[c.dataset.w]; });
-  dlg.querySelector(".os-autochk").checked = !!p.auto;
-  const list = typeof items !== "undefined" ? items : [];
-  const acts = tcosActivities(list);
-  dlg.querySelector(".os-src").innerHTML = `Planering: <b>${tcosEsc(tcosSrcName())}</b> · ${acts.length} aktiviteter, ${acts.filter(a => a.guids.length).length} med kopplade objekt`;
   dlg.querySelector(".os-msg").textContent = "";
   dlg.querySelector(".os-last").innerHTML = tcosResultHtml(p.last);
   dlg.classList.remove("hidden");
