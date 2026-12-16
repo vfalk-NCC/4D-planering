@@ -142,5 +142,40 @@ const items = [
     await S.tcOrganizerSyncPlan('t', P, { items: [items[2]], srcKey: 'pp', srcName: 'Powerproject', linkState: s3.linkState, confirm: async () => true }, f3);
     assert.ok(!Object.values(db3.nodes).flat().some(n => n.name.includes('Krönlinje')));
   }
+  // Egna undergrupper under synkens grupper: flyttas med vid namnbyte och skyddar föräldern från att tas bort.
+  {
+    const db4 = { trees: [{ id: 'T1', name: 'Mina', type: 'tc-org' }], nodes: { T1: [] } };
+    let nt = 1;
+    const f4 = async (url, o = {}) => {
+      const m = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null; let r;
+      if (m === 'GET' && /forests\/P1\/trees\?/.test(url)) return json({ items: db4.trees.map(t => ({ ...t })) });
+      if (m === 'GET' && /forests\/[^/]+\/trees\?/.test(url)) return json({}, 404);
+      if (m === 'GET' && /\/policy$/.test(url)) return json({}, 404);
+      if (m === 'POST' && /forests\/P1\/trees$/.test(url)) { const t = { id: 'Y' + nt++, ...body }; db4.trees.push(t); db4.nodes[t.id] = []; return json(t, 201); }
+      if (m === 'GET' && (r = url.match(/trees\/(\w+)\/nodes\?/))) return json({ items: db4.nodes[r[1]].map(n => ({ ...n, links: [...(n.links || [])] })) });
+      if (m === 'POST' && (r = url.match(/trees\/(\w+)\/changeset$/))) { const list = db4.nodes[r[1]]; body.nodes.forEach(c => { const i = list.findIndex(n => n.id === c.id); if (c.deleted) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) Object.assign(list[i], c); else list.push({ links: [], ...c }); }); return json({ status: 'Done', errorCount: 0 }); }
+      return json({}, 404);
+    };
+    const P = { id: 'P1' }, which = { plan: true };
+    const a1 = await S.tcOrganizerSyncPlan('t', P, { items: [items[2], items[0]], srcKey: 'pp', srcName: 'Powerproject', which }, f4);
+    const pt = db4.nodes[a1.results[0].id];
+    const gj = pt.find(n => n.name.endsWith('· Gjutning a∕b'));
+    pt.push({ id: 'own1', name: gj.name + '/Etapp 1', links: ['frn:entity:X'] }, { id: 'own2', name: gj.name + '/Etapp 1/Del A', links: [] }, { id: 'own3', parentId: 'nsv4d-x', name: 'Fri', links: [] });
+    // Nytt datum → nytt namn: egna följer med.
+    const moved = { ...items[2], startDate: '2027-02-01', endDate: '2027-02-03' };
+    const a2 = await S.tcOrganizerSyncPlan('t', P, { items: [moved, items[0]], srcKey: 'pp', srcName: 'Powerproject', which, linkState: a1.linkState }, f4);
+    const gj2 = pt.find(n => n.id === gj.id);
+    assert.ok(gj2.name.includes('2027-02-01'), gj2.name);
+    assert.strictEqual(pt.find(n => n.id === 'own1').name, gj2.name + '/Etapp 1');
+    assert.strictEqual(pt.find(n => n.id === 'own2').name, gj2.name + '/Etapp 1/Del A');
+    assert.strictEqual(a2.results[0].moved, 2);
+    // Aktiviteten borta ur filen: gruppen och mappen ligger kvar för de egna, ingen varning, egna orörda.
+    let asked = false;
+    const a3 = await S.tcOrganizerSyncPlan('t', P, { items: [items[0]], srcKey: 'pp', srcName: 'Powerproject', which, linkState: a2.linkState, confirm: async () => { asked = true; return true; } }, f4);
+    assert.ok(!asked, 'ingen varning för skyddade grupper');
+    assert.ok(pt.some(n => n.id === gj.id) && pt.some(n => n.name === 'PRODUKTION/742B'), 'förälder och mapp kvar');
+    assert.ok(['own1', 'own2', 'own3'].every(id => pt.some(n => n.id === id)));
+    assert.strictEqual(a3.results[0].kept, 2);
+  }
   console.log('OK test_tc_organizer_sync');
 })().catch(e => { console.error(e); process.exit(1); });

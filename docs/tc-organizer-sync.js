@@ -305,14 +305,47 @@ function tcosMergeLinks(keysToIds, existing, state, fourD) {
   return out;
 }
 
+/* Egna undergrupper i synkens träd (Victor 2026-12-16: "Jag vill inte att det raderas i organizern om jag skapar
+   undergrupper i tidplaneplaneringen via organizern … då ska den ligga kvar jämt"):
+   – en av synkens grupper som inte längre finns i filen tas INTE bort om någon egen grupp ligger under den
+     (namnet börjar med dess sökväg + "/" eller parentId pekar på den) – den och dess föräldrar får ligga kvar,
+   – när en av synkens grupper byter namn (datum, område, namn) flyttas de egna grupperna under den med, så att de
+     hamnar under den nya sökvägen. Egna grupper tas aldrig bort.
+   existing = trädets grupper nu, nodes = synkens nya grupper. Svar: { stale (tas bort), kept (behålls), moves }. */
+function tcosOwnPlan(existing, nodes) {
+  const want = new Map(nodes.map(n => [n.id, n]));
+  const own = existing.filter(n => !String(n.id).startsWith(TCOS_PREFIX));
+  const byId = new Map(existing.map(n => [n.id, n]));
+  const staleAll = existing.filter(n => String(n.id).startsWith(TCOS_PREFIX) && !want.has(n.id));
+  const keep = new Set();
+  const protect = n => {
+    for (let x = n, g = 0; x && g < 50; g++) {
+      if (String(x.id).startsWith(TCOS_PREFIX) && !want.has(x.id)) keep.add(x.id);
+      x = x.parentId ? byId.get(x.parentId) : null;
+    }
+    const name = String(n.name || "");
+    staleAll.forEach(st => { if (name.startsWith(String(st.name) + "/")) keep.add(st.id); });
+  };
+  own.forEach(protect);
+  // Omdöpta grupper: gammal sökväg → ny (längsta först, så att den närmaste föräldern vinner).
+  const ren = existing.filter(n => want.has(n.id) && n.name && want.get(n.id).name !== n.name).map(n => [String(n.name), want.get(n.id).name]).sort((a, b) => b[0].length - a[0].length);
+  const moves = [];
+  if (ren.length) own.forEach(n => {
+    const name = String(n.name || "");
+    const hit = ren.find(([o]) => name.startsWith(o + "/"));
+    if (hit) moves.push({ id: n.id, name: hit[1] + name.slice(hit[0].length) });
+  });
+  return { stale: staleAll.filter(n => !keep.has(n.id)), kept: staleAll.filter(n => keep.has(n.id)), moves };
+}
+
 /* Aktivitetsgrupper med länkar som en ny fil skulle ta bort: [{ name, links, trees }], en rad per aktivitet
    (grupperna för samma aktivitet i olika träd slås ihop med hjälp av förra synkens läge). */
 function tcosLostGroups(perTree, state) {
   const keyOfId = new Map();
   (state || []).forEach(x => (x.n || []).forEach(id => keyOfId.set(id, x.k)));
   const byKey = new Map(), order = { plan: 0, month: 1, week: 2, status: 3 };
-  perTree.forEach(({ kind, nodes, want }) => nodes.forEach(n => {
-    if (!String(n.id).startsWith(TCOS_PREFIX) || want.has(n.id) || !Array.isArray(n.links) || !n.links.length) return;
+  perTree.forEach(({ kind, nodes, want, kept }) => nodes.forEach(n => {
+    if (!String(n.id).startsWith(TCOS_PREFIX) || want.has(n.id) || (kept && kept.has(n.id)) || !Array.isArray(n.links) || !n.links.length) return;
     if (!String(n.id).startsWith(TCOS_PREFIX + kind + "-")) return;
     const k = keyOfId.get(n.id) || n.name;
     if (!byKey.has(k)) byKey.set(k, { name: "", rank: 9, links: new Set(), trees: new Set() });
@@ -330,13 +363,16 @@ async function tcosSyncTree(ctx, kind, nodes, tree, created, existing) {
   const tUrl = `${base}forests/${encodeURIComponent(forest)}/trees/${encodeURIComponent(tree.id)}`;
   const exist = new Map(existing.map(n => [n.id, n]));
   const want = new Set(nodes.map(n => n.id));
-  const stale = existing.filter(n => String(n.id).startsWith(TCOS_PREFIX) && !want.has(n.id));
+  const own = tcosOwnPlan(existing, nodes), stale = own.stale;
+  if (own.kept.length) log.push(`Trädet "${tree.name}": ${own.kept.length} grupper som inte finns i filen ligger kvar, eftersom dina egna grupper ligger under dem.`);
   const stats = { tree: tree.name || TCOS_TREE_META[kind].name(ctx.srcName), id: tree.id, created, added: 0, updated: 0, removed: 0, errors: 0, links: 0 };
   nodes.forEach(n => { if (exist.has(n.id)) stats.updated++; else stats.added++; stats.links += n.links.length; });
   stats.removed = stale.length;
   // Mapparna (område, vecka, månad, status) skickas utan länkar, så att objekt Victor lagt direkt på en mapp i Organizer blir kvar.
   const body = n => n.ak ? { id: n.id, name: n.name, links: n.links } : { id: n.id, name: n.name };
-  const changes = [...nodes.map(body), ...stale.map(n => ({ id: n.id, deleted: true }))];
+  // Egna undergrupper flyttas med när föräldern byter namn (bara namnet ändras – deras länkar rörs inte).
+  const changes = [...nodes.map(body), ...own.moves, ...stale.map(n => ({ id: n.id, deleted: true }))];
+  stats.moved = own.moves.length; stats.kept = own.kept.length;
   let useChangeset = ctx.changeset !== false;
   for (let i = 0; i < changes.length && useChangeset; i += TCOS_CHUNK) {
     const part = changes.slice(i, i + TCOS_CHUNK);
@@ -361,6 +397,10 @@ async function tcosSyncTree(ctx, kind, nodes, tree, created, existing) {
         ? await fetchFn(`${tUrl}/nodes`, { method: "POST", headers: H, body: JSON.stringify(body(n)) })
         : await fetchFn(`${tUrl}/nodes/${encodeURIComponent(n.id)}`, { method: "PATCH", headers: H, body: JSON.stringify((({ id, ...b }) => b)(body(n))) });
       if (!res.ok) { stats.errors++; if (stats.errors === 1) log.push(`Trädet "${stats.tree}": gruppen "${n.name}" svarade ${res.status}.`); if (res.status === 401 || res.status === 403) throw await tcosFail(res, `Trädet "${stats.tree}"`); }
+    }
+    for (const m of own.moves) {
+      const res = await fetchFn(`${tUrl}/nodes/${encodeURIComponent(m.id)}`, { method: "PATCH", headers: H, body: JSON.stringify({ name: m.name }) });
+      if (!res.ok) stats.errors++;
     }
     for (const n of stale) {
       const res = await fetchFn(`${tUrl}/nodes/${encodeURIComponent(n.id)}`, { method: "DELETE", headers: H });
@@ -399,7 +439,7 @@ async function tcOrganizerSyncPlan(tokenVal, project, req, fetchFn = fetch) {
   kinds.forEach(kind => built[kind].forEach(n => { if (n.ak) n.links = merged.get(n.ak); }));
   // Kontroll före skrivningen (Victor 2026-12-16: "så får jag konfirmera"): synkens egna aktivitetsgrupper med länkar
   // som inte finns i den nya filen skulle tas bort – visa dem och låt Victor avbryta.
-  const lost = tcosLostGroups(kinds.map(k => ({ kind: k, nodes: tr[k].nodes, want: new Set(built[k].map(n => n.id)) })), req.linkState);
+  const lost = tcosLostGroups(kinds.map(k => ({ kind: k, nodes: tr[k].nodes, want: new Set(built[k].map(n => n.id)), kept: new Set(tcosOwnPlan(tr[k].nodes, built[k]).kept.map(n => n.id)) })), req.linkState);
   if (lost.length && req.confirm && !(await req.confirm(lost))) { const e = new Error("Avbrutet – inget ändrades i Organizer."); e.cancelled = true; e.log = log; throw e; }
   const results = [];
   for (const kind of kinds) results.push({ kind, ...(await tcosSyncTree(ctx, kind, built[kind], tr[kind].tree, tr[kind].created, tr[kind].nodes)) });
@@ -421,7 +461,7 @@ const tcosEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<
 function tcosResultHtml(r) {
   if (!r) return "";
   const when = r.at ? new Date(r.at).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" }) : "";
-  const rows = (r.results || []).map(x => `<li><b>${tcosEsc(x.tree)}</b>${x.created ? " <span class=\"os-new\">nytt</span>" : ""}: ${x.added} nya, ${x.updated} uppdaterade${x.removed ? `, ${x.removed} borttagna` : ""} · ${x.links} objektlänkar${x.errors ? ` · <span class="os-err">${x.errors} fel</span>` : ""}</li>`).join("");
+  const rows = (r.results || []).map(x => `<li><b>${tcosEsc(x.tree)}</b>${x.created ? " <span class=\"os-new\">nytt</span>" : ""}: ${x.added} nya, ${x.updated} uppdaterade${x.removed ? `, ${x.removed} borttagna` : ""}${x.moved ? `, ${x.moved} egna flyttade med` : ""}${x.kept ? `, ${x.kept} kvar för dina egna grupper` : ""} · ${x.links} objektlänkar${x.errors ? ` · <span class="os-err">${x.errors} fel</span>` : ""}</li>`).join("");
   return `<div class="os-res"><div>Senaste synk ${tcosEsc(when)}</div><ul>${rows}</ul></div>`;
 }
 
@@ -598,4 +638,4 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
   const b2 = document.getElementById("btnOrgSyncPp");
   if (b2) b2.onclick = () => openOrgSyncDialog();
 });
-if (typeof module !== "undefined") module.exports = { tcosLostGroups, tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile, tcosMergeLinks, tcOrganizerSyncLinks };
+if (typeof module !== "undefined") module.exports = { tcosOwnPlan, tcosLostGroups, tcosBuildNodes, tcosActivities, tcosIsoWeek, tcOrganizerSyncPlan, tcosRowsFromFile, tcosMergeLinks, tcOrganizerSyncLinks };
