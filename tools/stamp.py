@@ -27,9 +27,10 @@ for html in pathlib.Path(__file__).resolve().parent.parent.joinpath("docs").glob
 import json, os
 files = []
 for root, dirs, fs in os.walk(docs):
-    dirs[:] = [d for d in dirs if d not in ("test", "tests", "node_modules", ".git", "tc-bubbles")]
+    # grafik/ och three-r181/ hör till grafik.html (NSV Grafik), inte till 3D-editorns offlineläge (ca 40 MB maskiner)
+    dirs[:] = [d for d in dirs if d not in ("test", "tests", "node_modules", ".git", "tc-bubbles", "grafik", "three-r181")]
     for f in fs:
-        if f.endswith(".md") or f == "offline-manifest.json": continue
+        if f.endswith(".md") or f in ("offline-manifest.json", "grafik.html"): continue
         full = pathlib.Path(root, f); files.append([str(full.relative_to(docs)).replace(os.sep, "/"), full.stat().st_size])
 files.sort()
 docs.joinpath("offline-manifest.json").write_text(json.dumps({"v": stamp, "files": files}, ensure_ascii=False), encoding="utf-8")
