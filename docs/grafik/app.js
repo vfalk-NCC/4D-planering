@@ -1,0 +1,898 @@
+/* NSV Grafik (grafik.html): rendering av modeller från TC, likt Twinmotion i webbläsaren.
+   Victor 2026-12-17: IFC-export ur TC in, material dras på, maskiner från 3D-biblioteket placeras, sol/väder,
+   kameror och flygtur, path tracing till PNG. Allt sparas lokalt (material per IFC-typ/material följer med
+   till nästa export). Koordinater: three.js Y upp, X öster, -Z norr; modellens nollpunkt O i IFC-meter. */
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { toCreasedNormals, mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { unzipSync } from "three/addons/libs/fflate.module.js";
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
+import { MATS, MAT, autoMat, buildMaterial, textures } from "./material.js";
+import { Miljo, VADER } from "./miljo.js";
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const $ = id => document.getElementById(id);
+const BASE = new URL("./", import.meta.url).href;            // docs/grafik/
+const LIB = BASE + "bibliotek/";
+const VENDOR_IFC = new URL("../vendor/web-ifc/", import.meta.url).href;
+
+/* ================= renderare, kamera, efterbehandling ================= */
+const vy = $("vy");
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+vy.prepend(renderer.domElement);
+renderer.domElement.tabIndex = 0;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 7000);
+camera.position.set(60, 35, 70);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12; controls.zoomToCursor = true; controls.screenSpacePanning = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+const miljo = new Miljo(scene, renderer);
+const modelRoot = new THREE.Group(); modelRoot.name = "Modell"; scene.add(modelRoot);
+const machRoot = new THREE.Group(); machRoot.name = "Maskiner"; scene.add(machRoot);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, 256, 256);
+gtao.blendIntensity = 0.9;
+gtao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.6, thickness: 2.5, scale: 1, samples: 12 });
+gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+{ const r0 = gtao.render.bind(gtao); gtao.render = (...a) => { const v = [miljo.sky.visible, miljo.clouds.visible, ghost && ghost.visible]; miljo.sky.visible = miljo.clouds.visible = false; if (ghost) ghost.visible = false; r0(...a); miljo.sky.visible = v[0]; miljo.clouds.visible = v[1]; if (ghost) ghost.visible = v[2]; }; }
+composer.addPass(gtao);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.12, 0.5, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const smaa = new SMAAPass(); composer.addPass(smaa);
+
+const KVAL = {
+  snabb: { pr: 1, shadow: 2048, ao: false, bloom: false },
+  hog: { pr: 1.5, shadow: 4096, ao: true, bloom: true },
+  ultra: { pr: 2, shadow: 8192, ao: true, bloom: true },
+};
+let kval = localStorage.getItem("grafik.kval") || "hog";
+function setKval(q) {
+  kval = KVAL[q] ? q : "hog"; localStorage.setItem("grafik.kval", kval);
+  document.querySelectorAll("#kval button").forEach(b => b.classList.toggle("on", b.dataset.q === kval));
+  const k = KVAL[kval];
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, k.pr));
+  miljo.setShadowSize(k.shadow); miljo.sun.shadow.needsUpdate = true;
+  gtao.enabled = k.ao; bloom.enabled = k.bloom;
+  resize();
+}
+function resize() {
+  const w = vy.clientWidth, h = vy.clientHeight;
+  renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); dirty();
+}
+new ResizeObserver(resize).observe(vy);
+
+/* ================= ritning vid behov (jämnt och svalt) ================= */
+let needs = 2, moving = false, lastMove = 0;
+const dirty = (n = 2) => { needs = Math.max(needs, n); };
+const shadowsDirty = () => { renderer.shadowMap.needsUpdate = true; dirty(); };
+controls.addEventListener("change", () => { dirty(); lastMove = performance.now(); });
+controls.addEventListener("start", () => { moving = true; });
+controls.addEventListener("end", () => { moving = false; dirty(4); });
+const keys = new Set();
+let tour = null, flyTo = null, recording = null, pt = null;
+const clock = new THREE.Clock();
+let fps = 60;
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, clock.getDelta());
+  if (pt) { ptStep(); return; }
+  stepKeys(dt); stepFly(dt); stepTour(dt);
+  if (controls.update(dt)) dirty();
+  if (miljo.s.cloudAnim) { miljo.cloudMat.uniforms.time.value += dt; dirty(1); }
+  if (!needs) return;
+  needs--;
+  miljo.follow(camera);
+  const k = KVAL[kval];
+  // Under rörelse på en tung modell hoppas AO över (jämn bild), sedan ritas den fulla bilden.
+  const busy = (moving || keys.size || tour || flyTo) && fps < 40;
+  gtao.enabled = k.ao && !busy;
+  const t0 = performance.now();
+  composer.render(dt);
+  const ms = performance.now() - t0; fps = fps * 0.9 + Math.min(120, 1000 / Math.max(1, ms)) * 0.1;
+  if (busy && k.ao) dirty(1);
+}
+requestAnimationFrame(frame);
+
+/* WASD-flygning (Twinmotion-stil): kamera och mål flyttas tillsammans. */
+function stepKeys(dt) {
+  if (!keys.size || document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const sp = (keys.has("shift") ? 4 : 1) * Math.max(4, camera.position.distanceTo(controls.target) * 0.6) * dt;
+  const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+  const r = new THREE.Vector3().crossVectors(f, camera.up).normalize(), m = new THREE.Vector3();
+  if (keys.has("w")) m.add(f); if (keys.has("s")) m.sub(f); if (keys.has("d")) m.add(r); if (keys.has("a")) m.sub(r);
+  if (keys.has("e")) m.y += 1; if (keys.has("q")) m.y -= 1;
+  if (m.lengthSq()) { m.normalize().multiplyScalar(sp); camera.position.add(m); controls.target.add(m); dirty(); }
+}
+function stepFly(dt) {
+  if (!flyTo) return;
+  flyTo.t = Math.min(1, flyTo.t + dt / flyTo.dur);
+  const e = flyTo.t < 0.5 ? 4 * flyTo.t ** 3 : 1 - (-2 * flyTo.t + 2) ** 3 / 2;
+  camera.position.lerpVectors(flyTo.p0, flyTo.p1, e); controls.target.lerpVectors(flyTo.t0, flyTo.t1, e);
+  if (flyTo.f1) { camera.fov = flyTo.f0 + (flyTo.f1 - flyTo.f0) * e; camera.updateProjectionMatrix(); }
+  dirty();
+  if (flyTo.t >= 1) flyTo = null;
+}
+function flyCam(p, t, fov, dur = 1.1) { flyTo = { t: 0, dur, p0: camera.position.clone(), p1: new THREE.Vector3(...p), t0: controls.target.clone(), t1: new THREE.Vector3(...t), f0: camera.fov, f1: fov || camera.fov }; }
+
+/* ================= meddelanden ================= */
+let toastT = 0;
+function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.classList.add("syns"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("syns"), ms); }
+function prog(text, f) {
+  const p = $("prog"); if (text === null) { p.style.display = "none"; return; }
+  p.style.display = "block"; $("progT").textContent = text; $("progB").style.width = Math.round((f || 0) * 100) + "%";
+}
+
+/* ================= modellen ================= */
+const model = { name: null, O: [0, 0, 0], slots: [], box: new THREE.Box3() };
+const store = {
+  mats() { try { return JSON.parse(localStorage.getItem("grafik.mat.v1")) || { byKey: {}, byType: {} }; } catch (e) { return { byKey: {}, byType: {} }; } },
+  saveMats(m) { localStorage.setItem("grafik.mat.v1", JSON.stringify(m)); },
+};
+const typeKey = s => s.cls + "|" + s.mat;
+function slotSetting(s) {
+  const m = store.mats();
+  return m.byKey[s.key] || m.byType[typeKey(s)] || { mat: autoMat(s) };
+}
+function slotTitle(s) { return (s.mat || s.cls.replace(/^IFC/, "Ifc").replace(/(?<=Ifc)(\w)(\w*)/, (a, b, c) => b + c.toLowerCase())) || "Objekt"; }
+function prettyCls(c) { const m = { IFCSLAB: "Bjälklag", IFCWALL: "Vägg", IFCWALLSTANDARDCASE: "Vägg", IFCCOLUMN: "Pelare", IFCBEAM: "Balk", IFCMEMBER: "Stång", IFCPLATE: "Plåt/skiva", IFCFOOTING: "Grund", IFCROOF: "Tak", IFCSTAIR: "Trappa", IFCSTAIRFLIGHT: "Trapplopp", IFCRAILING: "Räcke", IFCWINDOW: "Fönster", IFCDOOR: "Dörr", IFCBUILDINGELEMENTPROXY: "Objekt", IFCPILE: "Påle", IFCCOVERING: "Beklädnad", IFCELEMENTASSEMBLY: "Sammansättning", IFCREINFORCINGBAR: "Armering", IFCCURTAINWALL: "Glasfasad", IFCDISCRETEACCESSORY: "Detalj", IFCMECHANICALFASTENER: "Fästdon", IFCFASTENER: "Fästdon", IFCGEOGRAPHICELEMENT: "Terräng", IFCRAMP: "Ramp", IFCFURNISHINGELEMENT: "Inredning", "GLB": "GLB" }; return m[c] || c.replace(/^IFC/, "Ifc"); }
+
+function clearModel() {
+  modelRoot.children.slice().forEach(m => { modelRoot.remove(m); m.geometry.disposeBoundsTree && m.geometry.disposeBoundsTree(); m.geometry.dispose(); m.material.dispose(); });
+  model.slots = []; sel = null;
+}
+/* slots från tråden (eller cache/demo) -> meshar */
+function buildModel(name, O, slots) {
+  clearModel();
+  model.name = name; model.O = O;
+  for (const d of slots) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(d.pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(d.nrm, 3));
+    if (d.uv) g.setAttribute("uv", new THREE.BufferAttribute(d.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(d.idx, 1));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    const s = { key: d.key, cls: d.cls, mat: d.mat, color: d.color, alpha: d.alpha, objs: d.objs || [], tris: d.idx.length / 3, visible: true };
+    s.set = slotSetting(s);
+    const m = new THREE.Mesh(g, buildMaterial(s.set, s.color));
+    m.castShadow = true; m.receiveShadow = true; m.userData.slot = s; s.mesh = m;
+    modelRoot.add(m); model.slots.push(s);
+  }
+  model.slots.sort((a, b) => b.tris - a.tris);
+  model.box.setFromObject(modelRoot);
+  // marken strax under modellens lägsta punkt
+  if (!model.box.isEmpty()) { miljo.s.groundY = model.box.min.y - 0.03; }
+  $("drop").style.display = model.slots.length ? "none" : "flex";
+  loadScene();
+  updateEnv(); frameAll(true);
+  renderSelPanel(); shadowsDirty();
+  // snabba klick: BVH när modellen syns
+  setTimeout(() => { modelRoot.children.forEach(m => { try { m.geometry.computeBoundsTree(); } catch (e) { /* utan index */ } }); }, 50);
+  const tris = model.slots.reduce((a, s) => a + s.tris, 0);
+  $("info").textContent = `${name} · ${model.slots.length} material · ${Math.round(tris).toLocaleString("sv-SE")} trianglar`;
+}
+function focusBox() {
+  const b = new THREE.Box3();
+  if (!model.box.isEmpty()) b.copy(model.box);
+  machRoot.children.forEach(m => b.expandByObject(m));
+  if (b.isEmpty()) b.set(new THREE.Vector3(-30, 0, -30), new THREE.Vector3(30, 10, 30));
+  return b;
+}
+function updateEnv() {
+  const b = focusBox(), s = b.getBoundingSphere(new THREE.Sphere());
+  miljo.update({ center: s.center, radius: s.radius * 1.05 });
+  camera.near = Math.max(0.05, s.radius * 0.0004); camera.far = Math.max(7000, s.radius * 25); camera.updateProjectionMatrix();
+  shadowsDirty();
+}
+function frameAll(instant) {
+  const b = focusBox(), s = b.getBoundingSphere(new THREE.Sphere()), d = s.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.95;
+  const dir = new THREE.Vector3(0.75, 0.48, 0.95).normalize(), p = s.center.clone().addScaledVector(dir, d);
+  if (instant) { camera.position.copy(p); controls.target.copy(s.center); controls.update(); dirty(); }
+  else flyCam(p.toArray(), s.center.toArray());
+}
+
+/* ---------- IFC/GLB in ---------- */
+async function openFile(file) {
+  const name = file.name, ext = name.split(".").pop().toLowerCase();
+  let bytes = await file.arrayBuffer();
+  if (ext === "glb" || ext === "gltf") return openGlb(name, bytes);
+  if (ext === "ifczip" || new Uint8Array(bytes, 0, 2)[0] === 0x50) {
+    const z = unzipSync(new Uint8Array(bytes)), k = Object.keys(z).find(n => /\.ifc$/i.test(n));
+    if (!k) throw new Error("Ingen IFC i zip-filen");
+    bytes = z[k].buffer.slice(z[k].byteOffset, z[k].byteOffset + z[k].byteLength);
+  }
+  const cached = await idb.get(name + "|" + file.size + "|" + file.lastModified).catch(() => null);
+  if (cached) { buildModel(name, cached.O, cached.slots); toast(`${name} öppnad från minnet`); return; }
+  prog(`Läser ${name}…`, 0.02);
+  const res = await new Promise((resolve, reject) => {
+    const w = new Worker(BASE + "ifc-worker.js");
+    w.onmessage = ev => {
+      const d = ev.data;
+      if (d.type === "progress") prog(`Läser ${name}: ${d.n.toLocaleString("sv-SE")} objekt`, d.f);
+      else if (d.type === "done") { w.terminate(); resolve(d); }
+      else if (d.type === "error") { w.terminate(); reject(new Error(d.message)); }
+    };
+    w.onerror = e => { w.terminate(); reject(new Error(e.message || "IFC-tråden avbröts")); };
+    w.postMessage({ bytes, base: VENDOR_IFC }, [bytes]);
+  }).finally(() => prog(null));
+  if (!res.slots.length) throw new Error("Hittade ingen geometri i filen");
+  buildModel(name, res.O, res.slots);
+  toast(`${name}: ${res.objs.toLocaleString("sv-SE")} objekt på ${(res.ms / 1000).toFixed(1)} s`);
+  idb.put(name + "|" + file.size + "|" + file.lastModified, { name, O: res.O, slots: res.slots, date: Date.now() }).then(renderSenast).catch(() => {});
+}
+async function openGlb(name, bytes) {
+  const gltf = await new GLTFLoader().parseAsync(bytes, "");
+  const slots = new Map();
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g = g.index ? g : g; const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    const col = "#" + (mat.color ? mat.color.getHexString(THREE.SRGBColorSpace) : "cccccc"), key = "GLB|" + (mat.name || "") + "|" + col + "|" + (mat.opacity ?? 1);
+    if (!slots.has(key)) slots.set(key, { key, cls: "GLB", mat: mat.name || "", color: col, alpha: mat.opacity ?? 1, geos: [] });
+    const keep = new THREE.BufferGeometry(); keep.setAttribute("position", g.attributes.position); keep.setAttribute("normal", g.attributes.normal); keep.setIndex(g.index || null);
+    slots.get(key).geos.push(keep.index ? keep : keep.toNonIndexed());
+  });
+  const out = [];
+  for (const s of slots.values()) {
+    const g = mergeGeometries(s.geos.map(x => x.index ? x : (() => { const n = x.attributes.position.count, ix = new Uint32Array(n); for (let i = 0; i < n; i++) ix[i] = i; x.setIndex(new THREE.BufferAttribute(ix, 1)); return x; })()));
+    const p = g.attributes.position.array, n = g.attributes.normal.array, uv = new Float32Array(p.length / 3 * 2);
+    for (let i = 0; i < p.length / 3; i++) { const ax = Math.abs(n[i * 3]), ay = Math.abs(n[i * 3 + 1]), az = Math.abs(n[i * 3 + 2]); if (ay >= ax && ay >= az) { uv[i * 2] = p[i * 3]; uv[i * 2 + 1] = p[i * 3 + 2]; } else if (ax >= az) { uv[i * 2] = p[i * 3 + 2]; uv[i * 2 + 1] = p[i * 3 + 1]; } else { uv[i * 2] = p[i * 3]; uv[i * 2 + 1] = p[i * 3 + 1]; } }
+    out.push({ key: s.key, cls: s.cls, mat: s.mat, color: s.color, alpha: s.alpha, pos: new Float32Array(p), nrm: new Float32Array(n), uv, idx: new Uint32Array(g.index.array), objs: [] });
+  }
+  buildModel(name, [0, 0, 0], out);
+}
+
+/* ---------- cache i IndexedDB (senaste modellerna öppnas direkt) ---------- */
+const idb = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open("nsv-grafik", 1); r.onupgradeneeded = () => r.result.createObjectStore("modeller"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("modeller", mode), st = t.objectStore("modeller"), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  get(k) { return this.tx("readonly", st => st.get(k)); },
+  async put(k, v) {
+    const keys = (await this.tx("readonly", st => st.getAllKeys())) || [];
+    const dates = await Promise.all(keys.map(async kk => [kk, ((await this.get(kk)) || {}).date || 0]));
+    dates.sort((a, b) => b[1] - a[1]); const drop = dates.slice(3).map(x => x[0]); // högst 4 modeller
+    await this.tx("readwrite", st => { drop.forEach(kk => st.delete(kk)); return st.put(v, k); });
+  },
+  async list() { const keys = (await this.tx("readonly", st => st.getAllKeys())) || []; return keys; },
+};
+async function renderSenast() {
+  const el = $("senast"); el.innerHTML = "";
+  let keys = []; try { keys = await idb.list(); } catch (e) { return; }
+  if (!keys.length) return;
+  el.innerHTML = "<h4>Senaste modeller</h4>";
+  keys.forEach(k => { const b = document.createElement("button"); b.textContent = "↺ " + k.split("|")[0]; b.onclick = async () => { const c = await idb.get(k); if (c) buildModel(c.name, c.O, c.slots); }; el.appendChild(b); });
+}
+
+/* ================= material: dra och släpp, inställningar ================= */
+function applySlot(s, set, remember = true) {
+  s.set = set;
+  const old = s.mesh.material; s.mesh.material = buildMaterial(set, s.color); old.dispose();
+  if (remember && model.name) {
+    const m = store.mats(); m.byKey[s.key] = set; m.byType[typeKey(s)] = set; store.saveMats(m);
+  }
+  shadowsDirty();
+}
+let hoverSlot = null;
+function highlight(s) {
+  if (hoverSlot === s) return;
+  if (hoverSlot && hoverSlot.mesh) { const m = hoverSlot.mesh.material; m.emissive.copy(m.userData.em0 || new THREE.Color(0)); m.emissiveIntensity = m.userData.ei0 ?? 1; }
+  hoverSlot = s;
+  if (s && s.mesh) { const m = s.mesh.material; m.userData.em0 = m.emissive.clone(); m.userData.ei0 = m.emissiveIntensity; m.emissive.set(0x2a6cff); m.emissiveIntensity = 0.35; }
+  dirty();
+}
+
+/* ================= plockning ================= */
+const ray = new THREE.Raycaster(); ray.firstHitOnly = true;
+const ndc = new THREE.Vector2();
+function pick(ev, objs = [modelRoot, machRoot, miljo.ground]) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(objs, true).filter(h => h.object.visible && !h.object.userData.ghost && (!h.object.userData.slot || h.object.userData.slot.visible));
+  return hits[0] || null;
+}
+const machOf = o => { while (o && o.parent !== machRoot) o = o.parent; return o; };
+function slotHit(h) { return h && h.object.userData.slot ? h.object.userData.slot : null; }
+function objAt(s, faceIndex) { // vilket IFC-objekt (namn) en träff ligger i
+  const i = faceIndex * 3; for (const o of s.objs) if (i >= o[1] && i < o[1] + o[2]) return o; return null;
+}
+
+/* ================= maskiner (3D-biblioteket) ================= */
+let LISTA = [];
+const glbCache = new Map();
+function loadLib(id) {
+  if (glbCache.has(id)) return glbCache.get(id);
+  const p = new GLTFLoader().loadAsync(LIB + id + ".glb").then(g => {
+    const root = new THREE.Group(); root.name = id;
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => {
+      if (!o.isMesh) return;
+      let geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      geo = toCreasedNormals(geo, THREE.MathUtils.degToRad(35));
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, machineMat(o.material)); m.castShadow = true; m.receiveShadow = true;
+      root.add(m);
+    });
+    // nollpunkt: kranar vrids kring sin axel (origo); andra centreras. Botten på y = 0.
+    const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3());
+    const inside = b.min.x <= 0 && b.max.x >= 0 && b.min.z <= 0 && b.max.z >= 0 && /kran/.test(id);
+    root.children.forEach(m => m.geometry.translate(inside ? 0 : -c.x, -b.min.y, inside ? 0 : -c.z));
+    root.children.forEach(m => { m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); try { m.geometry.computeBoundsTree(); } catch (e) { /* liten */ } });
+    return root;
+  });
+  glbCache.set(id, p); return p;
+}
+/* Bibliotekets enkla färger -> riktiga ytor: lack, gummi, stål, glas. */
+function machineMat(src) {
+  const c = src.color ? src.color.clone() : new THREE.Color(0.7, 0.7, 0.7), hsl = {}; c.getHSL(hsl);
+  const t = src.transparent || src.opacity < 1;
+  const m = new THREE.MeshPhysicalMaterial({ color: c, side: THREE.DoubleSide });
+  if (t) { m.transparent = true; m.opacity = Math.min(0.45, src.opacity); m.roughness = 0.05; m.metalness = 0; m.envMapIntensity = 1.8; m.depthWrite = false; m.color.lerp(new THREE.Color(0x203038), 0.5); }
+  else if (hsl.l < 0.035) { m.roughness = 0.82; m.metalness = 0; }                       // däck, gummi, svart plast
+  else if (hsl.s > 0.35 && hsl.l > 0.12) { m.roughness = 0.32; m.metalness = 0.05; m.clearcoat = 0.7; m.clearcoatRoughness = 0.18; } // lack
+  else if (hsl.s < 0.12 && hsl.l > 0.25) { m.roughness = 0.35; m.metalness = 0.75; }      // stål, aluminium
+  else { m.roughness = 0.55; m.metalness = 0.1; }
+  m.name = src.name || ""; m.userData.base = "#" + c.getHexString(THREE.SRGBColorSpace);
+  return m;
+}
+let uidN = 1;
+async function addMachine(id, pos, rotY = 0, extra = {}) {
+  const proto = await loadLib(id), o = new THREE.Group();
+  proto.children.forEach(m => { const mm = new THREE.Mesh(m.geometry, m.material.clone()); mm.castShadow = mm.receiveShadow = true; o.add(mm); });
+  o.position.copy(pos); o.rotation.y = rotY;
+  const info = LISTA.find(e => e.id === id) || { name: id };
+  o.userData = { mach: true, lib: id, name: extra.name || info.name, uid: extra.uid || uidN++, paint: extra.paint || {} };
+  Object.entries(o.userData.paint).forEach(([i, col]) => { const m = o.children[+i]; if (m) m.material.color.set(col); });
+  if (extra.scale) o.scale.setScalar(extra.scale);
+  machRoot.add(o); shadowsDirty(); saveSceneSoon();
+  return o;
+}
+function snapDown(o) { // ställ maskinen på det som ligger under (modell eller mark)
+  if (!snapOn) return;
+  const r = new THREE.Raycaster(new THREE.Vector3(o.position.x, o.position.y + 200, o.position.z), new THREE.Vector3(0, -1, 0)); r.firstHitOnly = true;
+  const hits = r.intersectObjects([modelRoot, miljo.ground], true).filter(h => !h.object.userData.slot || h.object.userData.slot.visible);
+  if (hits[0]) o.position.y = hits[0].point.y;
+}
+let snapOn = true;
+
+/* placering: spöke som följer markören */
+let ghost = null, ghostId = null, ghostRot = 0;
+async function startPlace(id) {
+  cancelPlace();
+  ghostId = id; toast("Klicka där maskinen ska stå · R vrider · Esc avbryter");
+  const proto = await loadLib(id);
+  if (ghostId !== id) return;
+  ghost = new THREE.Group();
+  proto.children.forEach(m => { const mm = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: 0x9cc7ff, transparent: true, opacity: 0.45, depthWrite: false })); ghost.add(mm); });
+  ghost.userData.ghost = true; ghost.traverse(o => { o.userData.ghost = true; });
+  ghost.visible = false; ghost.rotation.y = ghostRot; scene.add(ghost);
+}
+function cancelPlace() { if (ghost) { scene.remove(ghost); ghost = null; } ghostId = null; dirty(); }
+function moveGhost(ev) {
+  if (!ghost) return;
+  const h = pick(ev, [modelRoot, miljo.ground]);
+  if (h) { ghost.position.copy(h.point); ghost.visible = true; } else ghost.visible = false;
+  dirty();
+}
+
+/* ================= val och gizmo ================= */
+let sel = null; // { type: "slot", slot, obj } | { type: "mach", o }
+const tc = new TransformControls(camera, renderer.domElement);
+tc.setSize(0.9); tc.showY = false;
+scene.add(tc.getHelper());
+tc.addEventListener("dragging-changed", e => { controls.enabled = !e.value; if (!e.value && tc.object) { snapDown(tc.object); shadowsDirty(); saveSceneSoon(); renderSelPanel(); } });
+tc.addEventListener("change", () => { if (tc.dragging) { if (tc.object && snapOn && tc.mode === "translate") snapDown(tc.object); renderer.shadowMap.needsUpdate = true; } dirty(); });
+function setMode(m) { tc.setMode(m); tc.showX = tc.showZ = m === "translate"; tc.showY = m === "rotate"; $("tFlytta").classList.toggle("on", m === "translate"); $("tVrid").classList.toggle("on", m === "rotate"); }
+setMode("translate");
+function select(s) {
+  if (sel && sel.type === "slot") highlight(null);
+  sel = s;
+  if (s && s.type === "mach") tc.attach(s.o); else tc.detach();
+  if (s && s.type === "slot") { highlight(s.slot); setTimeout(() => { if (sel === s) highlight(null); }, 600); }
+  showTab("h", "val"); renderSelPanel(); dirty();
+}
+
+/* ================= högerpanelen: valt ================= */
+function matRow(label, html) { return `<div class="rad"><label>${label}</label>${html}</div>`; }
+function renderSelPanel() {
+  const el = $("hVal");
+  if (sel && sel.type === "mach") {
+    const o = sel.o, u = o.userData, deg = Math.round(THREE.MathUtils.radToDeg(o.rotation.y) % 360 + 360) % 360;
+    const cols = o.children.map((m, i) => [i, "#" + m.material.color.getHexString(THREE.SRGBColorSpace), m.geometry.attributes.position.count]).filter(x => !o.children[x[0]].material.transparent);
+    const uniq = []; cols.forEach(c => { if (!uniq.some(u2 => u2[1] === c[1])) uniq.push(c); });
+    el.innerHTML = `<h4>Maskin</h4><div style="font-size:15px;font-weight:600;margin-bottom:8px">${u.name}</div>
+      ${matRow("Vridning", `<input type="range" id="mRot" min="0" max="359" value="${deg}"><span class="v">${deg}°</span>`)}
+      ${matRow("Höjd", `<input type="number" id="mY" step="0.1" value="${o.position.y.toFixed(2)}">`)}
+      ${matRow("Skala", `<input type="range" id="mSk" min="0.5" max="2" step="0.05" value="${o.scale.x}"><span class="v">${o.scale.x.toFixed(2)}</span>`)}
+      <div class="rad"><label>Ställ på mark</label><input type="checkbox" id="mSnap" ${snapOn ? "checked" : ""}></div>
+      <h4>Färger (klicka för att lacka om)</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${uniq.slice(0, 12).map(c => `<label title="Byt färg" style="position:relative"><input type="color" data-col="${c[1]}" value="${c[1]}" style="width:34px;height:30px"></label>`).join("")}</div>
+      <div style="display:flex;gap:6px;margin-top:14px"><button id="mDup">Duplicera (Ctrl+D)</button><button id="mDel">Ta bort (Del)</button></div>
+      <p class="hjalp">Dra i pilarna för att flytta. Maskinen följer marken eller modellen under sig.</p>`;
+    $("mRot").oninput = e => { o.rotation.y = THREE.MathUtils.degToRad(+e.target.value); e.target.nextElementSibling.textContent = e.target.value + "°"; shadowsDirty(); saveSceneSoon(); };
+    $("mY").onchange = e => { o.position.y = +e.target.value; shadowsDirty(); saveSceneSoon(); };
+    $("mSk").oninput = e => { o.scale.setScalar(+e.target.value); e.target.nextElementSibling.textContent = (+e.target.value).toFixed(2); shadowsDirty(); saveSceneSoon(); };
+    $("mSnap").onchange = e => { snapOn = e.target.checked; if (snapOn) { snapDown(o); shadowsDirty(); } };
+    el.querySelectorAll("input[data-col]").forEach(inp => inp.oninput = e => {
+      const from = inp.dataset.col; o.children.forEach((m, i) => { if (("#" + m.material.color.getHexString(THREE.SRGBColorSpace)) === from || u.paint[i] && u.paint[i] === from) { m.material.color.set(e.target.value); u.paint[i] = e.target.value; } });
+      inp.dataset.col = e.target.value; dirty(); saveSceneSoon();
+    });
+    $("mDup").onclick = dupSel; $("mDel").onclick = delSel;
+    return;
+  }
+  if (sel && sel.type === "slot") {
+    const s = sel.slot, set = s.set, def = MAT[set.mat] || MAT.original, col = set.color || (def.keepColor || def.color === "keep" ? s.color : def.color);
+    el.innerHTML = `<h4>Material</h4><div style="font-size:15px;font-weight:600">${slotTitle(s)}</div>
+      <div class="hjalp" style="margin-bottom:8px">${prettyCls(s.cls)} · ${s.objs.length || ""} objekt${sel.obj && sel.obj[3] ? ` · klickat: ${sel.obj[3]}` : ""}</div>
+      ${matRow("Material", `<select id="sMat">${MATS.map(m => `<option value="${m.id}" ${m.id === set.mat ? "selected" : ""}>${m.name}</option>`).join("")}</select>`)}
+      ${matRow("Färg", `<input type="color" id="sCol" value="${col}"><button id="sColR" class="ikon" title="Materialets egen färg">↺</button>`)}
+      ${slider("Råhet", "sRough", set.rough ?? def.rough ?? 0.6, 0, 1, 0.01)}
+      ${slider("Metall", "sMetal", set.metal ?? def.metal ?? 0, 0, 1, 0.01)}
+      ${def.gen ? slider("Texturskala (m)", "sScale", set.scale ?? def.scale ?? 2, 0.2, 12, 0.1) + slider("Relief", "sBump", set.bump ?? def.bump ?? 0.5, 0, 2, 0.05) : ""}
+      ${slider("Opacitet", "sOp", set.opacity ?? def.opacity ?? 1, 0.05, 1, 0.01)}
+      ${slider("Lyser", "sEm", set.emissive ?? def.emissive ?? 0, 0, 6, 0.1)}
+      <div style="display:flex;gap:6px;margin-top:12px"><button id="sHide">Dölj</button><button id="sAuto" title="Tillbaka till automatiskt material">Automatiskt</button></div>`;
+    const upd = patch => applySlot(s, { ...s.set, ...patch });
+    $("sMat").onchange = e => { applySlot(s, { mat: e.target.value }); renderSelPanel(); renderSlots(); };
+    $("sCol").oninput = e => upd({ color: e.target.value });
+    $("sColR").onclick = () => { const n = { ...s.set }; delete n.color; applySlot(s, n); renderSelPanel(); };
+    bindSlider("sRough", v => upd({ rough: v })); bindSlider("sMetal", v => upd({ metal: v })); bindSlider("sScale", v => upd({ scale: v })); bindSlider("sBump", v => upd({ bump: v }));
+    bindSlider("sOp", v => upd({ opacity: v })); bindSlider("sEm", v => upd({ emissive: v }));
+    $("sHide").onclick = () => { s.visible = false; s.mesh.visible = false; select(null); renderSlots(); shadowsDirty(); };
+    $("sAuto").onclick = () => { const m = store.mats(); delete m.byKey[s.key]; delete m.byType[typeKey(s)]; store.saveMats(m); applySlot(s, { mat: autoMat(s) }, false); renderSelPanel(); renderSlots(); };
+    el.insertAdjacentHTML("beforeend", `<h4 style="margin-top:20px">Alla material i modellen</h4><div class="lista" id="slotLista"></div>`);
+    renderSlots(); return;
+  }
+  if (!model.slots.length) { el.innerHTML = `<div class="tom">Öppna en IFC eller demoplatsen. Klicka sedan på något i modellen för att ändra materialet, eller på en maskin för att flytta den.</div>`; return; }
+  el.innerHTML = `<h4>Material i modellen</h4><div class="hjalp" style="margin-bottom:6px">Klicka i listan eller i vyn. Dra material från vänster.</div><div class="lista" id="slotLista"></div>`;
+  renderSlots();
+}
+function slider(label, id, v, a, b, st) { return `<div class="rad"><label>${label}</label><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}"><span class="v">${(+v).toFixed(st < 0.1 ? 2 : 1)}</span></div>`; }
+function bindSlider(id, fn) { const e = $(id); if (!e) return; e.oninput = () => { e.nextElementSibling.textContent = (+e.value).toFixed(+e.step < 0.1 ? 2 : 1); fn(+e.value); }; }
+function renderSlots() {
+  const el = $("slotLista"); if (!el) return;
+  el.innerHTML = "";
+  model.slots.forEach(s => {
+    const d = document.createElement("div"); d.className = "post" + (sel && sel.slot === s ? " val" : "");
+    const def = MAT[s.set.mat] || MAT.original, sw = matThumb.get(s.set.mat);
+    d.innerHTML = `<span class="sw" style="background:${sw && s.set.mat !== "original" ? `url(${sw}) center/cover` : s.set.color || s.color}"></span><span class="t">${slotTitle(s)} <small>· ${prettyCls(s.cls)} · ${def.name}</small></span><button class="ogon ${s.visible ? "" : "av"}" title="Visa/dölj">👁</button>`;
+    d.onclick = e => { if (e.target.classList.contains("ogon")) return; select({ type: "slot", slot: s }); };
+    d.querySelector(".ogon").onclick = () => { s.visible = !s.visible; s.mesh.visible = s.visible; renderSlots(); shadowsDirty(); };
+    d.onmouseenter = () => highlight(s); d.onmouseleave = () => highlight(null);
+    el.appendChild(d);
+  });
+}
+
+/* ================= miljöpanelen ================= */
+const MAN = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+function dayLabel(d) { const dt = new Date(2027, 0, d); return dt.getDate() + " " + MAN[dt.getMonth()]; }
+function renderMiljo() {
+  const s = miljo.s, el = $("hMiljo");
+  el.innerHTML = `<h4>Sol</h4>
+    <div class="rad"><label>Tid</label><input type="range" id="eTid" min="0" max="24" step="0.05" value="${s.hour}"><span class="v" id="eTidV"></span></div>
+    <div class="rad"><label>Datum</label><input type="range" id="eDag" min="1" max="365" value="${s.day}"><span class="v" id="eDagV"></span></div>
+    <div class="rad"><label>Norrvridning</label><input type="range" id="eNorr" min="-180" max="180" value="${s.north}"><span class="v" id="eNorrV"></span></div>
+    <div class="rad"><label>Latitud</label><input type="number" id="eLat" step="0.1" value="${s.lat}"></div>
+    <h4>Väder</h4><div class="chips" id="eVader">${Object.entries(VADER).map(([k, v]) => `<button data-v="${k}" class="${k === s.vader ? "on" : ""}">${v.name}</button>`).join("")}</div>
+    <div class="rad"><label>Dis</label><input type="range" id="eDis" min="0" max="1" step="0.01" value="${s.haze ?? VADER[s.vader].haze}"><span class="v"></span></div>
+    <div class="rad"><label>Moln rör sig</label><input type="checkbox" id="eMoln" ${s.cloudAnim ? "checked" : ""}></div>
+    <div class="rad"><label>Exponering</label><input type="range" id="eExp" min="0.3" max="2.5" step="0.01" value="${s.exposure}"><span class="v"></span></div>
+    <h4>Mark</h4>
+    <div class="rad"><label>Visa mark</label><input type="checkbox" id="eMark" ${s.groundOn ? "checked" : ""}></div>
+    <div class="chips" id="eMarkTyp">${["grus", "asfalt", "jord", "gras", "sno", "betong"].map(k => `<button data-m="${k}" class="${k === s.groundMat ? "on" : ""}">${MAT[k].name}</button>`).join("")}</div>
+    <div class="rad"><label>Markhöjd</label><input type="number" id="eMarkY" step="0.1" value="${s.groundY.toFixed(2)}"></div>
+    <h4>Kamera</h4>
+    <div class="rad"><label>Brännvidd</label><input type="range" id="eFov" min="14" max="90" value="${Math.round(fovToMm(camera.fov))}"><span class="v"></span></div>
+    <p class="hjalp">Miljön sparas med scenen. Solen räknas fram från datum, tid och latitud (Malmberget 67,2°).</p>`;
+  const lbl = () => {
+    const h = Math.floor(s.hour), m = Math.round((s.hour - h) * 60) % 60;
+    $("eTidV").textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`; $("eDagV").textContent = dayLabel(s.day); $("eNorrV").textContent = s.north + "°";
+    el.querySelector("#eDis + .v").textContent = (+$("eDis").value).toFixed(2); el.querySelector("#eExp + .v").textContent = (+$("eExp").value).toFixed(2);
+    el.querySelector("#eFov + .v").textContent = $("eFov").value + " mm";
+  };
+  lbl();
+  let envT = 0; const envSoon = () => { miljo.update(); dirty(); clearTimeout(envT); envT = setTimeout(() => { updateEnv(); saveSceneSoon(); }, 120); };
+  const live = (id, fn) => { $(id).oninput = e => { fn(e.target.value); lbl(); envSoon(); }; };
+  live("eTid", v => s.hour = +v); live("eDag", v => s.day = +v); live("eNorr", v => s.north = +v); live("eLat", v => s.lat = +v);
+  live("eDis", v => s.haze = +v); live("eExp", v => s.exposure = +v);
+  $("eFov").oninput = e => { camera.fov = mmToFov(+e.target.value); camera.updateProjectionMatrix(); lbl(); dirty(); };
+  $("eMoln").onchange = e => { s.cloudAnim = e.target.checked; saveSceneSoon(); };
+  $("eMark").onchange = e => { s.groundOn = e.target.checked; envSoon(); };
+  $("eMarkY").onchange = e => { s.groundY = +e.target.value; envSoon(); };
+  $("eVader").querySelectorAll("button").forEach(b => b.onclick = () => { s.vader = b.dataset.v; s.haze = null; renderMiljo(); envSoon(); });
+  $("eMarkTyp").querySelectorAll("button").forEach(b => b.onclick = () => { miljo.setGround(b.dataset.m); renderMiljo(); shadowsDirty(); saveSceneSoon(); });
+}
+const fovToMm = fov => 12 / Math.tan(THREE.MathUtils.degToRad(fov) / 2);   // 24 mm sensorhöjd (fullformat)
+const mmToFov = mm => THREE.MathUtils.radToDeg(2 * Math.atan(12 / mm));
+
+/* ================= kameror och flygtur ================= */
+let cams = [];
+function renderKam() {
+  const el = $("hKam");
+  el.innerHTML = `<div style="display:flex;gap:6px;margin-bottom:10px"><button id="kNy" class="acc">+ Spara vy (K)</button><button id="kTur" ${cams.length < 2 ? "disabled" : ""}>▶ Flygtur</button></div>
+    <div class="lista" id="kLista"></div>
+    ${matRow("Sekunder/vy", `<input type="range" id="kSek" min="2" max="12" step="0.5" value="${tourSec}"><span class="v">${tourSec}</span>`)}
+    <p class="hjalp">Siffertangenterna 1–9 hoppar till vyerna. Flygturen glider mellan dem i ordning, och 🎬 Film spelar in den som video.</p>`;
+  const L = $("kLista");
+  if (!cams.length) L.innerHTML = `<div class="tom">Inga sparade vyer än.</div>`;
+  cams.forEach((c, i) => {
+    const d = document.createElement("div"); d.className = "post";
+    d.innerHTML = `<span class="sw" style="background:${c.img ? `url(${c.img}) center/cover` : "#334"};width:44px;height:26px"></span><span class="t">${i + 1}. ${c.name}</span><button class="ogon" data-a="up" title="Flytta upp">↑</button><button class="ogon" data-a="del" title="Ta bort">✕</button>`;
+    d.onclick = e => { const a = e.target.dataset.a; if (a === "del") { cams.splice(i, 1); renderKam(); saveSceneSoon(); return; } if (a === "up") { if (i) { [cams[i - 1], cams[i]] = [cams[i], cams[i - 1]]; renderKam(); saveSceneSoon(); } return; } flyCam(c.p, c.t, c.fov); };
+    d.ondblclick = () => { const n = prompt("Namn på vyn", c.name); if (n) { c.name = n; renderKam(); saveSceneSoon(); } };
+    L.appendChild(d);
+  });
+  $("kNy").onclick = saveCam;
+  $("kTur").onclick = () => startTour(false);
+  bindSlider("kSek", v => { tourSec = v; });
+}
+let tourSec = 5;
+function saveCam() {
+  composer.render(0);
+  const c = document.createElement("canvas"); c.width = 160; c.height = 90; c.getContext("2d").drawImage(renderer.domElement, 0, 0, 160, 90);
+  cams.push({ name: "Vy " + (cams.length + 1), p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov, img: c.toDataURL("image/jpeg", 0.7) });
+  renderKam(); showTab("h", "kam"); saveSceneSoon(); toast("Vyn sparad");
+}
+function startTour(rec) {
+  if (cams.length < 2) { toast("Spara minst två vyer först (K)"); return; }
+  const P = cams.map(c => new THREE.Vector3(...c.p)), T = cams.map(c => new THREE.Vector3(...c.t));
+  tour = { t: 0, pc: new THREE.CatmullRomCurve3(P, false, "centripetal"), tc: new THREE.CatmullRomCurve3(T, false, "centripetal"), dur: tourSec * (cams.length - 1), fov: cams.map(c => c.fov), rec };
+  controls.enabled = false; toast(rec ? "Spelar in… (Esc avbryter)" : "Flygtur – Esc avbryter");
+}
+function stepTour(dt) {
+  if (!tour) return;
+  tour.t = Math.min(1, tour.t + dt / tour.dur);
+  const e = tour.t < 0.5 ? 2 * tour.t * tour.t : 1 - (-2 * tour.t + 2) ** 2 / 2; // mjuk start och stopp
+  camera.position.copy(tour.pc.getPoint(e)); controls.target.copy(tour.tc.getPoint(e));
+  const fi = e * (tour.fov.length - 1), a = Math.floor(fi), b = Math.min(a + 1, tour.fov.length - 1);
+  camera.fov = tour.fov[a] + (tour.fov[b] - tour.fov[a]) * (fi - a); camera.updateProjectionMatrix();
+  camera.lookAt(controls.target); dirty();
+  if (tour.t >= 1) stopTour();
+}
+function stopTour() { if (!tour) return; const r = tour.rec; tour = null; controls.enabled = true; if (r && recording) recording.stop(); }
+function startFilm() {
+  if (cams.length < 2) { toast("Spara minst två vyer (K) för en flygtur"); return; }
+  const stream = renderer.domElement.captureStream(30), mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16e6 }), parts = [];
+  rec.ondataavailable = e => e.data.size && parts.push(e.data);
+  rec.onstop = () => { recording = null; download(new Blob(parts, { type: "video/webm" }), fileBase() + "-flygtur.webm"); toast("Filmen sparad i Hämtade filer"); };
+  recording = rec; rec.start(); startTour(true);
+  // under inspelningen ritas varje bildruta
+  const keep = () => { if (recording) { dirty(1); requestAnimationFrame(keep); } }; keep();
+}
+
+/* ================= scen: spara/ladda (lokalt per modell + fil) ================= */
+function sceneData() {
+  return {
+    v: 1, model: model.name, O: model.O, miljo: { ...miljo.s }, kval,
+    camera: { p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov },
+    cams, mats: store.mats(),
+    maskiner: machRoot.children.map(o => ({ lib: o.userData.lib, name: o.userData.name, p: o.position.toArray().map((v, i) => +(v + model.O[i]).toFixed(3)), r: +o.rotation.y.toFixed(4), s: o.scale.x, paint: o.userData.paint })),
+    hidden: model.slots.filter(s => !s.visible).map(s => s.key),
+  };
+}
+let saveT = 0;
+function saveSceneSoon() { clearTimeout(saveT); saveT = setTimeout(() => { if (model.name) try { localStorage.setItem("grafik.scen.v1:" + model.name, JSON.stringify(sceneData())); } catch (e) { /* fullt */ } }, 400); }
+async function applyScene(d, withMats) {
+  if (!d) return;
+  if (withMats && d.mats) { store.saveMats(d.mats); model.slots.forEach(s => applySlot(s, slotSetting(s), false)); }
+  if (d.miljo) Object.assign(miljo.s, d.miljo);
+  miljo.setGround(miljo.s.groundMat || "grus");
+  if (d.camera) { camera.position.fromArray(d.camera.p); controls.target.fromArray(d.camera.t); camera.fov = d.camera.fov || camera.fov; camera.updateProjectionMatrix(); controls.update(); }
+  cams = d.cams || [];
+  (d.hidden || []).forEach(k => { const s = model.slots.find(x => x.key === k); if (s) { s.visible = false; s.mesh.visible = false; } });
+  machRoot.clear(); tc.detach();
+  for (const m of d.maskiner || []) { try { await addMachine(m.lib, new THREE.Vector3(m.p[0] - model.O[0], m.p[1] - model.O[1], m.p[2] - model.O[2]), m.r, { name: m.name, scale: m.s, paint: m.paint }); } catch (e) { console.warn("maskinen saknas", m.lib, e); } }
+  renderMiljo(); renderKam(); renderSelPanel(); updateEnv(); dirty();
+}
+let sceneLoaded = false;
+function loadScene() {
+  cams = []; machRoot.clear(); tc.detach(); sceneLoaded = false;
+  let d = null; try { d = JSON.parse(localStorage.getItem("grafik.scen.v1:" + model.name)); } catch (e) { d = null; }
+  if (d) { sceneLoaded = true; applyScene(d, false).then(() => { if (d.camera) dirty(); }); }
+  else { renderKam(); renderMiljo(); }
+  return !!d;
+}
+const fileBase = () => (model.name || "scen").replace(/\.[^.]+$/, "");
+function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+/* ================= export GLB ================= */
+async function exportGlb() {
+  const root = new THREE.Group(); root.add(modelRoot.clone(), machRoot.clone());
+  const res = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true, maxTextureSize: 1024 });
+  download(new Blob([res], { type: "model/gltf-binary" }), fileBase() + "-grafik.glb"); toast("GLB sparad i Hämtade filer");
+}
+
+/* ================= rendera bild ================= */
+function renderSize() {
+  const v = $("rRes").value; if (v === "vy") return [vy.clientWidth * renderer.getPixelRatio(), vy.clientHeight * renderer.getPixelRatio()].map(Math.round);
+  return [+v, Math.round(+v * 9 / 16)];
+}
+async function renderSnabb() {
+  const [W, H] = renderSize(), prevPR = renderer.getPixelRatio(), pw = vy.clientWidth, ph = vy.clientHeight;
+  prog("Renderar…", 0.5);
+  await new Promise(r => setTimeout(r, 30));
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false); composer.setPixelRatio(1); composer.setSize(W, H);
+  camera.aspect = W / H; camera.updateProjectionMatrix(); miljo.follow(camera);
+  const ao = gtao.enabled; gtao.enabled = KVAL[kval].ao || true; renderer.shadowMap.needsUpdate = true;
+  composer.render(0);
+  const blob = await new Promise(r => renderer.domElement.toBlob(r, "image/png"));
+  gtao.enabled = ao; renderer.setPixelRatio(prevPR); renderer.setSize(pw, ph, false); resize(); prog(null);
+  download(blob, fileBase() + `-${W}x${H}.png`); toast("Bilden sparad i Hämtade filer");
+}
+let PTmod = null;
+async function renderPT() {
+  prog("Förbereder path tracing…", 0.2);
+  try { PTmod = PTmod || await import("three-gpu-pathtracer"); } catch (e) { prog(null); toast("Path tracing gick inte att ladda: " + e.message, 5000); return; }
+  const [W, H] = renderSize(), target = +$("rSamp").value;
+  const pw = vy.clientWidth, ph = vy.clientHeight;
+  // skärmen visar renderingen i rätt proportion
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.domElement.style.objectFit = "contain";
+  camera.aspect = W / H; camera.updateProjectionMatrix();
+  const env = miljo.equirect(1024);
+  const hidden = [miljo.sky, miljo.clouds, tc.getHelper()].concat(ghost ? [ghost] : []).map(o => [o, o.visible]);
+  hidden.forEach(([o]) => { o.visible = false; });
+  const bg = scene.background, envOld = scene.environment, fog = scene.fog;
+  scene.background = env; scene.environment = env; scene.fog = null;
+  const tracer = new PTmod.WebGLPathTracer(renderer);
+  tracer.filterGlossyFactor = 0.5; tracer.minSamples = 1; tracer.renderScale = 1; tracer.tiles.set(2, 2); tracer.bounces = 6; tracer.transmissiveBounces = 6;
+  tracer.dynamicLowRes = false; tracer.fadeDuration = 0;
+  prog("Bygger upp scenen för path tracing…", 0.5);
+  await new Promise(r => setTimeout(r, 30));
+  try { await tracer.setSceneAsync(scene, camera); } catch (e) { tracer.setScene(scene, camera); }
+  prog(null);
+  const done = () => {
+    tracer.dispose(); pt = null; $("ptbar").style.display = "none";
+    hidden.forEach(([o, v]) => { o.visible = v; }); scene.background = bg; scene.environment = envOld; scene.fog = fog; env.dispose();
+    renderer.domElement.style.objectFit = ""; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, KVAL[kval].pr)); renderer.setSize(pw, ph, false); resize(); shadowsDirty();
+  };
+  const t0 = performance.now();
+  pt = { tracer, target, W, H, done, t0, saveNow: false };
+  $("ptbar").style.display = "flex";
+}
+function ptStep() {
+  const p = pt; if (!p) return;
+  if (p.tracer.samples < p.target) p.tracer.renderSample();
+  const n = Math.floor(p.tracer.samples), sek = ((performance.now() - p.t0) / 1000).toFixed(0);
+  $("ptT").textContent = n < p.target ? `Path tracing: ${n} av ${p.target} samplingar (${sek} s)` : `Klar: ${n} samplingar på ${sek} s`;
+  if (p.saveNow || (n >= p.target && !p.saved)) {
+    p.saveNow = false; p.saved = n >= p.target;
+    renderer.domElement.toBlob(b => { download(b, fileBase() + `-pathtracing-${p.W}x${p.H}.png`); toast("Bilden sparad i Hämtade filer"); }, "image/png");
+  }
+}
+
+/* ================= vänsterpanelen: material och maskiner ================= */
+const matThumb = new Map();
+async function makeMatThumbs() {
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+  r.setSize(96, 96); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.AgXToneMapping;
+  const sc = new THREE.Scene(), pm = new THREE.PMREMGenerator(r);
+  sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.background = new THREE.Color(0x101318);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 10); cam.position.set(0, 0.3, 3.2); cam.lookAt(0, 0, 0);
+  const l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(2, 3, 2); sc.add(l);
+  const geo = new THREE.SphereGeometry(0.75, 64, 32), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4.7, uv.getY(i) * 2.35);
+  const m = new THREE.Mesh(geo); sc.add(m);
+  for (const d of MATS) {
+    const mat = buildMaterial({ mat: d.id, scale: 1 }, "#b8b0a4"); m.material = mat;
+    if (d.glass) { sc.background = new THREE.Color(0x3a4048); }
+    r.render(sc, cam); matThumb.set(d.id, r.domElement.toDataURL("image/jpeg", 0.85)); mat.dispose();
+    sc.background = new THREE.Color(0x101318);
+    await new Promise(res => setTimeout(res, 0));
+  }
+  r.dispose(); r.forceContextLoss && r.forceContextLoss();
+  renderMatGrid(); renderSlots();
+}
+let matKat = "Alla", maskKat = "Maskiner";
+function renderMatGrid() {
+  const kats = ["Alla", ...new Set(MATS.map(m => m.cat))], q = $("matSok").value.toLowerCase();
+  $("matKat").innerHTML = kats.map(k => `<button class="${k === matKat ? "on" : ""}" data-k="${k}">${k}</button>`).join("");
+  $("matKat").querySelectorAll("button").forEach(b => b.onclick = () => { matKat = b.dataset.k; renderMatGrid(); });
+  const g = $("matGrid"); g.innerHTML = "";
+  MATS.filter(m => (matKat === "Alla" || m.cat === matKat) && (!q || m.name.toLowerCase().includes(q))).forEach(m => {
+    const d = document.createElement("div"); d.className = "kort mat"; d.draggable = true; d.title = m.name + " – dra till modellen";
+    const img = matThumb.get(m.id);
+    d.innerHTML = `<div class="bild" style="${img ? `background-image:url(${img})` : ""}">${img ? "" : "◐"}</div><div class="namn">${m.name}</div>`;
+    d.ondragstart = e => { e.dataTransfer.setData("text/x-mat", m.id); e.dataTransfer.effectAllowed = "copy"; dragMat = m.id; };
+    d.ondragend = () => { dragMat = null; highlight(null); };
+    d.onclick = () => { if (sel && sel.type === "slot") { applySlot(sel.slot, { mat: m.id }); renderSelPanel(); toast(`${slotTitle(sel.slot)} → ${m.name}`); } else toast("Dra materialet till modellen, eller klicka först på en yta"); };
+    g.appendChild(d);
+  });
+}
+function renderMaskGrid() {
+  const kats = [...new Set(LISTA.map(e => e.kat))], q = $("maskSok").value.toLowerCase();
+  $("maskKat").innerHTML = kats.map(k => `<button class="${k === maskKat ? "on" : ""}" data-k="${k}">${k}</button>`).join("");
+  $("maskKat").querySelectorAll("button").forEach(b => b.onclick = () => { maskKat = b.dataset.k; renderMaskGrid(); });
+  const g = $("maskGrid"); g.innerHTML = "";
+  LISTA.filter(e => q ? e.name.toLowerCase().includes(q) : e.kat === maskKat).forEach(e => {
+    const d = document.createElement("div"); d.className = "kort" + (ghostId === e.id ? " val" : ""); d.draggable = true;
+    d.title = e.name + (e.credit ? "\n" + e.credit : "") + `\n${e.size[0]} × ${e.size[2]} m, höjd ${e.size[1]} m`;
+    d.innerHTML = `<div class="bild" style="${e.img ? `background-image:url(${LIB}forhand/${encodeURIComponent(e.id)}.png)` : ""}">${e.img ? "" : "🏗"}</div><div class="namn">${e.name}</div>`;
+    d.onclick = () => { startPlace(e.id); renderMaskGrid(); };
+    d.ondragstart = ev => { ev.dataTransfer.setData("text/x-lib", e.id); ev.dataTransfer.effectAllowed = "copy"; startPlace(e.id); };
+    g.appendChild(d);
+  });
+}
+async function loadLista() {
+  try { LISTA = await (await fetch(LIB + "lista.json")).json(); } catch (e) { LISTA = []; }
+  renderMaskGrid();
+}
+
+/* ================= demoplatsen (provar allt utan IFC) ================= */
+function demoSlots() {
+  const S = new Map();
+  const add = (cls, mat, color, boxes) => {
+    const key = cls + "|" + mat + "|" + color + "|1";
+    let s = S.get(key); if (!s) { s = { key, cls, mat, color, alpha: 1, pos: [], nrm: [], uv: [], idx: [], objs: [] }; S.set(key, s); }
+    boxes.forEach(([x0, y0, z0, x1, y1, z1], bi) => {
+      const i0 = s.idx.length, F = [[[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]], [[-1, 0, 0], [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]]],
+        [[0, 1, 0], [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]]], [[0, -1, 0], [[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]]],
+        [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]], [[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]]];
+      F.forEach(([n, q]) => {
+        const b = s.pos.length / 3;
+        q.forEach(p => { s.pos.push(...p); s.nrm.push(...n); const ax = Math.abs(n[0]), ay = Math.abs(n[1]); s.uv.push(...(ay ? [p[0], p[2]] : ax ? [p[2], p[1]] : [p[0], p[1]])); });
+        s.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      });
+      s.objs.push([bi, i0, 36, cls + " " + (bi + 1)]);
+    });
+  };
+  // betongstomme 36 × 18 m, tre plan
+  add("IFCSLAB", "Betong C30/37", "#a8a8a8", [[-18, 0, -9, 18, 0.4, 9], [-18, 4, -9, 18, 4.3, 9], [-18, 8, -9, 6, 8.3, 9]]);
+  const cols = []; for (let x = -18; x <= 18; x += 6) for (let z = -9; z <= 9; z += 6) cols.push([x - 0.2, 0.4, z - 0.2, x + 0.2, x <= 6 ? 8 : 4, z + 0.2]);
+  add("IFCCOLUMN", "Betong C40/50", "#9a9a9a", cols);
+  add("IFCWALL", "Betong C30/37", "#b0b0b0", [[-18, 0.4, -9.2, -6, 8, -8.9], [-18.3, 0.4, -9, -18, 8, 9]]);
+  add("IFCWALL", "Tegel fasad", "#a65a40", [[-6, 0.4, -9.2, 6, 4, -8.9]]);
+  add("IFCWINDOW", "Glas", "#88aabb", [[0, 4.6, 9.0, 5.5, 7.6, 9.05], [-12, 4.6, 9.0, -6.5, 7.6, 9.05]]);
+  // stålhall med trapetsplåt
+  const st = []; for (let x = 22; x <= 46; x += 6) { st.push([x - 0.15, 0, -10, x + 0.15, 9, -9.7], [x - 0.15, 0, 9.7, x + 0.15, 9, 10], [x - 0.15, 9, -10, x + 0.15, 9.6, 10]); }
+  add("IFCBEAM", "S355J2", "#2f6db5", st);
+  add("IFCROOF", "Trapetsplåt TP45", "#c9ccd0", [[21.5, 9.6, -10.4, 46.5, 9.75, 10.4]]);
+  add("IFCPLATE", "Plåt fasad", "#7d8a8f", [[21.5, 0, -10.2, 46.5, 9, -10.05]]);
+  add("IFCBUILDINGELEMENTPROXY", "Makadam", "#9c9488", [[-26, -0.02, 12, 46, 0.02, 24]]);
+  add("IFCBUILDINGELEMENTPROXY", "Asfalt", "#555555", [[-40, -0.02, 24, 60, 0.03, 31]]);
+  return [...S.values()].map(s => ({ ...s, pos: new Float32Array(s.pos), nrm: new Float32Array(s.nrm), uv: new Float32Array(s.uv), idx: new Uint32Array(s.idx) }));
+}
+async function openDemo() {
+  buildModel("Demoplats", [0, 0, 0], demoSlots());
+  if (!sceneLoaded) {
+    miljo.s.groundMat = "jord"; miljo.setGround("jord");
+    const put = [["lib-tornkran", [-24, 0, -2], 0.4], ["lib-sm-grav", [8, 0, 17], 2.4], ["lib-sm-dumper", [-4, 0, 18], 0.2], ["lib-sm-hjullastare", [18, 0, 20], -1.2],
+      ["lib-sm-betongbil", [-14, 0, 27.5], 0], ["lib-bod", [-34, 0, 16], 1.5708], ["lib-container", [-34, 0, 7], 1.5708], ["lib-sm-saxlift", [30, 0, 2], 0.3], ["lib-sm-virke", [12, 0, 12.6], 0.1]];
+    for (const [id, p, r] of put) { try { const o = await addMachine(id, new THREE.Vector3(...p), r); snapDown(o); } catch (e) { console.warn(id, e); } }
+    cams = [
+      { name: "Översikt", p: [62, 34, 76], t: [4, 2, 4], fov: 45 },
+      { name: "Grävmaskinen", p: [20, 5, 36], t: [6, 2, 16], fov: 40 },
+      { name: "Stommen", p: [-30, 12, 30], t: [-6, 4, 0], fov: 50 },
+      { name: "Hallen", p: [58, 6, 22], t: [34, 5, 0], fov: 45 },
+    ];
+    renderKam(); updateEnv(); frameAll(true); saveSceneSoon();
+  }
+}
+
+/* ================= händelser ================= */
+function showTab(side, t) {
+  const map = side === "v" ? { mat: "vMat", mask: "vMask" } : { val: "hVal", miljo: "hMiljo", kam: "hKam" };
+  document.querySelectorAll(`#${side}Tabs button`).forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  Object.entries(map).forEach(([k, id]) => { $(id).hidden = k !== t; });
+}
+document.querySelectorAll("#vTabs button").forEach(b => b.onclick = () => showTab("v", b.dataset.t));
+document.querySelectorAll("#hTabs button").forEach(b => b.onclick = () => showTab("h", b.dataset.t));
+document.querySelectorAll("#kval button").forEach(b => b.onclick = () => setKval(b.dataset.q));
+$("matSok").oninput = renderMatGrid; $("maskSok").oninput = renderMaskGrid;
+const openPick = () => $("fil").click();
+$("bOppna").onclick = openPick; $("bOppna2").onclick = openPick;
+$("fil").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) openFile(f).catch(err => { prog(null); toast("Kunde inte öppna: " + err.message, 6000); }); };
+$("bDemo").onclick = openDemo; $("bDemo2").onclick = openDemo;
+$("bSparaScen").onclick = () => { if (!model.name) return toast("Öppna en modell först"); download(new Blob([JSON.stringify(sceneData())], { type: "application/json" }), fileBase() + ".nsvgrafik.json"); toast("Scenen sparad (material, maskiner, kameror, miljö)"); };
+$("bOppnaScen").onclick = () => $("filScen").click();
+$("filScen").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (!model.name) return toast("Öppna modellen först, sedan scenen"); try { await applyScene(JSON.parse(await f.text()), true); toast("Scenen inläst"); } catch (err) { toast("Kunde inte läsa scenen: " + err.message, 5000); } };
+$("bGlb").onclick = () => model.name ? exportGlb().catch(e => toast("Export misslyckades: " + e.message, 5000)) : toast("Öppna en modell först");
+$("bRendera").onclick = () => { if (!model.name) return toast("Öppna en modell först"); $("dRend").classList.add("syns"); };
+$("rAvbryt").onclick = () => $("dRend").classList.remove("syns");
+$("rStart").onclick = () => { $("dRend").classList.remove("syns"); ($("rMetod").value === "pt" ? renderPT() : renderSnabb()).catch(e => { prog(null); toast("Renderingen misslyckades: " + e.message, 6000); console.error(e); }); };
+$("ptSpara").onclick = () => { if (pt) pt.saveNow = true; };
+$("ptAvbryt").onclick = () => { if (pt) pt.done(); };
+$("bFilm").onclick = () => { if (recording) { stopTour(); return; } startFilm(); };
+$("tFlytta").onclick = () => setMode("translate"); $("tVrid").onclick = () => setMode("rotate");
+$("tZoom").onclick = () => frameAll(false); $("tKam").onclick = saveCam;
+
+const cv = renderer.domElement;
+let downAt = null;
+cv.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; cv.focus(); });
+cv.addEventListener("pointermove", e => { moveGhost(e); });
+cv.addEventListener("pointerup", async e => {
+  if (!downAt || e.button !== 0) return;
+  const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5; downAt = null;
+  if (moved || tc.dragging) return;
+  if (ghost && ghostId) {
+    if (!ghost.visible) return;
+    const o = await addMachine(ghostId, ghost.position.clone(), ghost.rotation.y); snapDown(o);
+    if (!e.shiftKey) { cancelPlace(); renderMaskGrid(); select({ type: "mach", o }); } else toast("Shift: placera fler");
+    updateEnv(); return;
+  }
+  const h = pick(e);
+  if (!h || h.object === miljo.ground) { select(null); return; }
+  const m = machOf(h.object);
+  if (m) { select({ type: "mach", o: m }); return; }
+  const s = slotHit(h); if (s) select({ type: "slot", slot: s, obj: objAt(s, h.faceIndex) });
+});
+cv.addEventListener("dblclick", e => { const h = pick(e); if (h) { const d = camera.position.clone().sub(controls.target); const t = h.point.clone(); flyCam(t.clone().add(d.multiplyScalar(0.6)).toArray(), t.toArray(), null, 0.7); } });
+// dra och släpp: filer, material, maskiner
+let dragMat = null;
+vy.addEventListener("dragover", e => {
+  e.preventDefault();
+  const types = [...e.dataTransfer.types];
+  if (types.includes("Files")) { vy.classList.add("dra"); return; }
+  if (dragMat) { const h = pick(e, [modelRoot, machRoot]); highlight(slotHit(h)); }
+  if (ghost) moveGhost(e);
+});
+vy.addEventListener("dragleave", e => { if (e.target === vy || !vy.contains(e.relatedTarget)) vy.classList.remove("dra"); });
+vy.addEventListener("drop", async e => {
+  e.preventDefault(); vy.classList.remove("dra");
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) { openFile(f).catch(err => { prog(null); toast("Kunde inte öppna: " + err.message, 6000); }); return; }
+  const mid = e.dataTransfer.getData("text/x-mat");
+  if (mid) {
+    highlight(null); dragMat = null;
+    const h = pick(e, [modelRoot, machRoot]), s = slotHit(h);
+    if (s) { applySlot(s, { mat: mid }); select({ type: "slot", slot: s }); toast(`${slotTitle(s)} → ${MAT[mid].name}`); }
+    else if (h && machOf(h.object)) { const mm = h.object.material, def = MAT[mid]; mm.roughness = def.rough; mm.metalness = def.metal || 0; if (def.color && def.color !== "keep") mm.color.set(def.color); dirty(); }
+    else if (!h || h.object === miljo.ground) { miljo.setGround(mid); renderMiljo(); shadowsDirty(); saveSceneSoon(); toast(`Marken → ${MAT[mid].name}`); }
+    return;
+  }
+  const lid = e.dataTransfer.getData("text/x-lib");
+  if (lid) {
+    moveGhost(e);
+    if (ghost && ghost.visible) { const o = await addMachine(lid, ghost.position.clone(), ghost.rotation.y); snapDown(o); select({ type: "mach", o }); updateEnv(); }
+    cancelPlace(); renderMaskGrid();
+  }
+});
+function dupSel() { if (!sel || sel.type !== "mach") return; const o = sel.o; addMachine(o.userData.lib, o.position.clone().add(new THREE.Vector3(3, 0, 3)), o.rotation.y, { scale: o.scale.x, paint: { ...o.userData.paint } }).then(n => { snapDown(n); select({ type: "mach", o: n }); }); }
+function delSel() { if (!sel || sel.type !== "mach") return; const o = sel.o; tc.detach(); machRoot.remove(o); o.children.forEach(m => m.material.dispose()); select(null); shadowsDirty(); saveSceneSoon(); }
+window.addEventListener("keydown", e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") { if (pt) pt.done(); else if (tour) stopTour(); else if (ghost) { cancelPlace(); renderMaskGrid(); } else select(null); return; }
+  if (e.ctrlKey && k === "d") { e.preventDefault(); dupSel(); return; }
+  if (e.ctrlKey && k === "s") { e.preventDefault(); $("bSparaScen").click(); return; }
+  if (k === "delete" || k === "backspace") { delSel(); return; }
+  if (k === "r") { if (ghost) { ghostRot += Math.PI / 12; ghost.rotation.y = ghostRot; dirty(); } else if (sel && sel.type === "mach") { sel.o.rotation.y += Math.PI / 12; shadowsDirty(); saveSceneSoon(); renderSelPanel(); } return; }
+  if (k === "g") { setMode("translate"); return; }
+  if (k === "f") { frameAll(false); return; }
+  if (k === "k") { saveCam(); return; }
+  if (/^[1-9]$/.test(k) && cams[+k - 1]) { const c = cams[+k - 1]; flyCam(c.p, c.t, c.fov); return; }
+  if (["w", "a", "s", "d", "q", "e", "shift"].includes(k)) { keys.add(k); dirty(); }
+});
+window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); if (!keys.size) dirty(4); });
+window.addEventListener("blur", () => keys.clear());
+
+/* ================= start ================= */
+setKval(kval);
+renderMiljo(); renderKam(); renderSelPanel(); renderMatGrid(); loadLista(); renderSenast();
+updateEnv();
+setTimeout(makeMatThumbs, 100);
+// förvärm texturerna för de vanligaste materialen
+setTimeout(() => ["betong", "grus", "jord"].forEach(g => textures(g)), 50);
+window.__grafik = { THREE, scene, camera, controls, renderer, model, miljo, openDemo, openFile, addMachine, buildModel, dirty, loadLib };
