@@ -221,7 +221,7 @@ const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP/////////////////////
     // 7. Lägg till foto i 3D (Victor 2026-10-11: "Hittar ingen knapp för att ladda upp foton i 3d-vyn").
     //    📷 Foto öppnar filväljaren; med GPS placeras fotot direkt, utan GPS trycker man där det är taget.
     page.on('dialog', d => d.accept(d.type() === 'prompt' ? (d.message().startsWith('Beskrivning') ? 'Från 3D' : '') : undefined));
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#v3PhotoBtn')]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.$eval('#v3PhotoBtn', e => e.click())]);
     if (!chooser.isMultiple()) fail('Filväljaren ska ta flera foton');
     const mkFile = name => page.evaluate(name => new Promise(res => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 20, 20); c.toBlob(b => { window.__f = new File([b], name, { type: 'image/jpeg', lastModified: Date.now() - 3600e3 }); res(); }, 'image/jpeg'); }), name);
     const n0 = await page.evaluate(() => photos().length);

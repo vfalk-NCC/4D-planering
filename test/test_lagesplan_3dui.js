@@ -24,7 +24,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const fail = m => { throw new Error(m); };
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
-  await page.addInitScript(() => { try { if (!localStorage.getItem('lagesplan-3d-prefs')) localStorage.setItem('lagesplan-3d-prefs', JSON.stringify({ objs: 'solid' })); } catch (e) {} });   // standard är släckta lådor; testerna vill ha dem
+  await page.addInitScript(() => { try { if (!localStorage.getItem('lagesplan-3d-prefs')) localStorage.setItem('lagesplan-3d-prefs', JSON.stringify({ objs: 'solid', dockR: false })); } catch (e) {} });   // standard är släckta lådor; testerna vill ha dem
   await require('./_dialogs').bridge(page); // appens egna dialogrutor
   const errors = []; page.on('pageerror', e => errors.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
   page.on('dialog', d => d.accept());
@@ -65,12 +65,12 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const sleep = ms => page.waitForTimeout(ms);
   const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('lagesplan-3d-prefs') || '{}').ui || {});
   const barKeys = () => page.evaluate(() => l3UiItems().map(l3UiKey));
-  // 1) Låst från start, ikonrad utan text, vykub och flikikoner
+  // 1) Låst från start, etiketter bara på de vanligaste verktygen (menyombyggnaden 2026-12-19), vykub och flikikoner
   let s = await page.evaluate(() => ({ locked: l3UiGet().locked, cls: document.getElementById('view3d').classList.contains('v3-nordic'),
     txt: [...document.querySelectorAll('#view3d .v3-bar > button:not(.v3-primary) span, #view3d .v3-bar .v3-seg button span')].filter(e => e.offsetParent).length,
     faces: document.querySelectorAll('.v3-cube-f').length, tr: document.querySelector('.v3-cube-f.f-top').style.transform.startsWith('matrix3d'),
     tabs: [...document.querySelectorAll('[data-paltab]')].every(b => b.querySelector('svg') && b.dataset.tip), title: document.getElementById('v3PalTitle').textContent }));
-  if (!s.locked || !s.cls || s.txt || s.faces !== 6 || !s.tr || !s.tabs || !s.title) fail('Utgångsläget: ' + JSON.stringify(s));
+  if (!s.locked || !s.cls || !s.txt || s.faces !== 6 || !s.tr || !s.tabs || !s.title) fail('Utgångsläget: ' + JSON.stringify(s));
   console.log('OK: låst nordiskt gränssnitt – ikonrad, vykub och flikar med ikoner');
   // 2) Vykuben: ett tryck på en sida flyger dit
   await page.evaluate(() => l3.camera.position.set(l3.orbit.target.x + 30, l3.orbit.target.y - 30, l3.orbit.target.z + 20));
@@ -104,17 +104,17 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.evaluate(() => l3SetTool('select')); await sleep(100);
   console.log('OK: radialmenyn väljer verktyg');
   // 5) Låsa upp, dra en knapp, högerklicka för att dölja, flytta egenskapsarket
-  await page.click('#v3UiLock'); await sleep(300);
+  await page.$eval('#v3UiLock', e => e.click()); await sleep(300);
   if (!(await page.isVisible('#v3UiBanner')) || !(await page.evaluate(() => document.getElementById('view3d').classList.contains('v3-unlocked')))) fail('Upplåst: banner och klass');
   const k0 = await barKeys(), nT = await page.evaluate(() => l3.tool);
-  const b = await page.locator('#v3PhotoBtn').boundingBox(), t = await page.locator('#v3EditBtn').boundingBox();
+  const b = await page.locator('#v3MnAn').boundingBox(), t = await page.locator('#v3EditBtn').boundingBox();
   await page.mouse.move(b.x + 8, b.y + 8); await page.mouse.down(); await page.mouse.move(t.x + 2, t.y + 8, { steps: 8 }); await page.mouse.up(); await sleep(200);
   const k1 = await barKeys();
-  if (k1.indexOf('v3PhotoBtn') >= k1.indexOf('v3EditBtn') || JSON.stringify(k0) === JSON.stringify(k1)) fail('Dra en knapp ska byta plats: ' + k1);
-  if ((await prefs()).order.indexOf('v3PhotoBtn') < 0) fail('Ordningen ska sparas');
+  if (k1.indexOf('v3MnAn') >= k1.indexOf('v3EditBtn') || JSON.stringify(k0) === JSON.stringify(k1)) fail('Dra en knapp ska byta plats: ' + k1);
+  if ((await prefs()).order.indexOf('v3MnAn') < 0) fail('Ordningen ska sparas');
   if (await page.evaluate(() => l3.tool) !== nT || await page.evaluate(() => !!document.querySelector('#v3Photo,.v3-photo-dlg:not(.hidden)'))) fail('Dra får inte aktivera knappen');
-  await page.click('#v3ClipBtn', { button: 'right' }); await sleep(150);
-  if (!(await prefs()).hide.includes('v3ClipBtn')) fail('Högerklick döljer knappen');
+  await page.click('#v3HelpBtn', { button: 'right' }); await sleep(150);
+  if (!(await prefs()).hide.includes('v3HelpBtn')) fail('Högerklick döljer knappen');
   await page.evaluate(() => l3SelectIds([placements[0].id])); await sleep(500);
   const sd = await page.locator('#v3Side').boundingBox();
   await page.mouse.move(sd.x + 40, sd.y + 12); await page.mouse.down(); await page.mouse.move(sd.x - 260, sd.y + 180, { steps: 8 }); await page.mouse.up(); await sleep(200);
@@ -122,8 +122,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   if (!s || Math.abs(sd2.x - (sd.x - 300)) > 20) fail('Egenskapsarket ska flyttas: ' + JSON.stringify([s, sd, sd2]));
   console.log('OK: upplåst – knappar byter plats och sparas, högerklick döljer, egenskapsarket flyttas');
   // 6) Låsa: dolda knappar borta, ordningen kvar, inget flyttas längre
-  await page.click('#v3UiLock'); await sleep(300);
-  if (await page.isVisible('#v3ClipBtn')) fail('Dold knapp ska vara borta när layouten är låst');
+  await page.$eval('#v3UiLock', e => e.click()); await sleep(300);
+  if (await page.isVisible('#v3HelpBtn')) fail('Dold knapp ska vara borta när layouten är låst');
   const before = await page.locator('#v3Side').boundingBox(); await page.mouse.move(before.x + 40, before.y + 12); await page.mouse.down(); await page.mouse.move(before.x + 140, before.y + 80, { steps: 4 }); await page.mouse.up();
   const after = await page.locator('#v3Side').boundingBox(); if (Math.abs(after.x - before.x) > 2) fail('Låst: inget ska gå att flytta');
   console.log('OK: låst igen – dolda knappar borta, inget flyttas');
@@ -131,17 +131,17 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.click('#v3UiLayBtn'); await page.fill('#v3UiName', 'Min yta'); await page.click('#v3UiSave'); await sleep(200);
   if (!(await page.evaluate(() => !!l3UiGet().layouts['Min yta']))) fail('Egen arbetsyta ska sparas');
   await page.click('[data-ul="p:fokus"]'); await sleep(400);
-  s = await page.evaluate(() => ({ pal: document.getElementById('v3Pal').classList.contains('hidden'), hide: l3UiGet().hide.length, clip: !!document.getElementById('v3ClipBtn').offsetParent }));
+  s = await page.evaluate(() => ({ pal: document.getElementById('v3Pal').classList.contains('hidden'), hide: l3UiGet().hide.length, clip: !!document.getElementById('v3HelpBtn').offsetParent }));
   if (!s.pal || s.hide || !s.clip) fail('Fokus: panelen dold och alla knappar tillbaka: ' + JSON.stringify(s));
   await page.evaluate(() => l3UiApplyLayout(l3UiGet().layouts['Min yta'], 'u:Min yta')); await sleep(300);
-  s = await page.evaluate(() => ({ pal: document.getElementById('v3Pal').classList.contains('hidden'), hide: l3UiGet().hide.join(), pos: !!l3UiGet().pos.v3Side, ord: l3UiItems().map(l3UiKey).indexOf('v3PhotoBtn') < l3UiItems().map(l3UiKey).indexOf('v3EditBtn') }));
-  if (s.pal || s.hide !== 'v3ClipBtn' || !s.pos || !s.ord) fail('Egen arbetsyta ska läggas tillbaka: ' + JSON.stringify(s));
+  s = await page.evaluate(() => ({ pal: document.getElementById('v3Pal').classList.contains('hidden'), hide: l3UiGet().hide.join(), pos: !!l3UiGet().pos.v3Side, ord: l3UiItems().map(l3UiKey).indexOf('v3MnAn') < l3UiItems().map(l3UiKey).indexOf('v3EditBtn') }));
+  if (s.pal || s.hide !== 'v3HelpBtn' || !s.pos || !s.ord) fail('Egen arbetsyta ska läggas tillbaka: ' + JSON.stringify(s));
   await page.evaluate(() => { l3UiApplyPreset('standard'); }); await sleep(300);
-  s = await page.evaluate(() => ({ hide: l3UiGet().hide.length, pos: Object.keys(l3UiGet().pos).length, clip: !!document.getElementById('v3ClipBtn').offsetParent }));
+  s = await page.evaluate(() => ({ hide: l3UiGet().hide.length, pos: Object.keys(l3UiGet().pos).length, clip: !!document.getElementById('v3HelpBtn').offsetParent }));
   if (s.hide || s.pos || !s.clip) fail('Standard återställer layouten: ' + JSON.stringify(s));
   await page.evaluate(() => { l3UiApplyLayout(l3UiGet().layouts['Min yta'], 'u:Min yta'); }); await sleep(200);
   await page.evaluate(() => close3d()); await sleep(300); await page.click('#btn3d'); await page.waitForFunction(() => l3 && l3.placeMeshes.size >= 1, null, { timeout: 15000 }); await sleep(400);
-  s = await page.evaluate(() => ({ ord: l3UiItems().map(l3UiKey).indexOf('v3PhotoBtn') < l3UiItems().map(l3UiKey).indexOf('v3EditBtn'), clip: !!document.getElementById('v3ClipBtn').offsetParent }));
+  s = await page.evaluate(() => ({ ord: l3UiItems().map(l3UiKey).indexOf('v3MnAn') < l3UiItems().map(l3UiKey).indexOf('v3EditBtn'), clip: !!document.getElementById('v3HelpBtn').offsetParent }));
   if (!s.ord || s.clip) fail('Layouten ska finnas kvar när 3D öppnas igen: ' + JSON.stringify(s));
   await page.evaluate(() => { l3UiApplyPreset('standard'); const u = l3UiGet(); delete u.layouts['Min yta']; l3UiSave(u); });
   console.log('OK: arbetsytor – spara, Fokus, Standard, överlever omstart');

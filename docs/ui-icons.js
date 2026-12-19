@@ -7,6 +7,14 @@
    uiIcon(name) ger en <svg> som sträng för den som bygger HTML själv. */
 
 const UI_ICON_PATHS = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 12H3a9 9 0 0 0 18 0h-2M8 11h8"/>',
+  bricks: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.3h18M3 14.7h18M9 4v5.3M15 9.3v5.4M9 14.7V20"/>',
+  plug: '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>',
+  ladder: '<path d="M7 2v20M17 2v20M7 6h10M7 11h10M7 16h10"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  offline: '<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5"/><path d="M12 20h.01"/>',
+  branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11.5 7"/>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
   setsquare: '<path d="M4 20V4l16 16z"/><path d="M8 16h4l-4-4z"/>',
@@ -117,6 +125,7 @@ const UI_EMOJI = {
   "📋": "clipboard", "📤": "upload", "🔎": "search", "🔍": "search", "💡": "bulb", "🧭": "compass", "☰": "menu", "⚙": "settings",
   "⏹": "stop", "🏷": "tag", "📝": "note", "🖌": "brush", "⇕": "updown", "📱": "phone", "⏱": "timer", "🏢": "building",
   "🕘": "history", "📚": "library", "⭐": "star", "📊": "chart", "🔤": "type", "🖥": "monitor", "✋": "hand", "⏸": "pause",
+  "📴": "offline", "🌐": "globe", "⚓": "anchor", "🧱": "bricks", "🔌": "plug", "🪜": "ladder", "🔀": "branch", "📌": "pin", "🌤": "sun", "☀": "sun", "📂": "folder", "✎": "pencil", "⇣": "download",
   "↔": "move", "⟳": "rotcw", "⟲": "rotccw", "▶": "play", "◀": "chevL", "⏵": "play", "⎘": "copy", "⧉": "copy", "＋": "plus", "⬚": "dashed", "〰": "fence", "⤢": "maximize", "▭": "dashed",
 };
 const UI_EMOJI_RE = new RegExp("^(\\s*)(" + Object.keys(UI_EMOJI).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\uFE0F?(?:\\s+|$)", "u");

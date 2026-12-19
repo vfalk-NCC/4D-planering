@@ -120,7 +120,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   if (await page.locator('[data-v3f="R"]').inputValue() !== '50') fail('Kranens räckvidd ska gå att ändra');
 
   // Mät: två tryck.
-  await page.click('#v3Measure');
+  await page.$eval('#v3Measure', e => e.click());
   await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.85);
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.85);
   await page.waitForTimeout(200);

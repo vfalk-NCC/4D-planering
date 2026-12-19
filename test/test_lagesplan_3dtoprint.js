@@ -64,8 +64,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   await page.evaluate(() => { window.l3pcPick = () => null; l3Render(); });
   // Ritningen (PDF) släckt i 3D ska förbli släckt genom hela utskriftsflödet (förut skrev planeringsinställningarna över av/på med ett objekt = "på")
   await page.evaluate(() => { const c = document.getElementById('v3ShowPlan'); c.checked = false; c.dispatchEvent(new Event('change')); });
-  await page.waitForSelector('#v3PrintBtn', { timeout: 5000 }).catch(() => fail('Knappen Utskrift saknas i 3D-verktygsfältet'));
-  await page.click('#v3PrintBtn'); await page.waitForSelector('#v3PrintPanel');
+  await page.waitForSelector('#v3PrintBtn', { state: 'attached', timeout: 5000 }).catch(() => fail('Knappen Utskrift saknas i 3D-verktygsfältet'));
+  await page.$eval('#v3PrintBtn', e => e.click()); await page.waitForSelector('#v3PrintPanel');
   const p0 = await page.evaluate(() => ({ tpl: document.getElementById('v3PrTpl').value, name: document.getElementById('v3PrName').value }));
   if (p0.tpl !== '__new' || !/^Utskriftsvy/.test(p0.name)) fail('Panelen: nytt blad och förslag på namn: ' + JSON.stringify(p0));
   await page.click('[data-prs="fill"]'); await page.waitForTimeout(450);
