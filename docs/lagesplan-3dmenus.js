@@ -193,7 +193,7 @@ function l3muBuild() {
   // Vänsterflikarna får textetiketter (ikon + kort namn, fullt namn i tooltip)
   const SHORT = { layers: "Lager", props: "Egenskaper", groups: "Grupper", comments: "Kommentarer", add: "Bibliotek", plan: "4D" };
   box.querySelectorAll("#v3Pal [data-paltab]").forEach(b => { if (!b.querySelector(".v3-mu-tl")) b.insertAdjacentHTML("beforeend", `<span class="v3-mu-tl">${SHORT[b.dataset.paltab] || b.dataset.name || ""}</span>`); });
-  l3muPill(); l3muRail(); l3muKeys();
+  l3muPill(); l3muRail(); l3muKeys(); l3muLibInit(); l3muFilterChipsInit(); l3muLabelsInit();
   setInterval(l3muSync, 400);
   l3muSync();
   if (typeof l3BarFit === "function") setTimeout(l3BarFit, 60);
@@ -318,6 +318,89 @@ function l3muOvVis() {   // översikten visas bara när inget annat ligger i hö
   const others = [...l3dk.body.children].some(e => e !== ov && !e.classList.contains("hidden") && e.style.display !== "none" && e.matches(L3DK_SEL));
   if (ov.classList.contains("hidden") !== others) ov.classList.toggle("hidden", others);
   return others;
+}
+/* ---- Biblioteket: filterchips (en mapp i taget) och objektlista på en rad ---- */
+function l3muLibInit() {
+  if (typeof l3RenderLib !== "function" || l3RenderLib._mu) return;
+  const r0 = l3RenderLib, f = function () { const out = r0.apply(this, arguments); try { l3muLibChips(); } catch (e) { console.warn(e); } return out; };
+  f._mu = true; window.l3RenderLib = f; try { l3RenderLib = f; } catch (e) { /* global */ }
+  const q = document.getElementById("v3PalSearch"); if (q) q.oninput = () => l3RenderLib();
+  l3RenderLib();
+}
+function l3muLibChips() {
+  const lib = document.getElementById("v3Lib"), search = document.getElementById("v3PalSearch"); if (!lib || !search || typeof l3libFolders !== "function") return;
+  let row = document.getElementById("v3MuLibChips");
+  if (!row) { row = document.createElement("div"); row.id = "v3MuLibChips"; row.className = "v3-mu-chips"; row.setAttribute("data-noicon", ""); search.after(row);
+    row.onclick = e => { const b = e.target.closest("[data-muchip]"); if (!b) return; l3mu.libChip = b.dataset.muchip || ""; l3RenderLib(); }; }
+  const heads = [...lib.querySelectorAll(".v3-lf[data-lfid]")].filter(h => !h.closest("#v3Mine"));
+  const names = new Map(l3libFolders().map(f => [f.id, f.name]));
+  const ids = heads.map(h => h.dataset.lfid).filter(id => names.has(id));
+  if (l3mu.libChip && !ids.includes(l3mu.libChip)) l3mu.libChip = "";
+  const E = typeof escHtml === "function" ? escHtml : (x => String(x)), cur = l3mu.libChip || "";
+  const html = `<button type="button" data-muchip="" class="${cur ? "" : "on"}">Alla</button>` + ids.map(id => `<button type="button" data-muchip="${E(id)}" class="${cur === id ? "on" : ""}" title="${E(names.get(id))}">${E(names.get(id))}</button>`).join("");
+  if (row.innerHTML !== html) row.innerHTML = html;
+  lib.classList.toggle("v3-mu-libf", !!cur);
+  heads.forEach(h => { const show = !cur || h.dataset.lfid === cur; h.classList.toggle("v3-mu-off", !show); const nx = h.nextElementSibling; if (nx && nx.classList.contains("v3-pal-items")) nx.classList.toggle("v3-mu-off", !show); });
+  if (cur) { const h = heads.find(x => x.dataset.lfid === cur), g = h && h.querySelector(".v3-pal-g"); if (g && g.getAttribute("aria-expanded") !== "true") g.click(); }
+}
+/* ---- 4D-filtret: aktiva filter som chips (× tar bort), "Visa filtrerat i 3D" enda primärknapp ---- */
+function l3muFilterChipsInit() {
+  if (typeof l3gaListHtml !== "function" || l3gaListHtml._mu) return;
+  const h0 = l3gaListHtml, f = function (acts, P) { const html = h0.apply(this, arguments); try { return l3muFilterChips(html, P); } catch (e) { console.warn(e); return html; } };
+  f._mu = true; window.l3gaListHtml = f; try { l3gaListHtml = f; } catch (e) { /* global */ }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-mulf]"); if (!b || typeof l3plSet !== "function" || typeof l3gaP !== "function") return;
+    e.preventDefault(); e.stopPropagation();
+    const k = b.dataset.mulf, v = b.dataset.muv, lf = { ...(l3gaP().lf || {}) };
+    if (k === "__all") Object.keys(lf).forEach(x => delete lf[x]);
+    else if (Array.isArray(lf[k])) lf[k] = lf[k].filter(x => x !== v); else delete lf[k];
+    l3plSet("lf", lf);
+    if (typeof l3plRenderTab === "function") l3plRenderTab();
+    if (typeof l3pl !== "undefined" && l3pl.dock && typeof l3plDockRender === "function") l3plDockRender();
+  }, true);
+}
+function l3muFilterChips(html, P) {
+  const at = html.indexOf('<div class="v3-fc-r4 v3-ga-fbtns">'); if (at < 0) return html;
+  const lf = (P && P.lf) || {}, E = typeof escHtml === "function" ? escHtml : (x => String(x)), L = v => (Array.isArray(v) ? v : v ? [v] : []);
+  const BOOL = { hideDone: "Dölj klara", onlyDone: "Endast klara", today: "Endast idag", uncoupled: "Endast ej kopplade" };
+  const chips = [];
+  ["area", "activity", "contractor"].forEach(k => L(lf[k]).forEach(v => chips.push([k, v, v])));
+  if (lf.status) chips.push(["status", "", "Status: " + ((typeof PHASE_LABELS !== "undefined" && PHASE_LABELS[lf.status]) || lf.status)]);
+  if (lf.within) chips.push(["within", "", `Startar inom ${Math.round(Number(lf.within) / 7)} v`]);
+  Object.keys(BOOL).forEach(k => { if (lf[k] === true) chips.push([k, "", BOOL[k]]); });
+  if (!chips.length) return html.replace('<div class="v3-fc-r4 v3-ga-fbtns">', '<div class="v3-fc-r4 v3-ga-fbtns v3-mu-fb">');
+  const row = `<div class="v3-mu-chips v3-mu-fchips" data-noicon>${chips.map(([k, v, t]) => `<span class="v3-mu-fc" title="${E(t)}"><span>${E(t)}</span><button type="button" data-mulf="${k}" data-muv="${E(v)}" aria-label="Ta bort filtret ${E(t)}">×</button></span>`).join("")}${chips.length > 1 ? '<button type="button" class="v3-mu-fclr" data-mulf="__all">Rensa alla</button>' : ""}</div>`;
+  return html.slice(0, at) + row + html.slice(at).replace('<div class="v3-fc-r4 v3-ga-fbtns">', '<div class="v3-fc-r4 v3-ga-fbtns v3-mu-fb">');
+}
+/* ---- Namnskyltar i 3D: krockar inte (flyttas upp/ned eller klustras som "+N") och klipps inte i kanterna ---- */
+function l3muLabelsInit() {
+  if (typeof l3RenderLabels !== "function" || l3RenderLabels._mu) return;
+  const r0 = l3RenderLabels, f = function () { const out = r0.apply(this, arguments); try { l3muLabels(); } catch (e) { /* skyltarna är bara visning */ } return out; };
+  f._mu = true; window.l3RenderLabels = f; try { l3RenderLabels = f; } catch (e) { /* global */ }
+}
+function l3muLabels() {
+  const host = document.getElementById("v3Labels"); if (!host) return;
+  const W = host.clientWidth, H = host.clientHeight, M = 4, placed = [];
+  const nodes = [...host.children].filter(e => e.classList.contains("v3-label") && e.style.display !== "none");
+  const hit = r => placed.find(q => r.x < q.r.x + q.r.w + 2 && q.r.x < r.x + r.w + 2 && r.y < q.r.y + q.r.h + 1 && q.r.y < r.y + r.h + 1);
+  nodes.forEach(el => { if (el._mn) { el._mn = 0; el.removeAttribute("data-more"); } });
+  // Markerade först, sedan närmast kameran (poolens ordning)
+  nodes.sort((a, b) => (b.classList.contains("on") ? 1 : 0) - (a.classList.contains("on") ? 1 : 0));
+  for (const el of nodes) {
+    const key = el.className + "|" + el._t; if (el._wk !== key) { el._wk = key; el._w = el.offsetWidth; el._h = el.offsetHeight; }
+    const w = el._w || 40, h = el._h || 18, x0 = parseFloat(el.style.left) || 0, y0 = parseFloat(el.style.top) || 0;
+    // translate(-50%, -100%): rutan ligger ovanför punkten, centrerad
+    let bx = Math.max(M, Math.min(W - w - M, x0 - w / 2)), done = null;
+    for (const dy of [0, -(h + 3), h + 3, -2 * (h + 3), 2 * (h + 3)]) {
+      const by = Math.max(M, Math.min(H - h - M, y0 - h + dy)), r = { x: bx, y: by, w, h };
+      if (!hit(r)) { done = r; break; }
+    }
+    if (!done) { const r = { x: bx, y: Math.max(M, Math.min(H - h - M, y0 - h)), w, h }, q = hit(r); if (q) { q.n = (q.n || 0) + 1; q.el.setAttribute("data-more", "+" + q.n); q.el._mn = 1; } if (el.style.visibility !== "hidden") el.style.visibility = "hidden"; continue; }
+    placed.push({ el, r: done });
+    const t = `${Math.round(done.x - (x0 - w / 2))}px ${Math.round(done.y - (y0 - h))}px`;
+    if (el.style.translate !== t) el.style.translate = t;
+    if (el.style.visibility) el.style.visibility = "";
+  }
 }
 /* Stäng även de nya menyerna när editorn stänger sina */
 (function l3muHook() {
