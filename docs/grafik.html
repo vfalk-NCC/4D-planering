@@ -182,7 +182,15 @@ main.dra::after { content:"Släpp filen"; position:absolute; inset:10px; border:
 
 <input type="file" id="fil" accept=".ifc,.ifczip,.glb,.gltf" hidden>
 <input type="file" id="filScen" accept=".json" hidden>
-<script src="github-storage.js?v=20261219202531"></script>
-<script type="module" src="grafik/app.js?v=20261219202531"></script>
+<script>
+/* Svar från Trimble ID i inloggningsfönstret: skicka koden till huvudsidan och stäng. */
+(function () { var q = new URLSearchParams(location.search); if (window.opener && q.get("state") && (q.get("code") || q.get("error"))) {
+  try { window.opener.postMessage({ tcAuth: 1, code: q.get("code"), state: q.get("state"), error: q.get("error_description") || q.get("error") }, location.origin); } catch (e) {}
+  document.documentElement.innerHTML = "<body style='font:15px system-ui;background:#14171c;color:#ddd;padding:30px'>Inloggad – fönstret stängs…</body>"; window.stop && window.stop(); setTimeout(function () { window.close(); }, 300);
+} })();
+</script>
+<script src="github-storage.js?v=20261219202552"></script>
+<script src="tc-organizer.js?v=20261219202552"></script>
+<script type="module" src="grafik/app.js?v=20261219202552"></script>
 </body>
 </html>

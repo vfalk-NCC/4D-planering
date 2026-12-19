@@ -609,7 +609,7 @@ async function applyScene(d, withMats) {
   machRoot.clear(); tc.detach();
   for (const m of d.maskiner || []) { try { await addMachine(m.lib, new THREE.Vector3(m.p[0] - model.O[0], m.p[1] - model.O[1], m.p[2] - model.O[2]), m.r, { name: m.name, scale: m.s, paint: m.paint }); } catch (e) { console.warn("maskinen saknas", m.lib, e); } }
   renderMiljo(); renderKam(); renderSelPanel(); updateEnv(); dirty();
-  if (d.fyrad) { fyr.day = d.fyrad.day; if (d.fyrad.demo) demoPlan(); else if (fyrToken() && localStorage.getItem("grafik.4d.pid")) loadOrganizerPlan(fyrToken(), localStorage.getItem("grafik.4d.pid")).catch(e => toast("4D: " + e.message, 5000)); }
+  if (d.fyrad) { fyr.day = d.fyrad.day; if (d.fyrad.demo) demoPlan(); else if (tcLoggedIn() && localStorage.getItem("grafik.tc.pid") && /\(TC\)$/.test(d.fyrad.src || "")) loadTcOrganizer(localStorage.getItem("grafik.tc.pid"), localStorage.getItem("grafik.tc.tree")).then(renderFyrad).catch(e => toast("4D: " + e.message, 5000)); else if (fyrToken() && localStorage.getItem("grafik.4d.pid")) loadOrganizerPlan(fyrToken(), localStorage.getItem("grafik.4d.pid")).catch(e => toast("4D: " + e.message, 5000)); }
 }
 let sceneLoaded = false;
 function loadScene() {
@@ -911,10 +911,21 @@ function demoPlan() { // demoplatsen: en egen liten tidplan, så att 4D går att
 function renderFyrad() {
   const el = $("hFyrad"), o = fyr.opt;
   const status = fyr.on ? `<div class="hjalp" style="margin-bottom:8px">${fyr.src}: ${fyr.acts.length} aktiviteter · ${fyr.linked.toLocaleString("sv-SE")} av ${fyr.total.toLocaleString("sv-SE")} objekt kopplade.${fyr.linked ? "" : " Inga GUID:er matchade – är IFC:n exporterad ur samma modell som Organizer-kopplingarna?"}</div>` : "";
+  const pid = localStorage.getItem("grafik.tc.pid") || "", treeId = localStorage.getItem("grafik.tc.tree") || "";
   el.innerHTML = `<h4>Tidplan från Organizer i TC</h4>${status}
+    <div class="rad"><label>Trimble ID</label><span style="flex:1">${tcLoggedIn() ? "✓ Inloggad" : "Inte inloggad"}</span><button id="tcIn">${tcLoggedIn() ? "Logga ut" : "Logga in"}</button></div>
+    <div class="rad"><label>Projekt</label><select id="tcPid">${tcs.projects.length ? tcs.projects.map(p => `<option value="${p.id}" ${p.id === pid ? "selected" : ""}>${p.name}</option>`).join("") : `<option value="${pid}">${pid || "– logga in –"}</option>`}</select></div>
+    ${tcs.trees.length > 1 ? `<div class="rad"><label>Träd</label><select id="tcTree">${tcs.trees.map(t => `<option value="${t.id}" ${t.id === treeId ? "selected" : ""}>${t.name} (${t.acts.length})</option>`).join("")}</select></div>` : ""}
+    <div style="display:flex;gap:6px;margin:8px 0 4px;flex-wrap:wrap"><button class="acc" id="tcHamta">⟳ Hämta från Organizer</button>${model.name === "Demoplats" ? `<button id="fDemo">Demotidplan</button>` : ""}${fyr.on ? `<button id="fAv">Stäng av 4D</button>` : ""}</div>
+    <details style="margin-top:8px"><summary class="hjalp" style="cursor:pointer">Inställningar för inloggningen</summary>
+      <div class="rad"><label>Client ID</label><input type="text" id="tcClient" value="${tcCfg().client}" placeholder="samma som i SketchUp/Tekla"></div>
+      <div class="rad"><label>Scope</label><input type="text" id="tcScope" value="${tcCfg().scope}"></div>
+      <p class="hjalp">Lägg en gång till <b style="user-select:all">${tcRedirect()}</b> som Redirect URI på appen i Trimble Developer Console (där localhost:8765/callback redan står för SketchUp/Tekla).</p>
+    </details>
+    <details><summary class="hjalp" style="cursor:pointer">Hämta i stället från 4D-data (GitHub-token)</summary>
     <div class="rad"><label>GitHub-token</label><input type="text" id="fTok" placeholder="samma som i 4D-planering" value="${fyrToken() ? "••••••••" : ""}"></div>
     <div class="rad"><label>Projekt</label><select id="fPid"><option>${localStorage.getItem("grafik.4d.pid") || "TlX0-hA7k9o"}</option></select></div>
-    <div style="display:flex;gap:6px;margin:8px 0 4px"><button class="acc" id="fHamta">⟳ Hämta tidplanen</button>${model.name === "Demoplats" ? `<button id="fDemo">Demotidplan</button>` : ""}${fyr.on ? `<button id="fAv">Stäng av 4D</button>` : ""}</div>
+    <button id="fHamta">⟳ Hämta från 4D-data</button></details>
     <h4>Visning</h4>
     <div class="rad"><label>Pågående</label><input type="checkbox" id="fAkt" ${o.active ? "checked" : ""}><input type="color" id="fCol" value="${o.color}"></div>
     <div class="rad"><label>Kommande</label><select id="fFut"><option value="ghost" ${o.future === "ghost" ? "selected" : ""}>Som spöke</option><option value="hide" ${o.future === "hide" ? "selected" : ""}>Dolda</option></select></div>
@@ -922,11 +933,24 @@ function renderFyrad() {
     <div class="rad"><label>Uppspelning</label><select id="fSpd">${[[0.5, "½ vecka/s"], [1, "1 vecka/s"], [2, "2 veckor/s"], [4, "4 veckor/s"]].map(([v, l]) => `<option value="${v}" ${fyr.speed === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     <div style="display:flex;gap:6px;margin-top:8px"><button id="fFilm" ${fyr.on ? "" : "disabled"}>🎬 Spela in 4D-film</button></div>
     <h4>Pågår just nu</h4><div class="lista" id="fNu"></div>
-    <p class="hjalp">Kopplingarna är de du gjort i Organizer-träden ("Tidplan – …"). Hämta igen när du kopplat fler objekt. IFC:n ska komma från samma TC-modell, så att objektens GUID stämmer.</p>`;
+    <p class="hjalp">Kopplingarna är de du gjort i Organizer-träden ("Tidplan – …"), och datumen står först i gruppnamnen. Hämta igen när du kopplat fler objekt. IFC:n ska komma från samma TC-modell, så att objektens GUID stämmer.</p>`;
   $("fTok").onfocus = e => { if (e.target.value.startsWith("•")) e.target.value = ""; };
   const tok = () => { const v = $("fTok").value.trim(); return v && !v.startsWith("•") ? v : fyrToken(); };
   $("fTok").onchange = async () => { const t = tok(); if (!t) return; try { const ps = await listProjects(t); localStorage.setItem("grafik.4d.token", t); const cur = $("fPid").value; $("fPid").innerHTML = ps.map(p => `<option ${p === cur ? "selected" : ""}>${p}</option>`).join(""); toast("Token:en fungerar"); } catch (e) { toast(e.message, 5000); } };
-  if (fyrToken()) listProjects(fyrToken()).then(ps => { const cur = $("fPid") && $("fPid").value; if ($("fPid")) $("fPid").innerHTML = ps.map(p => `<option ${p === cur ? "selected" : ""}>${p}</option>`).join(""); }).catch(() => {});
+  $("tcClient").onchange = e => localStorage.setItem("grafik.tc.client", e.target.value.trim());
+  $("tcScope").onchange = e => localStorage.setItem("grafik.tc.scope", e.target.value.trim() || "openid connect");
+  $("tcIn").onclick = async () => {
+    if (tcLoggedIn()) { tcLogout(); tcs.projects = []; renderFyrad(); return; }
+    try { await tcLogin(); toast("Inloggad i Trimble Connect"); await tcProjects(); renderFyrad(); } catch (e) { toast(e.message, 8000); }
+  };
+  if (tcLoggedIn() && !tcs.projects.length && !tcs.listing) { tcs.listing = true; tcProjects().then(renderFyrad).catch(e => toast(e.message, 6000)).finally(() => { tcs.listing = false; }); }
+  $("tcHamta").onclick = () => {
+    if (!tcLoggedIn()) return toast("Logga in med Trimble ID först");
+    if (!model.slots.length) return toast("Öppna IFC:n först");
+    const t = $("tcTree"); loadTcOrganizer($("tcPid").value, t ? t.value : localStorage.getItem("grafik.tc.tree")).then(renderFyrad).catch(e => toast("Kunde inte hämta: " + e.message, 8000));
+  };
+  if ($("tcTree")) $("tcTree").onchange = e => { const t = tcs.trees.find(x => x.id === e.target.value); if (t) { localStorage.setItem("grafik.tc.tree", t.id); setPlan(t.acts, `${t.name} (TC)`); saveSceneSoon(); } };
+  if (fyrToken() && localStorage.getItem("grafik.4d.token")) listProjects(fyrToken()).then(ps => { const cur = $("fPid") && $("fPid").value; if ($("fPid")) $("fPid").innerHTML = ps.map(p => `<option ${p === cur ? "selected" : ""}>${p}</option>`).join(""); }).catch(() => {});
   $("fHamta").onclick = () => { const t = tok(); if (!t) return toast("Fyll i GitHub-token:en (samma som i 4D-planerings inställningar)", 5000); if (!model.slots.length) return toast("Öppna IFC:n först"); loadOrganizerPlan(t, $("fPid").value).catch(e => toast("Kunde inte hämta: " + e.message, 7000)); };
   if ($("fDemo")) $("fDemo").onclick = demoPlan;
   if ($("fAv")) $("fAv").onclick = () => { fyr.on = false; fyr.acts = []; prepare4d(); model.slots.forEach(s => { s.mesh.visible = s.visible; }); shadowsDirty(); renderFyrad(); renderTidlinje(); saveSceneSoon(); };
@@ -991,6 +1015,122 @@ $("tlDag").oninput = e => { fyr.playing = false; set4dDay(+e.target.value); };
 $("tlSpela").onclick = () => play4d();
 $("tlBak").onclick = () => set4dDay(Math.max(fyr.min, fyr.day - 7));
 $("tlFram").onclick = () => set4dDay(Math.min(fyr.max, fyr.day + 7));
+
+/* ---------- Trimble Connect direkt (Victor 2026-12-19: "Jag hämtar ju till SketchUp och Tekla utan token, jag vill hämta
+   organizer från mitt Trimble Connect-projekt") ----------
+   Samma inloggning som SketchUp/Tekla: Trimble ID med PKCE och samma Client ID (appen i Trimble Developer Console).
+   Webbsidan tar emot svaret på sin egen adress (redirect URI = grafik.html, läggs till i appen en gång).
+   Förnyelsen är "seriell PKCE" som i Tekla: nästa förnyelses utmaning skickas med varje gång. Organizer läses med
+   tc-organizer.js (samma kod som i 4D-planering). Aktivitetens datum står först i gruppnamnet
+   ("2027-01-12 → 01-30 · Hardox-montage"), så tidplanen kommer helt från Organizer. */
+const TCID = { auth: "https://id.trimble.com/oauth/authorize", token: "https://id.trimble.com/oauth/token" };
+const TC_HOSTS = { EU: "https://app21.connect.trimble.com/tc/api/2.0/", US: "https://app.connect.trimble.com/tc/api/2.0/", UK: "https://app22.connect.trimble.com/tc/api/2.0/", AU: "https://app32.connect.trimble.com/tc/api/2.0/", SG: "https://app31.connect.trimble.com/tc/api/2.0/" };
+const tcCfg = () => ({ client: (localStorage.getItem("grafik.tc.client") || "").trim(), scope: localStorage.getItem("grafik.tc.scope") || "openid connect" });
+const tcRedirect = () => location.origin + location.pathname;
+const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function pkce() { const v = b64url(crypto.getRandomValues(new Uint8Array(48))); return [v, b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))]; }
+const tcs = { access: "", until: 0, projects: [], trees: [] };
+const tcLoggedIn = () => !!localStorage.getItem("grafik.tc.refresh");
+async function tcPostToken(f) {
+  let r;
+  try { r = await fetch(TCID.token, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(f) }); }
+  catch (e) { throw new Error("Trimble ID gick inte att nå från webbsidan (" + e.message + ")"); }
+  const t = await r.text();
+  if (!r.ok) { const e = new Error(`Trimble ID svarade ${r.status}: ${t.slice(0, 200)}`); e.status = r.status; throw e; }
+  return JSON.parse(t);
+}
+function tcSave(t, nv) {
+  tcs.access = t.access_token || ""; tcs.until = Date.now() + ((t.expires_in || 3600) - 60) * 1000;
+  if (t.refresh_token) localStorage.setItem("grafik.tc.refresh", t.refresh_token);
+  localStorage.setItem("grafik.tc.ver", nv);
+}
+async function tcAccess() {
+  if (tcs.access && Date.now() < tcs.until) return tcs.access;
+  const ref = localStorage.getItem("grafik.tc.refresh"), ver = localStorage.getItem("grafik.tc.ver");
+  if (!ref || !ver) throw new Error("Logga in i Trimble Connect först");
+  const [nv, nc] = await pkce();
+  try { tcSave(await tcPostToken({ grant_type: "refresh_token", refresh_token: ref, client_id: tcCfg().client, code_verifier: ver, code_challenge: nc, code_challenge_method: "S256" }), nv); }
+  catch (e) { if (e.status === 400 || e.status === 401) tcLogout(); throw new Error("Inloggningen har gått ut – logga in igen. " + e.message); }
+  return tcs.access;
+}
+function tcLogout() { ["grafik.tc.refresh", "grafik.tc.ver"].forEach(k => localStorage.removeItem(k)); tcs.access = ""; }
+async function tcLogin() {
+  const { client, scope } = tcCfg();
+  if (!client) throw new Error("Fyll i Client ID under Inställningar (samma som i SketchUp/Tekla)");
+  const [ver, chal] = await pkce(), state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  localStorage.setItem("grafik.tc.pending", JSON.stringify({ ver, state }));
+  const url = TCID.auth + "?" + new URLSearchParams({ response_type: "code", client_id: client, redirect_uri: tcRedirect(), scope, state, code_challenge: chal, code_challenge_method: "S256" });
+  const w = window.open(url, "tclogin", "width=520,height=720");
+  if (!w) { location.href = url; return new Promise(() => {}); } // popup spärrad: hela sidan går via Trimble ID
+  return new Promise((res, rej) => {
+    const on = ev => {
+      if (ev.origin !== location.origin || !ev.data || !ev.data.tcAuth) return;
+      window.removeEventListener("message", on);
+      if (ev.data.error) rej(new Error("Trimble ID: " + ev.data.error)); else tcExchange(ev.data.code, ev.data.state).then(res, rej);
+    };
+    window.addEventListener("message", on);
+  });
+}
+async function tcExchange(code, state) {
+  const p = JSON.parse(localStorage.getItem("grafik.tc.pending") || "{}"); localStorage.removeItem("grafik.tc.pending");
+  if (!p.state || p.state !== state) throw new Error("Inloggningssvaret hörde inte till den här inloggningen – försök igen");
+  const [nv, nc] = await pkce();
+  tcSave(await tcPostToken({ grant_type: "authorization_code", code, redirect_uri: tcRedirect(), client_id: tcCfg().client, code_verifier: p.ver, code_challenge: nc, code_challenge_method: "S256" }), nv);
+}
+async function tcProjects() {
+  const H = { Authorization: "Bearer " + await tcAccess() }, out = [];
+  await Promise.all(Object.entries(TC_HOSTS).map(async ([reg, host]) => {
+    try { const r = await fetch(host + "projects?pageSize=500&sortBy=%2Bname", { headers: H }); if (!r.ok) return; const d = await r.json(); (Array.isArray(d) ? d : d.items || []).forEach(p => { if (!out.some(x => x.id === p.id)) out.push({ id: p.id, name: p.name || p.id, location: p.location || (reg === "EU" || reg === "UK" ? "europe" : reg === "AU" ? "australia" : reg === "SG" ? "asia" : "northamerica"), forestId: p.forestId }); }); } catch (e) { /* regionen svarar inte */ }
+  }));
+  out.sort((a, b) => a.name.localeCompare(b.name, "sv"));
+  return (tcs.projects = out);
+}
+const ORG_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:\s*→\s*(?:(\d{4})-)?(\d{2})-(\d{2}))?\s*·\s*(.*)$/;
+/* Organizer-trädet -> aktiviteter: varje grupp hör till närmaste grupp (sig själv eller förälder) vars namn börjar med datum. */
+function orgActs(tree) {
+  const byId = new Map(tree.groups.map(g => [g.id, g])), acts = new Map();
+  const seg = g => String(g.name || "").split("/").map(s => s.trim()).filter(Boolean);
+  const dated = g => {
+    for (let x = g, n = 0; x && n < 50; x = byId.get(x.parentId), n++) {
+      const sg = seg(x);
+      for (let i = sg.length - 1; i >= 0; i--) { const m = ORG_DATE.exec(sg[i]); if (m) return { key: x === g ? sg.slice(0, i + 1).join("/") : seg(x).slice(0, i + 1).join("/"), m, area: sg.slice(0, i).join(" / ") }; }
+    }
+    return null;
+  };
+  tree.groups.forEach(g => {
+    const d = dated(g); if (!d) return;
+    let a = acts.get(d.key);
+    if (!a) {
+      const m = d.m, sy = +m[1], s = Date.UTC(sy, +m[2] - 1, +m[3]) / DAY;
+      let e = s; if (m[5]) { let ey = m[4] ? +m[4] : sy; e = Date.UTC(ey, +m[5] - 1, +m[6]) / DAY; if (e < s && !m[4]) e = Date.UTC(ey + 1, +m[5] - 1, +m[6]) / DAY; }
+      a = { key: d.key, name: m[7] || d.key, area: d.area, s, e, guids: [] }; acts.set(d.key, a);
+    }
+    g.guids.forEach(x => a.guids.push(x));
+  });
+  return [...acts.values()].map(a => ({ ...a, guids: [...new Set(a.guids)] }));
+}
+async function loadTcOrganizer(pid, treeId) {
+  const p = tcs.projects.find(x => x.id === pid) || { id: pid, location: localStorage.getItem("grafik.tc.loc") || "europe" };
+  prog("Hämtar Organizer från Trimble Connect…", 0.2);
+  try {
+    const res = await tcOrganizerFetch(await tcAccess(), p, null);
+    tcs.trees = res.trees.map(t => ({ ...t, acts: orgActs(t) })).filter(t => t.acts.length);
+    if (!tcs.trees.length) throw new Error("Hittade inga Organizer-grupper med datum först i namnet (\"2027-01-12 → 01-30 · …\"). Skicka tidplanen till Organizer från 4D-planering först.");
+    const t = tcs.trees.find(x => x.id === treeId) || tcs.trees.find(x => /^Tidplan –/.test(x.name) && !/per (vecka|månad|status)/i.test(x.name)) || tcs.trees[0];
+    localStorage.setItem("grafik.tc.pid", pid); localStorage.setItem("grafik.tc.loc", p.location || ""); localStorage.setItem("grafik.tc.tree", t.id);
+    setPlan(t.acts, `${t.name} (TC)`);
+    toast(`Organizer: ${fyr.acts.length} aktiviteter med objekt, ${fyr.linked.toLocaleString("sv-SE")} av ${fyr.total.toLocaleString("sv-SE")} objekt kopplade`, 5000);
+    saveSceneSoon();
+  } catch (e) { if (e.log) console.warn(e.log.join("\n")); throw e; } finally { prog(null); }
+}
+// Svaret från Trimble ID i samma flik (när popupen spärrades)
+{
+  const q = new URLSearchParams(location.search);
+  if ((q.get("code") || q.get("error")) && q.get("state") && !window.opener) {
+    history.replaceState(null, "", tcRedirect());
+    if (q.get("code")) tcExchange(q.get("code"), q.get("state")).then(() => { toast("Inloggad i Trimble Connect"); showTab("h", "fyrad"); renderFyrad(); }).catch(e => toast(e.message, 7000));
+  }
+}
 
 /* ================= händelser ================= */
 function showTab(side, t) {
