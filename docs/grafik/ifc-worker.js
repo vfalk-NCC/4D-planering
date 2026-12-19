@@ -74,8 +74,8 @@ self.onmessage = async ev => {
     const onMesh = mesh => {
       n++;
       const eid = mesh.expressID, cls = typeName(eid), mat = matOf.get(eid) || "";
-      let name = "";
-      try { const L = A.GetLine(id, eid, false); name = (L.Name && L.Name.value) || ""; } catch (e) { /* utan namn */ }
+      let name = "", guid = "";
+      try { const L = A.GetLine(id, eid, false); name = (L.Name && L.Name.value) || ""; guid = (L.GlobalId && L.GlobalId.value) || ""; } catch (e) { /* utan namn */ }
       for (let gi = 0; gi < mesh.geometries.size(); gi++) {
         const pg = mesh.geometries.get(gi), geom = A.GetGeometry(id, pg.geometryExpressID);
         const v = A.GetVertexArray(geom.GetVertexData(), geom.GetVertexDataSize()), ix = A.GetIndexArray(geom.GetIndexData(), geom.GetIndexDataSize());
@@ -108,7 +108,7 @@ self.onmessage = async ev => {
           else { s.uv.push(X); s.uv.push(Y); }
         }
         for (let k = 0; k < ix.length; k++) s.idx.push(ix[k] + base0);
-        s.objs.push([eid, i0, ix.length, name]);
+        s.objs.push([eid, i0, ix.length, name, guid]); // guid: kopplingen till Organizer i TC (4D)
         tris += ix.length / 3;
       }
       const now = Date.now();
