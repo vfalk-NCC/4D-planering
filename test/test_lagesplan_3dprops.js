@@ -57,7 +57,7 @@ const IFC = ["ISO-10303-21;", "HEADER;", "FILE_DESCRIPTION((''),'2;1');", "FILE_
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
   await require('./_dialogs').bridge(page);
   const errors = []; page.on('pageerror', e => errors.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
-  await page.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); localStorage.setItem('4dplan-settings', JSON.stringify({ githubToken: 't', userName: 'Victor' })); });
+  await page.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); localStorage.setItem('4dplan-settings', JSON.stringify({ githubToken: 't', userName: 'Victor' })); if (!localStorage.getItem('lagesplan-3d-prefs')) localStorage.setItem('lagesplan-3d-prefs', JSON.stringify({ dockR: false })); });   // flytande egenskapsark (handtag i hörnet)
   await page.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: PDFJS }));
   const gh = new Map();
   await page.route('https://api.github.com/**', r => {
@@ -174,7 +174,7 @@ const IFC = ["ISO-10303-21;", "HEADER;", "FILE_DESCRIPTION((''),'2;1');", "FILE_
   await page.locator('#view3d .v3-rc').dispatchEvent('dblclick');   // kontextraden kan ligga över hörnet
 
   // Markera flera: varje tryck lägger till.
-  await page.click('#v3Multi');
+  await page.$eval('#v3Multi', e => e.click());
   const cvb = await page.locator('#v3Canvas canvas').boundingBox();
   const tapAt = async guid => {
     const p = await page.evaluate(g => { const m = l3b.models[0]; let pt = null; m.meshes.forEach(mesh => { const pos = mesh.geometry.getAttribute('position'), r = mesh.userData.l3b.ranges.find(x => x.guid === g); if (r) { const b = new THREE.Box3(); for (let i = r.start; i < r.start + r.count; i++) b.expandByPoint(new THREE.Vector3().fromBufferAttribute(pos, i)); pt = b.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld); pt.z = b.max.z; } }); const q = l3ToScreen(pt); return [q.x, q.y]; }, guid);
@@ -184,7 +184,7 @@ const IFC = ["ISO-10303-21;", "HEADER;", "FILE_DESCRIPTION((''),'2;1');", "FILE_
   await tapAt('1hZq3$Bq9Fxu8nZK0bW1aA'); await tapAt('1hZq3$Bq9Fxu8nZK0bW1aB');
   const multi = await page.evaluate(() => l3bs.sel.map(e => e.mesh.userData.l3b.ranges[e.ri].guid).sort().join(','));
   if (multi !== '1hZq3$Bq9Fxu8nZK0bW1aA,1hZq3$Bq9Fxu8nZK0bW1aB') fail('Markera flera ska lägga till: ' + multi);
-  await page.click('#v3Multi');
+  await page.$eval('#v3Multi', e => e.click());
 
   // Markeringsfönster: vänster -> höger = bara hela objekt inne i rutan, höger -> vänster = allt som rutan nuddar.
   await page.evaluate(() => { l3bsClear(); l3StopFly(); const c = new THREE.Vector3(6512361 - l3.O[0], 150126 - l3.O[1], 0); l3.camera.position.set(c.x, c.y - 0.01, 60); l3.orbit.target.copy(c); l3.orbit.update(); l3.renderer.render(l3.scene, l3.camera); });

@@ -24,7 +24,7 @@ const OBJ = ['v 0 0 0', 'v 6 0 0', 'v 6 2.5 0', 'v 0 2.5 0', 'v 0 0 2.6', 'v 6 0
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
   await require('./_dialogs').bridge(page);
   const errors = []; page.on('pageerror', e => errors.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
-  await page.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); localStorage.setItem('4dplan-settings', JSON.stringify({ githubToken: 't', userName: 'Victor' })); localStorage.setItem('4dplan-sketchfab-token', 'sf-key'); });
+  await page.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); localStorage.setItem('4dplan-settings', JSON.stringify({ githubToken: 't', userName: 'Victor' })); if (!localStorage.getItem('lagesplan-3d-prefs')) localStorage.setItem('lagesplan-3d-prefs', JSON.stringify({ dockR: false })); localStorage.setItem('4dplan-sketchfab-token', 'sf-key'); });
   await page.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: PDFJS }));
   // Sketchfab: inloggad, en träff.
   await page.route('https://api.sketchfab.com/**', r => {

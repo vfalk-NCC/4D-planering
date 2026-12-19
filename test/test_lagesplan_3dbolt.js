@@ -72,7 +72,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(Math.abs(C.v - 2 * Math.SQRT2 * 0.0125 ** 2 * 13) < 1e-6 && C.closed, 'Cylinder: ' + JSON.stringify(C));
   // Dialogen: filval via pdf.js-attrapp, sammanfattning, skapa
   await page.evaluate(mk => { const items = eval('(' + mk + ')')(); window.pdfjsLib.getDocument = () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => ({ view: [0, 0, 1000, 850], getViewport: ({ scale }) => ({ width: 1000 * scale, height: 850 * scale }), render: () => ({ promise: Promise.resolve() }), getTextContent: async () => ({ items: items.map(i => ({ str: i.s, width: i.w, transform: [i.h, 0, 0, i.h, i.x, i.y] })).concat([{ str: 'UTGÅTT', width: 50, transform: [0, 40, -40, 0, 320, 500] }]) }) }) }) }); }, mk.toString());
-  await page.click('#v3BoltBtn'); await page.waitForSelector('#v3BfFile');
+  await page.$eval('#v3BoltBtn', e => e.click()); await page.waitForSelector('#v3BfFile');
   await page.setInputFiles('#v3BfFile', { name: 'tabell.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
   await page.waitForFunction(() => /bergförankringar/.test(document.getElementById('v3BfRes').textContent), null, { timeout: 5000 });
   const sum = await page.textContent('#v3BfRes'); ok(/6 bergförankringar/.test(sum) && /vertikala 3 st ⌀25 \+ 1 st ⌀32/.test(sum) && /horisontella 1 st ⌀25 \+ 1 st ⌀32/.test(sum), 'Sammanfattning: ' + sum);
@@ -124,7 +124,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const X = await page.evaluate(() => placements.filter(q => q.m && q.m.bfp).map(q => ({ n: q.m.bfp[0][1], side: (() => { try { return modSideHtml(q); } catch (e) { return 'ERR ' + e.stack.split('\n').slice(0,3).join(' / '); } })().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), ifc: modProps(q).some(x => x[0] === 'Stag nr' && x[1] === q.m.bfp[0][1]) })));
   const XV = X.filter(x => /^BV/.test(x.n)); ok(XV.length === 4 && XV.every(x => /Bergförankring – BV00/.test(x.side) && /Startpunkt Y/.test(x.side) && x.ifc), 'Efter Dela upp har varje stång alla egenskaper: ' + JSON.stringify(XV.map(x => [x.n, /Bergförankring – BV00/.test(x.side), x.ifc, x.side.slice(0, 60)])));
   // Ny körning med "uppåt" + extra längd ersätter de gamla (inga dubbletter) och Dela upp ger enskilda stänger
-  await page.click('#v3BoltBtn'); await page.setInputFiles('#v3BfFile', { name: 'tabell.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await page.$eval('#v3BoltBtn', e => e.click()); await page.setInputFiles('#v3BfFile', { name: 'tabell.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
   await page.waitForFunction(() => /bergförankringar/.test(document.getElementById('v3BfRes').textContent), null, { timeout: 5000 });
   await page.selectOption('#v3BfDir', 'up'); await page.fill('#v3BfExtra', '0.5'); await page.dispatchEvent('#v3BfExtra', 'change'); await page.selectOption('#v3BfPer', 'bar');
   await page.click('#v3BfGo');

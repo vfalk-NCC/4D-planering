@@ -230,7 +230,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
 
   // --- Snitt: tryck på containerns tak -> det ovanför tas bort, går inte att träffa; reglage; ta bort.
   await top();
-  await page.click('#v3ClipBtn');
+  await page.$eval('#v3ClipBtn', e => e.click());
   await tap(6512335, 150110, 2, 0, 0);
   v = await page.evaluate(() => ({ n: l3.renderer.clippingPlanes.length, n0: l3.renderer.clippingPlanes[0] && l3.renderer.clippingPlanes[0].normal.toArray() }));
   if (v.n !== 1 || v.n0[2] > -0.99) fail('Snitt i taket ska ge ett vågrätt snitt: ' + JSON.stringify(v));

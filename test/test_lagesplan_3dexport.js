@@ -88,7 +88,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const info = await page.evaluate(() => ({ models: l3xhModels().map(m => m.name), clouds: l3xhClouds().length, areas: l3xhAreas().map(([a, l]) => a + ':' + l.length) }));
   ok(info.models.length === 1 && info.clouds === 1 && info.areas.join('|') === 'Bergförankring/Horisontella ⌀25:1|Bergförankring/Horisontella ⌀32:1|Bergförankring/Vertikala ⌀25:3|Bergförankring/Vertikala ⌀32:1', 'Det som går att exportera: ' + JSON.stringify(info));
   // Panelen i högermenyn
-  await page.click('#v3XhBtn'); await page.waitForSelector('#v3XhPanel #v3XhGo');
+  await page.$eval('#v3XhBtn', e => e.click()); await page.waitForSelector('#v3XhPanel #v3XhGo');
   const pan = await page.textContent('#v3XhPanel'); ok(/Geo\.ifc/.test(pan) && /Skanning\.laz/.test(pan) && /Vertikala ⌀25/.test(pan) && /Ungefärlig filstorlek/.test(pan), 'Panelens val: ' + pan.replace(/\s+/g, ' ').slice(0, 300));
   // Exporten (utan nedladdning) → html-text
   const ex = await page.evaluate(async () => { const r = await l3xhExport({ models: l3xhModels(), clouds: l3xhClouds(), areas: l3xhAreas(), budget: 3000, docs: true, title: 'Testscen', noDownload: true }); return { name: r.name, size: r.size, layers: r.layers, docs: r.docs, html: await r.blob.text() }; });

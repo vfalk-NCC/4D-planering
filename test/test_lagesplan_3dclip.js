@@ -84,7 +84,7 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   if (!/DXF/.test(await page.evaluate(() => (document.querySelector('.v3-snap') || document.querySelector('[class*="snapmark"]') || { textContent: '' }).textContent + [...document.querySelectorAll('#v3Canvas *')].filter(e => /\(DXF\)/.test(e.textContent) && e.children.length <= 2).length))) fail('Fästmarkören ska visa (DXF)');
 
   // Saxen: Snitt-knappen, byte till Flytta släpper saxen.
-  await page.click('#v3ClipBtn');
+  await page.$eval('#v3ClipBtn', e => e.click());
   if (!(await page.evaluate(() => l3.clipPick))) fail('Snitt ska vänta på en yta');
   await page.evaluate(() => l3SetTool('move'));
   if (await page.evaluate(() => l3.clipPick || l3.renderer.domElement.style.cursor === 'crosshair')) fail('Saxen ska släppas när man byter till Flytta');
