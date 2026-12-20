@@ -82,6 +82,7 @@ function l3muGroups() {
       { t: "Tavla och Gantt", ico: "calendar", sub: "Dockad tidplan under 3D-vyn", fn: ["l3plDockToggle"] },
       { t: "Tidplan och film", ico: "film", sub: "Fliken 4D-planering i vänsterpanelen", fn: ["l3PalTab", "plan"] },
       { t: "Montageordning…", ico: "play", fn: ["l3mtToggle", true] },
+      { t: "Uppdragsgenomgång…", ico: "target", sub: "Filmisk genomspelning av veckan: rutter, lyft och krockar", fn: ["l3brOpen"] },
       { t: "Tidplansscenarier…", ico: "files", el: "#v3ScenBtn" },
       { t: "Info-bubblor…", ico: "message", fn: ["l3bubPanel"] }
     ] },
