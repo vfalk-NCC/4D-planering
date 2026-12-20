@@ -414,3 +414,44 @@ function l3muLabels() {
   const t = setInterval(() => { wrap(); if (l3muBuild() || l3mu.built) { if (document.getElementById("v3GridBtn") || Date.now() - t0 > 8000) clearInterval(t); } }, 250); const t0 = Date.now();
   // Knappar som andra filer lägger till senare (Rutnät, 3D-text, Punkter …) är dolda med CSS och nås via menyerna.
 })();
+
+/* ---------------------------------------------------------------------
+   Steg 5: dialogerna. Esc stänger den senast öppnade 3D-dialogen (inte bara de fem
+   som l3DialogKey känner till), och X-knappen blir en linjeikon.
+   --------------------------------------------------------------------- */
+(function l3muDlgHook() {
+  const wrap = () => {
+    if (typeof l3Dlg !== "function") return false; if (l3Dlg._mu) return true;
+    const d0 = l3Dlg; const d = function (id) { const el = d0.apply(this, arguments); try { el.dataset.muT = String(Date.now()); const x = el.querySelector(".v3-dlg-h .v3-x"); if (x && !x.querySelector("svg") && typeof uiIcon === "function") { x.innerHTML = uiIcon("x"); x.setAttribute("aria-label", "Stäng"); } } catch (e) { /* ignore */ } return el; };
+    d._mu = true; window.l3Dlg = d; try { l3Dlg = d; } catch (e) { /* function-deklaration */ }
+    return true;
+  };
+  const t = setInterval(() => { if (wrap()) clearInterval(t); }, 300);
+  const newest = () => { const open = [...document.querySelectorAll("#view3d .v3-dlg:not(.hidden)")].filter(d => d.offsetParent !== null && d.id); open.sort((x, y) => (+y.dataset.muT || 0) - (+x.dataset.muT || 0)); return open[0]; };
+  const wrapKey = () => {
+    if (typeof l3DialogKey !== "function") return false; if (l3DialogKey._mu) return true;
+    const k0 = l3DialogKey; const k = function (e) {
+      if (e && e.key === "Escape" && !(typeof l3 !== "undefined" && (l3.dlgPick || l3.clipPick))
+        && ![...document.querySelectorAll("#view3d .v3-pop, #view3d .v3-mn-pop")].some(p => !p.classList.contains("hidden") && p.offsetParent !== null)) {
+        const d = newest(); if (d && typeof l3DlgClose === "function" && l3DlgClose(d.id)) return true;
+      }
+      return k0.apply(this, arguments);
+    };
+    k._mu = true; window.l3DialogKey = k; try { l3DialogKey = k; } catch (e) { /* function-deklaration */ }
+    return true;
+  };
+  const t2 = setInterval(() => { if (wrapKey()) clearInterval(t2); }, 300);
+})();
+
+/* ---------------------------------------------------------------------
+   Steg 6: 2D-menyn i samma stil (CSS i style#uiMenus2dCss). Här bara det som kräver
+   markup: ikoner i zoomraden och "Ny arbetsyta" som ikonknapp bredvid arbetsytevalet.
+   --------------------------------------------------------------------- */
+function ui2dInit() {
+  if (typeof uiIcon !== "function" || ui2dInit.done) return; ui2dInit.done = true;
+  const set = (id, ico, lbl) => { const b = document.getElementById(id); if (!b) return; b.innerHTML = uiIcon(ico) + (lbl ? `<span>${lbl}</span>` : ""); if (!b.getAttribute("aria-label")) b.setAttribute("aria-label", b.title || lbl || ""); };
+  set("btnZoomIn", "plus"); set("btnZoomOut", "minus");
+  const np = document.getElementById("btnNewPlan");
+  if (np) { np.classList.add("ui-mu-ic"); np.innerHTML = uiIcon("plus") + "<span>Ny arbetsyta</span>"; np.setAttribute("aria-label", "Ny arbetsyta"); np.title = "Ny arbetsyta: skapa en ny arbetsyta från en PDF-ritning"; }
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ui2dInit); else ui2dInit();

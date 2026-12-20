@@ -92,6 +92,9 @@ const UI_ICON_PATHS = {
   play: '<path d="m7 4 13 8-13 8z"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  fold: '<path d="M4 12h16M8 20l4-4 4 4M8 4l4 4 4-4"/>',
+  unfold: '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
   dashed: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
   refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
@@ -126,7 +129,7 @@ const UI_EMOJI = {
   "⏹": "stop", "🏷": "tag", "📝": "note", "🖌": "brush", "⇕": "updown", "📱": "phone", "⏱": "timer", "🏢": "building",
   "🕘": "history", "📚": "library", "⭐": "star", "📊": "chart", "🔤": "type", "🖥": "monitor", "✋": "hand", "⏸": "pause",
   "📴": "offline", "🌐": "globe", "⚓": "anchor", "🧱": "bricks", "🔌": "plug", "🪜": "ladder", "🔀": "branch", "📌": "pin", "🌤": "sun", "☀": "sun", "📂": "folder", "✎": "pencil", "⇣": "download",
-  "↔": "move", "⟳": "rotcw", "⟲": "rotccw", "▶": "play", "◀": "chevL", "⏵": "play", "⎘": "copy", "⧉": "copy", "＋": "plus", "⬚": "dashed", "〰": "fence", "⤢": "maximize", "▭": "dashed",
+  "↔": "move", "⟳": "rotcw", "⟲": "rotccw", "▶": "play", "◀": "chevL", "⏵": "play", "⎘": "copy", "⧉": "copy", "＋": "plus", "⊟": "fold", "⊞": "unfold", "⬚": "dashed", "〰": "fence", "⤢": "maximize", "▭": "dashed",
 };
 const UI_EMOJI_RE = new RegExp("^(\\s*)(" + Object.keys(UI_EMOJI).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\uFE0F?(?:\\s+|$)", "u");
 
