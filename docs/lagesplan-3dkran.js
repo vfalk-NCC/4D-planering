@@ -26,8 +26,8 @@ function l3kranHtml(p) {
     <div class="v3-kran-btns" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 8px;"><button type="button" data-kran-step="-15" title="Vrid överdelen 15° medurs">↻ −15°</button><button type="button" data-kran-step="0" title="Överdelen rakt fram längs undervagnen (som i IFC:n)">0°</button><button type="button" data-kran-step="15" title="Vrid överdelen 15° moturs">↺ +15°</button><button type="button" data-kran-step="180" title="Vänd överdelen ett halvt varv">180°</button></div>
     ${fam.length > 1 ? `<label class="v3-field"><span>Arbetsläge</span><select data-kran="state">${fam.map(x => `<option value="${esc(x.id)}"${x.id === k.id ? " selected" : ""}>${esc(x.state)}</option>`).join("")}</select></label>` : ""}
     ${k.R ? `<label class="v3-chk" style="display:block;margin:6px 0;" title="Visar arbetsradien (${l3kranFmt(k.R)} m från svängaxeln) som en ring på marken. Färg och form ställs under Räckvidd."><input type="checkbox" data-kran="ring" ${ringOn ? "checked" : ""} /> Visa arbetsradien ${l3kranFmt(k.R)} m som ring</label>` : ""}
-    <div class="v3-sub" style="line-height:1.5;">${k.info.map(([a, b]) => `${esc(a)} <b>${esc(b)}</b>`).join(" · ")}</div>
-    <div class="v3-sub" style="opacity:.75;">Källa: ${esc(k.ifc)}.ifc · samordningsmodell, inte lyftplan</div>`;
+    <div class="v3-sub" data-kran-info style="line-height:1.5;">${(typeof placeRiggInfo === "function" ? placeRiggInfo(p, k.info) : k.info).map(([a, b]) => `${esc(a)} <b>${esc(b)}</b>`).join(" · ")}</div>
+    <div class="v3-sub" style="opacity:.75;">Källa: ${esc(k.src || k.ifc + ".ifc")} · samordningsmodell, inte lyftplan</div>`;
 }
 
 function l3kranBind(side, p) {

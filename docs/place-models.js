@@ -638,9 +638,10 @@ function placeModelMeshes(doc, p, o) {
   if (!mesh) return [];
   const k = placeScale(p), t = (Number(p.rot) || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
   const z = (Number(p.z) || 0) + (Number(p.dz) || 0);
-  const slew = a.builtin && typeof placeKranSlew === "function" ? placeKranSlew(p) : 0;   // kranens överdel (place-kranar.js)
+  const rigL = mesh.rig && typeof placeRiggLos === "function" ? placeRiggLos(p) : null;   // rörliga delar (place-rigg.js)
+  const slew = !rigL && a.builtin && typeof placeKranSlew === "function" ? placeKranSlew(p) : 0;   // kranens överdel (place-kranar.js)
   return mesh.parts.filter(pt => pt.i.length >= 3).map(pt => {
-    const pts = [], PP = slew && pt.s ? placeKranPartPts(pt, slew) : pt.p;
+    const pts = [], PP = rigL ? placeRiggPartPts(pt, rigL) : slew && pt.s ? placeKranPartPts(pt, slew) : pt.p;
     for (let i = 0; i < PP.length; i += 3) {
       const lx = PP[i] / 1000 * k, ly = PP[i + 1] / 1000 * k, lz = PP[i + 2] / 1000 * k;
       pts.push(`(${ifcNum(p.x + lx * c - ly * s - o[0])},${ifcNum(p.y + lx * s + ly * c - o[1])},${ifcNum(z + lz - o[2])})`);
@@ -719,7 +720,7 @@ async function pmSaveAsset(pd, scale) {
     meshPath = `projects/${encodeURIComponent(projectId)}/models/${id}.mesh.json`;
     await ghUploadBinary(settings.githubToken, meshPath, new File([JSON.stringify(pd.mesh)], `${id}.mesh.json`), `Geometri för modellen ${pd.name}`);
   }
-  const a = { id, name: pd.name, kind: pd.kind, meshPath, source: pd.source, uid: pd.uid || null, url: pd.url || null, author: pd.author || null, license: pd.license || null,
+  const a = { id, name: pd.name, kind: pd.kind, meshPath, source: pd.source, uid: pd.uid || null, url: pd.url || null, author: pd.author || null, license: pd.license || null, ...(pd.grupp ? { grupp: pd.grupp } : {}),
     bbox: pd.bbox, geo: pd.geo || null, tris: pd.tris || null, factor: pd.factor || null, offset: pd.offset || null, scale: pd.kind === "mesh" ? scale || 1 : 1,
     path, size: body.length, dl_size: pd.dlSize || null, outline: pd.mesh ? pmOutline(pd.mesh, pd.bbox) : null, created_at: new Date().toISOString(), by: settings.userName || null };
   await ghWriteJSON(settings.githubToken, pmAssetsPath(), arr => [...(arr || []).filter(x => x.id !== id), a], `Modell till Placera i 3D: ${pd.name}`);
@@ -729,6 +730,9 @@ async function pmSaveAsset(pd, scale) {
   return a;
 }
 async function pmFromFile(file) {
+  if (typeof BIB3D_EXT !== "undefined" && BIB3D_EXT.test(file.name)) {   // Mitt 3D-bibliotek (place-bib3d.js)
+    const l = await bib3dLas(await file.arrayBuffer()); if (l.length > 1) throw new Error("Filen har flera modeller. Släpp den i 3D-fönstret i stället, så läggs alla in."); return { ...l[0], dlSize: file.size };
+  }
   const name = file.name.replace(/\.(ifc|glb|gltf|zip|kmz|dae|obj|stl|ply|3ds|fbx|3dm|stp|step|igs|iges|brep|brp|xml|landxml|tif|tiff)$/i, "");
   if (/\.skp$/i.test(file.name)) throw new Error(PM_SKP_MSG);
   if (/\.ifc$/i.test(file.name)) {
@@ -956,8 +960,8 @@ function renderPmBrowser() {
   } else if (pmState.tab === "tc") {
     body = pmTcHtml(esc);
   } else {
-    body = `<div class="pm-drop" id="pmDrop">
-        <b>Släpp en fil här</b> eller <label class="pm-pick">välj fil<input type="file" id="pmFile" accept=".ifc,.glb,.gltf,.dae,.obj,.zip,.kmz,.stl,.ply,.3ds,.fbx,.3dm,.stp,.step,.igs,.iges,.brep,.xml,.landxml,.tif,.tiff,.skp" /></label>
+    body = `${typeof bib3dKnapp === "function" && pmState.host === "v3ModelBrowser" ? `<button type="button" id="pmBib3d" class="primary" style="width:100%;margin-bottom:8px;" title="Markera en modell i Mitt 3D-bibliotek och tryck Till 3D-editorn först. Ctrl+V i 3D-vyn gör samma sak.">Klistra in från Mitt 3D-bibliotek</button>` : ""}<div class="pm-drop" id="pmDrop">
+        <b>Släpp en fil här</b> eller <label class="pm-pick">välj fil<input type="file" id="pmFile" accept=".nsv3d,.json,.ifc,.glb,.gltf,.dae,.obj,.zip,.kmz,.stl,.ply,.3ds,.fbx,.3dm,.stp,.step,.igs,.iges,.brep,.xml,.landxml,.tif,.tiff,.skp" /></label>
         <div class="pm-fmts" aria-label="Format som stöds">${(typeof PM_FORMATS !== "undefined" ? PM_FORMATS : []).map(([g, list]) => `<div class="pm-fg"><span>${esc(g)}</span>${list.map(([e, t]) => `<b title="${esc(t)}">${esc(e)}</b>`).join("")}</div>`).join("")}</div>
         <div class="hint">Alla formaten ovan stöds. Terräng och modeller i riktiga koordinater (SWEREF) placeras på sin plats. En .zip/.kmz med modell och texturer fungerar också. Kartor och ritningar (DXF, GeoJSON, Shapefile …) läggs in under Lager → CAD.</div>
       </div>
@@ -997,6 +1001,7 @@ function renderPmBrowser() {
     dz.ondragleave = () => dz.classList.remove("over");
     dz.ondrop = e => { e.preventDefault(); dz.classList.remove("over"); readFile(e.dataTransfer && e.dataTransfer.files[0]); };
   }
+  on("pmBib3d", () => bib3dKnapp());
   on("pmReject", () => { pmState.pending = null; renderPmBrowser(); });
   // Namnrutan: markerad direkt så att Enter sparar och man kan skriva över namnet.
   const nameIn = box.querySelector("#pmName");

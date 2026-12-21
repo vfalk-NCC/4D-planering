@@ -505,11 +505,11 @@ function buildPlacementsIfc(projName, only) {
     const props = [["Typ", lib.kran ? "Kran" : lib.isModel ? "Egen modell" : lib.label], ["Namn", p.name || ""]];
     if (lib.kran) {   // inbyggd kran (place-kranar.js): kranens data och överdelens vridning
       const a = lib.kran;
-      props.push(["Kran", a.family], ["Arbetsläge", a.state], ["Källa", a.ifc + ".ifc"], ...a.info, ["Vridning grader", Number(p.rot) || 0], ["Överdelens vridning grader", placeKranSlew(p)]);
+      props.push(["Kran", a.family], ["Arbetsläge", a.state], ["Källa", a.src || a.ifc + ".ifc"], ...(typeof placeRiggInfo === "function" ? placeRiggInfo(p, a.info) : a.info), ["Vridning grader", Number(p.rot) || 0], ["Överdelens vridning grader", placeKranSlew(p)]);
       p = { ...p, H: a.bbox.max[2] - a.bbox.min[2] };
     } else if (lib.isModel) {
       const a = lib.model, b = a.bbox, k = placeScale(p);
-      props.push(["Modell", a.name || ""], ["Källa", a.source || ""], ["Upphov", a.author || ""], ["Licens", a.license || ""], ["Länk", a.url || ""],
+      props.push(["Modell", a.name || ""], ["Källa", a.source || ""], ["Upphov", a.author || ""], ["Licens", a.license || ""], ["Länk", a.url || ""], ...(typeof placeRiggInfo === "function" ? placeRiggInfo(p) : []),
         ["Skala", k], ["Vridning grader", Number(p.rot) || 0], ["Bredd m", placeR3((b.max[0] - b.min[0]) * k)], ["Djup m", placeR3((b.max[1] - b.min[1]) * k)]);
       p = { ...p, H: (b.max[2] - b.min[2]) * k };
     } else if (lib.smart) props.push(...smartProps(p), ["Längd m", placeR3(Number(p.L) || 0)], ["Bredd m", placeR3(Number(p.B) || 0)], ["Vridning grader", Number(p.rot) || 0]);
