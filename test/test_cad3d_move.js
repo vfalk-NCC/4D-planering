@@ -66,6 +66,17 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   await page.waitForTimeout(400);
   const u = await page.evaluate(() => { const r = cads().find(x => x.name === 'platt'); return { shift: r.shift || null, z3: r.z3 || 0 }; });
   if (u.shift || u.z3) console.log('(info) ångra via testet nådde inte 3D-ångra: ' + JSON.stringify(u)); else console.log('OK: Ctrl+Z flyttar tillbaka DXF:en');
+  // Handtaget långt från linjerna: en bortkommen linje drar inte iväg det (medianen), och det kan flyttas utan att ritningen rör sig
+  const far = await page.evaluate(async d => { await addDxfFiles([new File([d], 'spridd.dxf')], { noTc: true }); const r = cads().find(x => x.name === 'spridd'); l3ssSelect({ kind: 'cad', id: r.id }); await new Promise(res => setTimeout(res, 150)); const P = l3mg.proxy.position; return { x: P.x + l3.O[0], y: P.y + l3.O[1] }; },
+    ['0', 'SECTION', '2', 'ENTITIES', ...[0, 1, 2, 3, 4].flatMap(i => ['0', 'LINE', '8', 'A', '10', String(6512340 + i), '20', '150110', '11', String(6512341 + i), '21', '150111']), '0', 'LINE', '8', 'B', '10', '6512900', '20', '150700', '11', '6512901', '21', '150701', '0', 'ENDSEC', '0', 'EOF', ''].join('\n'));
+  if (Math.abs(far.x - 6512343) > 1.5 || Math.abs(far.y - 150110.5) > 1) fail('Handtaget på de täta linjerna: ' + JSON.stringify(far));
+  await page.evaluate(() => { setLayersVisible(cads().map(rr => 'cad:' + rr.id), true); l3sRefresh(0); });
+  await page.waitForFunction(() => { const r = cads().find(x => x.name === 'spridd'); return [...l3s.cad.values()].some(q => q.userData.cadId === r.id && q.isLineSegments); }, null, { timeout: 10000 });
+  const piv = await page.evaluate(async () => { const r = cads().find(x => x.name === 'spridd'); document.getElementById('v3SsPivMode').click(); l3mg.proxy.position.x += 10; l3mg.proxy.position.y -= 5; l3mg.cb.move(10, -5, 0); l3mg.cb.end();
+    const P0 = l3mg.proxy.position.clone(); const o = [...l3s.cad.values()].find(q => q.userData.cadId === r.id && q.isLineSegments);
+    document.getElementById('v3SsPivMode').click(); l3RenderSide(); const P1 = l3mg.proxy.position; return { shift: r.shift || null, ox: o.position.x, same: P0.distanceTo(P1) < 1e-6, reset: !document.getElementById('v3SsPivReset').disabled, mode: l3ss.pivMode }; });
+  if (piv.shift || piv.ox !== 0 || !piv.reset || piv.mode) fail('Flytta bara handtaget: ' + JSON.stringify(piv));
+  console.log('OK: handtaget sitter där linjerna är tätast och kan flyttas utan att ritningen rör sig');
   // Avmarkera: handtaget försvinner
   const off = await page.evaluate(() => { l3ssSelect(null); return { obj: !!l3.gizmoT.object, owner: l3mg.owner }; });
   if (off.obj || off.owner) fail('Handtaget kvar efter avmarkering: ' + JSON.stringify(off));
