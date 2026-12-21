@@ -318,6 +318,7 @@ function setSaveStatus(t) {
 // ---------------------------------------------------------------------
 function computeItemPhase(row, atDateStr, warningDays) {
   if (!row.start_date) return null;
+  if (row.org && typeof l3opPhase === "function") return l3opPhase(row, atDateStr); // tidplanen från Organizer: bara datumen
   const at = new Date(atDateStr);
   const start = new Date(row.start_date);
   const plannedEnd = row.end_date ? new Date(row.end_date) : null;

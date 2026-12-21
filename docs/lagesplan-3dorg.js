@@ -75,13 +75,13 @@ async function l3oaSync(only) {
   const todo = l3oa.list.filter(a => (!only || a.node === only) && l3oaPending(a).length);
   if (!todo.length) return;
   if (!l3org.data || !l3org.data.forest) { l3Status("Tilläggen sparades här. För att skriva dem till Organizer i Trimble Connect: hämta Organizer på nytt med ↻ först.", true); return; }
-  if (typeof bridgeOk === "function" && !bridgeOk()) { l3Status("Tilläggen sparades här och skickas till Organizer i Trimble Connect när lägesplanen är öppnad från 4D-planering (knappen Skicka under Grupper).", true); l3orgRender(); return; }
+  if (!l3orgBridge() && !l3tcDirect()) { l3Status("Tilläggen sparades här och skickas till Organizer i Trimble Connect när du loggat in i Trimble Connect (Grupper › Organizer) eller öppnat lägesplanen från 4D-planering (knappen Skicka under Grupper).", true); l3orgRender(); return; }
   l3oa.syncing = true; l3orgRender();
   let sent = 0, err = "";
   for (const a of todo) {
     const add = l3oaPending(a);
     try {
-      const r = await askOpener("tcOrganizerLinks", { forest: l3org.data.forest, tree: a.tree, node: a.node, add }, 120000);
+      const r = await l3orgCall("tcOrganizerLinks", { forest: l3org.data.forest, tree: a.tree, node: a.node, add }, 120000);
       if (r && r.failed) { err = `${a.name}: ${r.failed}`; break; }
       sent += add.length;
       await l3oaWrite(arr => arr.map(x => x.node === a.node ? { ...x, synced: [...new Set([...(x.synced || []), ...add])] } : x), `3D: ${add.length} objekt skrivna till Organizer (${a.name})`);
@@ -97,14 +97,81 @@ async function l3oaRemoveSel(node) {
   // Redan skrivna till Organizer: tas bort där också (bara just de länkarna).
   const inTc = (a.synced || []).filter(g => rm.has(g));
   if (inTc.length) {
-    if (!l3org.data || !l3org.data.forest || (typeof bridgeOk === "function" && !bridgeOk())) { l3Status("De markerade finns redan i Organizer i Trimble Connect – öppna lägesplanen från 4D-planering för att ta bort dem där.", true); return; }
-    const r = await askOpener("tcOrganizerLinks", { forest: l3org.data.forest, tree: a.tree, node, remove: inTc }, 120000).catch(e => ({ failed: e.message }));
+    if (!l3org.data || !l3org.data.forest || (!l3orgBridge() && !l3tcDirect())) { l3Status("De markerade finns redan i Organizer i Trimble Connect – logga in i Trimble Connect under Grupper › Organizer (eller öppna lägesplanen från 4D-planering) för att ta bort dem där.", true); return; }
+    const r = await l3orgCall("tcOrganizerLinks", { forest: l3org.data.forest, tree: a.tree, node, remove: inTc }, 120000).catch(e => ({ failed: e.message }));
     if (r && r.failed) { l3Status(`Kunde inte ta bort ur Organizer i Trimble Connect: ${r.failed}`, true); return; }
   }
   await l3oaWrite(arr => arr.map(x => x.node === node ? (typeof l3gStamp === "function" ? l3gStamp({ ...x, guids: (x.guids || []).filter(v => !rm.has(v)) }) : x) : x).map(x => x.node === node ? { ...x, synced: (x.synced || []).filter(v => !rm.has(v)) } : x).filter(x => (x.guids || []).length), `3D: objekt ur ${a.name} (Organizer)`);
   l3Status(`De markerade togs ur ${a.name}${inTc.length ? " – även i Organizer i Trimble Connect" : ""}. (Det som låg i gruppen i Organizer från början ändras inte härifrån.)`);
 }
 const l3orgKey = () => `lagesplan-org-${projectId}`;
+
+/* ---- Direkt mot Trimble Connect (Victor 2026-12-21: "lägga till så att [man] loggar in i 3d-editorns organizer
+   funktion också") ----
+   Förut gick Organizer bara via 4D-planering i Trimble Connect (bryggan). Nu går det också att logga in med Trimble ID
+   direkt i 3D-vyn (tc-login.js, samma inloggning som NSV Grafik) och välja Trimble Connect-projektet – då hämtas och
+   skrivs Organizer härifrån. Bryggan används fortfarande när den finns; misslyckas den och man är inloggad provas
+   den direkta vägen. Valt Trimble Connect-projekt sparas per lägesplan (projekt-id). */
+const l3orgBridge = () => typeof bridgeOk === "function" && bridgeOk();
+const l3tcProjKey = () => `lagesplan-tcproj-${projectId}`;
+function l3tcProj() {
+  try { const p = JSON.parse(localStorage.getItem(l3tcProjKey()) || "null"); if (p && p.id) return p; } catch (e) { /* */ }
+  try { const id = localStorage.getItem("grafik.tc.pid"); if (id) return { id, name: "", location: localStorage.getItem("grafik.tc.loc") || "europe" }; } catch (e) { /* */ }
+  return null;
+}
+function l3tcProjSet(p) { try { if (p) localStorage.setItem(l3tcProjKey(), JSON.stringify({ id: p.id, name: p.name || "", location: p.location || "", forestId: p.forestId || null })); else localStorage.removeItem(l3tcProjKey()); } catch (e) { /* */ } }
+const l3tcDirect = () => typeof tclLoggedIn === "function" && tclLoggedIn() && !!l3tcProj();
+async function l3tcDirectCall(type, extra) {
+  const p = l3tcProj(); if (!p) throw new Error("Välj Trimble Connect-projektet först.");
+  const tok = await tclAccess();
+  if (type === "tcOrganizer") return tcOrganizerFetch(tok, p, null);
+  if (type === "tcOrganizerLinks") return tcOrganizerLinks(tok, p, extra);
+  throw new Error("Okänt anrop " + type);
+}
+/* Bryggan (4D-planering i TC) eller direkt med egen inloggning. Svarar som askOpener: { failed, log } vid fel. */
+async function l3orgCall(type, extra = {}, ms = 120000) {
+  if (l3orgBridge()) {
+    let r;
+    try { r = await askOpener(type, extra, ms); } catch (e) { r = { failed: e.message }; }
+    if (!(r && r.failed) || !l3tcDirect()) return r;
+    console.warn("Organizer via 4D-planering misslyckades – provar direkt:", r.failed);
+  }
+  try { return await l3tcDirectCall(type, extra); }
+  catch (e) { return { failed: e.message, log: e.log || [] }; }
+}
+/* Inloggningsraden (Grupper › Organizer och 4D-planering › Tidplan). */
+const l3tc = { busy: false, err: "" };
+function l3tcLoginHtml() {
+  const esc = escHtml, inl = typeof tclLoggedIn === "function" && tclLoggedIn(), p = l3tcProj();
+  const plist = (typeof tcl !== "undefined" && tcl.projects) || [];
+  if (inl && !plist.length && !l3tc.busy && !l3tc.err && !l3tc.tried) { l3tc.tried = true; l3tcLoadProjects(); }
+  const via = l3orgBridge() ? `<div class="v3-pal-hint">Kopplad via 4D-planering i Trimble Connect${inl ? " (används först; din inloggning tar över om den inte svarar)" : ""}.</div>` : "";
+  const sel = inl ? `<label class="v3-pl-crow" title="Trimble Connect-projektet vars Organizer används"><span>Projekt</span><select id="v3TcProj">${plist.length ? `${p ? "" : `<option value="">– välj projekt –</option>`}${plist.map(x => `<option value="${esc(x.id)}" ${p && p.id === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}` : `<option value="${esc(p ? p.id : "")}">${l3tc.busy ? "Hämtar projekten…" : esc(p ? p.name || p.id : "– inga projekt –")}</option>`}</select></label>` : "";
+  return `<div class="v3-tc-login">${via}<div class="v3-pl-crow"><span>${inl ? "✓ Inloggad i TC" : "Trimble Connect"}</span><button type="button" id="v3TcLogin" ${l3tc.busy ? "disabled" : ""} title="${inl ? "Logga ut från Trimble ID här (gäller också NSV Grafik i den här webbläsaren)" : "Logga in med Trimble ID – samma inloggning som i SketchUp, Tekla och NSV Grafik"}">${l3tc.busy ? '<span class="pm-spin"></span>' : inl ? "Logga ut" : "Logga in"}</button></div>${sel}${l3tc.err ? `<div class="v3-pal-hint bad">${esc(l3tc.err)}</div>` : ""}</div>`;
+}
+async function l3tcLoadProjects() {
+  l3tc.busy = true; l3tc.err = ""; l3tcRerender();
+  try {
+    const ps = await tclProjects();
+    const cur = l3tcProj(), hit = cur && ps.find(x => x.id === cur.id);
+    if (hit) l3tcProjSet(hit); // namn och region från listan
+    else if (!cur) { const nsv = ps.find(x => /NSV/i.test(x.name)); if (nsv) l3tcProjSet(nsv); }
+    if (!ps.length) l3tc.err = "Hittade inga projekt i Trimble Connect för inloggningen.";
+  } catch (e) { l3tc.err = e.message; }
+  l3tc.busy = false; l3tcRerender();
+}
+function l3tcRerender() { l3orgRender(); if (typeof l3plRenderTab === "function") l3plRenderTab(); }
+function l3tcBind(host) {
+  const lb = host.querySelector("#v3TcLogin");
+  if (lb) lb.onclick = async () => {
+    if (tclLoggedIn()) { tclLogout(); l3tc.err = ""; l3tc.tried = false; l3tcRerender(); return; }
+    l3tc.busy = true; l3tc.err = ""; l3tcRerender();
+    try { await tclLogin(); l3Status("Inloggad i Trimble Connect."); l3tc.busy = false; await l3tcLoadProjects(); if (l3tcProj()) l3orgFetch(); }
+    catch (e) { l3tc.busy = false; l3tc.err = e.message; l3tcRerender(); }
+  };
+  const ps = host.querySelector("#v3TcProj");
+  if (ps) ps.onchange = () => { const p = (tcl.projects || []).find(x => x.id === ps.value); if (!p) return; l3tcProjSet(p); l3Status(`Trimble Connect-projekt: ${p.name}. Hämtar Organizer…`); l3orgFetch(); };
+}
 
 /* Organizer som JSON-fil (Victor 2026-11-23: "Går det att importera uppdelning jag har gjort i organizer … in i
    SketchUp"). Samma form som tcOrganizerFetch ger: { forest, trees: [{ id, name, groups: [{ id, name, parentId,
@@ -130,10 +197,10 @@ function l3orgRestore() {
 }
 async function l3orgFetch() {
   if (l3org.loading) return;
-  if (typeof bridgeOk === "function" && !bridgeOk()) { l3org.err = "Organizer hämtas via 4D-planering i Trimble Connect – öppna 3D-vyn med 🗺️ där (på datorn). Senast hämtade indelning visas här ändå."; l3orgRender(); return; }
+  if (!l3orgBridge() && !l3tcDirect()) { l3org.err = "Logga in i Trimble Connect och välj projektet för att hämta Organizer (eller öppna 3D-vyn med 🗺️ från 4D-planering i Trimble Connect). Senast hämtade indelning visas här ändå."; l3orgRender(); return; }
   l3org.loading = true; l3org.err = ""; l3org.log = []; l3orgRender();
   try {
-    const r = await askOpener("tcOrganizer", {}, 180000);
+    const r = await l3orgCall("tcOrganizer", {}, 180000);
     if (!r || r.failed) { l3org.err = (r && r.failed) || "Inget svar från Organizer."; l3org.log = (r && r.log) || []; }
     else {
       l3org.data = { forest: r.forest || null, trees: r.trees || [], at: r.at || new Date().toISOString() }; l3org.log = r.log || [];
@@ -151,6 +218,7 @@ async function l3orgFetch() {
   } catch (e) { l3org.err = e.message; }
   l3org.loading = false;
   l3orgRender();
+  if (typeof l3opChanged === "function") l3opChanged(); // tidplanen från Organizer (4D) följer med
 }
 
 /* Organizer skickar namnen URL-kodade ("742%20-%20Bj%C3%A4lklag", Victor 2026-10-12: "Det blev lite tokigt med
@@ -267,14 +335,15 @@ function l3orgHtml() {
     return `<div class="v3-gf ${shut ? "shut" : ""}"><button type="button" class="v3-gf-t" data-orgtree="${esc(t.id)}" aria-expanded="${!shut}"><i>›</i><b>${esc(l3orgDec(t.name))}</b><em>${t.groups.length} grupper</em></button></div>${shut ? "" : `<div class="v3-gf-b">${roots.map(n => rowOf(n, 0, false)).join("") || `<div class="v3-pal-hint">${qn || U.here ? "Inga grupper matchar filtret." : "Inga grupper i trädet."}</div>`}</div>`}`;
   }).join("");
   else if (d) body = `<div class="v3-pal-hint">Organizer har inga träd i det här projektet.</div>`;
-  else if (!l3org.loading && !l3org.err) body = `<div class="v3-pal-hint">Tryck ↻ för att hämta indelningen du gjort i Organizer i Trimble Connect.</div>`;
+  else if (!l3org.loading && !l3org.err) body = `<div class="v3-pal-hint">${l3orgBridge() || l3tcDirect() ? "Tryck ↻ för att hämta indelningen du gjort i Organizer i Trimble Connect." : "Logga in i Trimble Connect och välj projektet – sedan hämtas indelningen du gjort i Organizer."}</div>`;
   const err = l3org.err ? `<div class="v3-pal-hint bad">${esc(l3org.err)}</div>${l3org.log.length ? `<details class="v3-org-log"><summary>Vad som provades</summary><ul>${l3org.log.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}` : "";
   const pend = l3oa.list.reduce((k, a) => k + l3oaPending(a).length, 0);
   const sync = pend ? `<div class="v3-org-sync"><span>${pend} tillagda objekt väntar på att skrivas till Organizer i Trimble Connect.</span><button type="button" id="v3OrgSync" ${l3oa.syncing ? "disabled" : ""}>${l3oa.syncing ? '<span class="pm-spin"></span> Skickar…' : "Skicka"}</button></div>` : "";
   const warn = !l3org.err && l3org.log.some(x => /kunde inte tolkas/.test(x)) ? `<details class="v3-org-log"><summary>Alla länkar kunde inte kopplas till objekt</summary><ul>${l3org.log.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
-  return `<section class="v3-org-sec"><div class="v3-org-h"><b>Organizer i Trimble Connect</b>${d ? `<em title="Senast hämtad">${esc(String(d.at || "").slice(0, 16).replace("T", " "))}</em>` : ""}<button type="button" class="v3-ic" id="v3OrgGet" title="Hämta Organizer från Trimble Connect">${l3org.loading ? '<span class="pm-spin"></span>' : "↻"}</button>${d && d.trees.length ? `<button type="button" class="v3-ic" id="v3OrgDl" title="Spara indelningen som JSON (för SketchUp – NSV Koppling › Organizer-grupper)">⬇</button>` : ""}</div>${err}${sync}${warn}${d && d.trees.length ? `<div class="v3-org-tools"><input type="search" id="v3OrgQ" placeholder="Filtrera grupper…" value="${esc(U.q || "")}" aria-label="Filtrera Organizer-grupper"><select id="v3OrgSort" aria-label="Sortera grupperna" title="Ordning på grupperna"><option value="org"${U.sort === "org" ? " selected" : ""}>Som i Organizer</option><option value="az"${U.sort === "az" ? " selected" : ""}>A–Ö</option><option value="za"${U.sort === "za" ? " selected" : ""}>Ö–A</option><option value="big"${U.sort === "big" ? " selected" : ""}>Flest objekt</option><option value="here"${U.sort === "here" ? " selected" : ""}>Flest i modellen</option></select><label class="v3-org-chk" title="Visa bara grupper som har objekt i de inlästa modellerna"><input type="checkbox" id="v3OrgHere"${U.here ? " checked" : ""}> Bara med objekt här</label>${qn || U.here || U.sort !== "org" ? `<button type="button" class="v3-ic" id="v3OrgRst" title="Ta bort filter och sortering">↺</button>` : ""}</div>` : ""}${body}</section>`;
+  return `<section class="v3-org-sec"><div class="v3-org-h"><b>Organizer i Trimble Connect</b>${d ? `<em title="Senast hämtad">${esc(String(d.at || "").slice(0, 16).replace("T", " "))}</em>` : ""}<button type="button" class="v3-ic" id="v3OrgGet" title="Hämta Organizer från Trimble Connect">${l3org.loading ? '<span class="pm-spin"></span>' : "↻"}</button>${d && d.trees.length ? `<button type="button" class="v3-ic" id="v3OrgDl" title="Spara indelningen som JSON (för SketchUp – NSV Koppling › Organizer-grupper)">⬇</button>` : ""}</div>${l3tcLoginHtml()}${err}${sync}${warn}${d && d.trees.length ? `<div class="v3-org-tools"><input type="search" id="v3OrgQ" placeholder="Filtrera grupper…" value="${esc(U.q || "")}" aria-label="Filtrera Organizer-grupper"><select id="v3OrgSort" aria-label="Sortera grupperna" title="Ordning på grupperna"><option value="org"${U.sort === "org" ? " selected" : ""}>Som i Organizer</option><option value="az"${U.sort === "az" ? " selected" : ""}>A–Ö</option><option value="za"${U.sort === "za" ? " selected" : ""}>Ö–A</option><option value="big"${U.sort === "big" ? " selected" : ""}>Flest objekt</option><option value="here"${U.sort === "here" ? " selected" : ""}>Flest i modellen</option></select><label class="v3-org-chk" title="Visa bara grupper som har objekt i de inlästa modellerna"><input type="checkbox" id="v3OrgHere"${U.here ? " checked" : ""}> Bara med objekt här</label>${qn || U.here || U.sort !== "org" ? `<button type="button" class="v3-ic" id="v3OrgRst" title="Ta bort filter och sortering">↺</button>` : ""}</div>` : ""}${body}</section>`;
 }
 function l3orgBind(host) {
+  l3tcBind(host);
   const gb = host.querySelector("#v3OrgGet"); if (gb) gb.onclick = () => l3orgFetch();
   const db = host.querySelector("#v3OrgDl"); if (db) db.onclick = () => l3orgDownload();
   const sb = host.querySelector("#v3OrgSync"); if (sb) sb.onclick = () => l3oaSync();

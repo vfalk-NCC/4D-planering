@@ -103,7 +103,7 @@ function l3gmRange(rows, at, ctx) {
 function l3gmBegin() {
   l3gm.next = []; const C0 = l3gmCfg(); l3gm.strict = !!C0.strict;
   l3gm.scale = null; // Färgskala efter datum: tidig → sen mellan två valfria färger
-  if (C0.scale) { const ds = (l3pl.rows || []).map(r => (C0.scaleBy === "end" ? r.end_date : r.start_date)).filter(Boolean).map(x => Date.parse(String(x).slice(0, 10) + "T00:00:00Z")).filter(Number.isFinite); if (ds.length) l3gm.scale = { by: C0.scaleBy === "end" ? "end" : "start", t0: Math.min(...ds), t1: Math.max(...ds), a: l3gmHex(C0.scaleA).map(v => v / 255), b: l3gmHex(C0.scaleB).map(v => v / 255) }; }
+  if (C0.scale) { const ds = (typeof l3plBase === "function" ? l3plBase() : l3pl.rows || []).map(r => (C0.scaleBy === "end" ? r.end_date : r.start_date)).filter(Boolean).map(x => Date.parse(String(x).slice(0, 10) + "T00:00:00Z")).filter(Number.isFinite); if (ds.length) l3gm.scale = { by: C0.scaleBy === "end" ? "end" : "start", t0: Math.min(...ds), t1: Math.max(...ds), a: l3gmHex(C0.scaleA).map(v => v / 255), b: l3gmHex(C0.scaleB).map(v => v / 255) }; }
   l3gm.follow = null; // Följa tidplan + filter: raderna som filtren släpper igenom
   try { const P = l3gaP(); if (P.follow && l3gm.mode === "time" && Object.values(P.lf || {}).some(v => (Array.isArray(v) ? v.length : v))) l3gm.follow = new Set(l3gaListFilter(l3plLinkActs(P.split), P.lf).flatMap(a => a.rows.map(r => r.id))); } catch (e) { l3gm.follow = null; }
 }
@@ -137,7 +137,7 @@ function l3gmSetMode(mode, quiet) {
 }
 /* Datumspannet för tidslinjen: tidigaste start till senaste slut, eller egna gränser (Från/Till). */
 function l3gmRange2() {
-  const rows = (l3pl.rows || []).filter(r => r.start_date && r.end_date); if (!rows.length) return null;
+  const rows = (typeof l3plBase === "function" ? l3plBase() : l3pl.rows || []).filter(r => r.start_date && r.end_date); if (!rows.length) return null;
   const C = l3gmCfg();
   let a = rows.map(r => r.start_date.slice(0, 10)).sort()[0], b = rows.map(r => ((r.actual_end_date && r.actual_end_date > r.end_date ? r.actual_end_date : r.end_date) || "").slice(0, 10)).sort().pop();
   if (C.from && C.from <= b) a = C.from;

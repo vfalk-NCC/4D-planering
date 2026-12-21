@@ -627,11 +627,13 @@ function l3bRecolor(opts) {
   // Alla rader per objekt: ett objekt kan vara kopplat till flera aktiviteter (t.ex. Excel-planeringens
   // form/armering/gjutning) – färgen räknas då som zonerna i 2D (zonePhase), inte efter en enda rad.
   const group = list => { const g = new Map(); (list || []).forEach(r => { if (!r.object_id) return; const k = String(r.object_id); if (!g.has(k)) g.set(k, []); g.get(k).push(r); }); return g; };
-  const byGuid = group(items);
+  // Tidplanen från Organizer i TC (lagesplan-3dorgplan.js, Victor 2026-12-21): objekten färgas efter Organizer-gruppernas datum i stället.
+  const orgRows = typeof l3opOn === "function" && l3opOn() ? l3opRows() : null;
+  const byGuid = group(orgRows || items);
   // Powerproject-lägesplanen: Excel-planeringens kopplade objekt färgas också (Victor 2026-10-12: "Jag ser bara
   // framdriften i 2d på excel-planeringen") – valet under 4D-planering → Övrigt: Powerproject, Excel eller båda
   // (båda: Powerproject först, Excel där objektet bara är kopplat i Excel). Bara läsning, inget blandas i sparat.
-  const csrc = typeof l3plColorSrc === "function" ? l3plColorSrc() : "pp";
+  const csrc = orgRows ? "pp" : typeof l3plColorSrc === "function" ? l3plColorSrc() : "pp";
   let xGuid = null;
   if (csrc !== "pp" && typeof l3pl !== "undefined") {
     if (l3pl.xrows) xGuid = group(l3pl.xrows);
@@ -645,7 +647,7 @@ function l3bRecolor(opts) {
     const off = new Set(), gA = new Map();
     u.ranges.forEach((r, ri) => {
       // Slås upp på nytt varje gång: kopplad efter att modellen lästes, eller planeringen har lästs om.
-      const pRows = l3b.orig || l3b.tcView ? [] : (r.guid && byGuid.get(r.guid)) || (r.itemId && byId.has(r.itemId) ? [byId.get(r.itemId)] : []); // l3b.orig: Original-läget (Återställ) – ingen koppling till tidplanen
+      const pRows = l3b.orig || l3b.tcView ? [] : (r.guid && byGuid.get(r.guid)) || (!orgRows && r.itemId && byId.has(r.itemId) ? [byId.get(r.itemId)] : []); // l3b.orig: Original-läget (Återställ) – ingen koppling till tidplanen
       r.itemId = pRows.length ? pRows[0].id : null;
       const xRows = l3b.orig || l3b.tcView ? [] : (xGuid && r.guid && xGuid.get(r.guid)) || [];
       const rows = csrc === "excel" ? xRows : pRows.length ? pRows : xRows;

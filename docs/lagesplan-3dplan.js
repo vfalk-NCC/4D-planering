@@ -61,7 +61,7 @@ function l3plLinkActs(split) {
 function l3plRealObj(r) { const o = String((r && r.object_id) || ""); return !!o && !/^(excel|manuell)-/.test(o); }
 function l3plActs(split = false, rowsIn = null, pre = "") {
   const map = new Map();
-  (rowsIn || l3pl.rows || []).forEach(r => {
+  (rowsIn || (typeof l3plBase === "function" ? l3plBase() : l3pl.rows) || []).forEach(r => {
     if (!r.start_date || !r.end_date) return;
     const k = pre + (split ? "i:" + r.id : r.group_id ? "g:" + r.group_id : r.source_key ? "s:" + r.source_key : "i:" + r.id);
     if (!map.has(k)) map.set(k, []);
@@ -96,7 +96,9 @@ const l3plShort = d => `${d.getUTCDate()} ${L3PL_MON[d.getUTCMonth()]}`;
 function l3plRenderTab() {
   const host = document.getElementById("v3PalPlan");
   if (!host || host.classList.contains("hidden")) return;
-  if (!l3pl.rows) { host.innerHTML = `<div class="v3-pal-hint"><span class="pm-spin"></span> Hämtar Powerproject-tidplanen…</div>`; l3plLoad(); return; }
+  if (!l3pl.rows && !(typeof l3opOn === "function" && l3opOn())) { host.innerHTML = `<div class="v3-pal-hint"><span class="pm-spin"></span> Hämtar Powerproject-tidplanen…</div>`; l3plLoad(); return; }
+  if (!l3pl.rows && !l3pl.loading) l3plLoad(); // Powerproject finns kvar i bakgrunden (Excel/Båda, byte tillbaka)
+  const ppName = typeof l3opOn === "function" && l3opOn() ? "Organizer (TC)" : "Powerproject";
   const acts = l3plActs(), day = l3plDay(), esc = escHtml, P = l3plPrefs();
   const now = acts.filter(a => a.start <= day && a.end >= day);
   const f = P.film || {}, keys = l3plKeys();
@@ -113,7 +115,7 @@ function l3plRenderTab() {
         <label>Till<input type="date" id="v3FlTo" value="${esc(f.to || range[1])}" /></label>
         <label>Längd (s)<input type="number" id="v3FlSec" min="3" max="600" value="${esc(String(f.sec || 20))}" /></label>
         <label>Upplösning<select id="v3FlRes">${[["720", "720p"], ["1080", "1080p (Full HD)"], ["1440", "1440p"]].map(([v, t]) => `<option value="${v}" ${String(f.res || "1080") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label class="wide" title="Vilken planering filmen följer: aktiviteterna i pärlbandet, Pågår nu, förloppet och glöden">Planering<select id="v3FlSrc">${[["pp", "Powerproject"], ["excel", "Excel (4-veckors)"], ["both", "Båda"]].map(([v, t]) => `<option value="${v}" ${l3plFilmSrc() === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="wide" title="Vilken planering filmen följer: aktiviteterna i pärlbandet, Pågår nu, förloppet och glöden">Planering<select id="v3FlSrc">${[["pp", ppName], ["excel", "Excel (4-veckors)"], ["both", "Båda"]].map(([v, t]) => `<option value="${v}" ${l3plFilmSrc() === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       </div>`)}
       ${card("Grafik i filmen", `<div class="v3-chips">
       ${chip("v3FlTitleOn", f.title !== false, "Datumskylt", "Vecka (rullar vid veckobyte) och datum uppe till vänster")}
@@ -139,7 +141,7 @@ function l3plRenderTab() {
       ${filmBar}`;
   if (open.link && l3plLinkSrc() !== "pp" && !l3pl.xrows) { l3plLoadX().then(() => l3plRenderTab()); }
   const linkActs = open.link ? l3plLinkActs(l3gaP().split) : [];
-  const linkSel = `<select id="v3PlLinkSrc" class="v3-pl-srcsel" title="Vilken planering listan visar">${[["pp", "Powerproject"], ["excel", "Excel"], ["both", "Båda"]].map(([v, t]) => `<option value="${v}" ${l3plLinkSrc() === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  const linkSel = `<select id="v3PlLinkSrc" class="v3-pl-srcsel" title="Vilken planering listan visar">${[["pp", ppName], ["excel", "Excel"], ["both", "Båda"]].map(([v, t]) => `<option value="${v}" ${l3plLinkSrc() === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
   const linkBody = open.link ? `<div class="v3-pl-linkh"><span>Planering</span>${linkSel}</div><div id="v3PlLinkHost">${typeof l3gaListHtml === "function" ? l3gaListHtml(linkActs, l3gaP(), linkActs, true) : ""}</div>` : "";
   // Filtren överst i vänstermenyn, alltid synliga (sticky) – gäller listan 4D-koppling.
   const fAll = l3plLinkActs(l3gaP().split);
@@ -156,7 +158,8 @@ function l3plRenderTab() {
       <label class="v3-pl-crow" title="Det som inte startat visas i kommande-färgen (annars dolt). Gäller 3D-läget Tid – samma val som i tidsraden."><span>Kommande</span><span class="v3-pl-ctl"><input type="checkbox" id="v3PlFuture" ${typeof l3gmCfg === "function" && l3gmCfg().future ? "checked" : ""} /> Visa</span></label>
       <label class="v3-pl-crow" title="Objekt vars aktivitet pågår (eller är försenad) vid valt datum får en tydlig gul kontur – utan att du behöver markera något."><span>Pågående objekt</span><span class="v3-pl-ctl"><input type="checkbox" id="v3PlActive" ${l3Prefs().actOutline ? "checked" : ""} /> Gul kontur</span></label>
     `;
-  host.innerHTML = `<div class="v3-pl-top"><div class="v3-lf v3-pill v3-pl-gpill"><button type="button" class="v3-pal-g v3-nochev ${l3pl.dock ? "on" : ""}" id="v3PlDock" title="${l3pl.dock ? "Dölj tavlan och Gantten" : "Visa tavlan och Gantten"}"><span>Tavlan och Gantten</span>${acts.length ? `<em title="${esc(range[0])} – ${esc(range[1])}">${acts.length}</em>` : ""}</button><label class="v3-lay-sw v3-lf-sw" title="${l3pl.dock ? "Dölj" : "Visa"}"><input type="checkbox" role="switch" id="v3PlDockSw" ${l3pl.dock ? "checked" : ""} /><i></i></label></div>${acts.length ? `<div class="v3-pl-sum"><b>${acts.length}</b> aktiviteter · ${esc(range[0])} – ${esc(range[1])}</div>` : ""}<button type="button" class="v3-wide" id="v3PlOffline" title="Hämta tidplanen, kopplingarna och ritningarna så att du kan arbeta utan internet (till exempel på flyget) – ändringarna köas och skickas när nätet är tillbaka" style="margin-top:6px">📴 Förbered för offline…</button></div>` + sec("fil", "Filter", filterBar, fCount) + sec("link", "4D-koppling", linkBody) + sec("film", "Film", filmBody) + sec("other", "Övrigt", otherBody, `<button type="button" class="v3-ic" id="v3PlReload" title="Läs om tidplanen">↻</button>`);
+  host.innerHTML = (typeof l3opHtml === "function" ? l3opHtml() : "") + `<div class="v3-pl-top"><div class="v3-lf v3-pill v3-pl-gpill"><button type="button" class="v3-pal-g v3-nochev ${l3pl.dock ? "on" : ""}" id="v3PlDock" title="${l3pl.dock ? "Dölj tavlan och Gantten" : "Visa tavlan och Gantten"}"><span>Tavlan och Gantten</span>${acts.length ? `<em title="${esc(range[0])} – ${esc(range[1])}">${acts.length}</em>` : ""}</button><label class="v3-lay-sw v3-lf-sw" title="${l3pl.dock ? "Dölj" : "Visa"}"><input type="checkbox" role="switch" id="v3PlDockSw" ${l3pl.dock ? "checked" : ""} /><i></i></label></div>${acts.length ? `<div class="v3-pl-sum"><b>${acts.length}</b> aktiviteter · ${esc(range[0])} – ${esc(range[1])}</div>` : ""}<button type="button" class="v3-wide" id="v3PlOffline" title="Hämta tidplanen, kopplingarna och ritningarna så att du kan arbeta utan internet (till exempel på flyget) – ändringarna köas och skickas när nätet är tillbaka" style="margin-top:6px">📴 Förbered för offline…</button></div>` + sec("fil", "Filter", filterBar, fCount) + sec("link", "4D-koppling", linkBody) + sec("film", "Film", filmBody) + sec("other", "Övrigt", otherBody, `<button type="button" class="v3-ic" id="v3PlReload" title="Läs om tidplanen">↻</button>`);
+  if (typeof l3opBind === "function") l3opBind(host);
   host.querySelectorAll("[data-plsect]").forEach(b => { b.onclick = () => { const id = b.dataset.plsect; l3plSet("secOpen", { ...open, [id]: !open[id] }); l3plRenderTab(); }; });
   const lh = host.querySelector("#v3PlLinkHost"); if (lh && typeof l3gaBind === "function") l3gaBind(lh, () => { l3plRenderTab(); if (l3pl.dock) l3plDockRender(); }, () => l3plLinkActs(l3gaP().split));
   const fb = host.querySelector("#v3PlFBar"); if (fb && typeof l3gaBind === "function") l3gaBind(fb, () => { l3plRenderTab(); if (l3pl.dock) l3plDockRender(); }, () => l3plLinkActs(l3gaP().split));
