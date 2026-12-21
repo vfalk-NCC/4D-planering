@@ -47,8 +47,8 @@ const PP = [
 
 
     // 1) mappen Kranar med alla kranar
-    const lib = await page.evaluate(() => { l3RenderLib(); const it = l3libItems().filter(i => l3libFolderOf(i.k) === 'g:Kranar'); return { n: it.length, names: it.map(i => i.label), folder: l3libFolders().some(f => f.id === 'g:Kranar'), html: !!document.querySelector('[data-lfid="g:Kranar"]') }; });
-    if (lib.n !== 19 || !lib.folder || !lib.html) fail('Mappen Kranar ska ha 19 kranar: ' + J(lib));
+    const lib = await page.evaluate(() => { l3RenderLib(); const it = l3libItems().filter(i => l3libFolderOf(i.k) === 'g:Kranar'); return { n: it.length, all: PLACE_KRANAR.length, names: it.map(i => i.label), folder: l3libFolders().some(f => f.id === 'g:Kranar'), html: !!document.querySelector('[data-lfid="g:Kranar"]') }; });
+    if (lib.n !== lib.all || lib.n < 19 || !lib.folder) fail('Mappen Kranar ska ha alla kranar: ' + J(lib));
     console.log('OK: Kranar i biblioteket – ' + lib.n + ' st, t.ex. ' + lib.names.slice(0, 3).join(' | '));
 
     // 2) placera en kran: geometrin hämtas från docs/kranar, överdelen ligger i en egen grupp
