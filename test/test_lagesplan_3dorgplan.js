@@ -48,7 +48,11 @@ const G = i => ('3' + String(i).padStart(21, 'B')).slice(0, 22);
       const u = r.request().url(), m = r.request().method();
       const json = (d, s = 200) => r.fulfill({ status: s, contentType: 'application/json', headers: cors, body: JSON.stringify(d) });
       if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      if (/app21\.connect.*\/projects\/P1$/.test(u)) return json({ id: 'P1', name: 'NSV - DP1, DP2 & DP3', rootId: 'R0' });
       if (/app21\.connect.*\/projects/.test(u)) return json([{ id: 'P1', name: 'NSV - DP1, DP2 & DP3', location: 'europe' }, { id: 'P2', name: 'Annat projekt', location: 'europe' }]);
+      if (/folders\/R0\/items/.test(u)) return json([{ id: 'F1', name: 'Modeller', type: 'FOLDER' }, { id: 'f1', name: 'Hus.ifc', type: 'FILE', size: 11, versionId: 'v1' }]);
+      if (/files\/fs\/f1\/downloadurl/.test(u)) return json({ url: 'https://dl.example.test/hus' });
+      if (/files\/f1\/versions/.test(u)) return json([{ versionId: 'v0', version: 1, modifiedOn: '2026-12-01' }, { versionId: 'v1', version: 2, modifiedOn: '2026-12-20' }]);
       if (/\/projects/.test(u)) return json([]);
       if (u.endsWith('/regions')) return json([{ location: 'europe', orgApi: 'https://org-api.eu-west-1.connect.trimble.com/v1/' }]);
       if (/forests\/P1\/trees\?/.test(u)) return json({ items: [{ id: 'T1', name: 'Tidplan – NSV' }, { id: 'T2', name: 'Tidplan per vecka – NSV' }, { id: 'T3', name: 'WBS' }] });
@@ -60,6 +64,7 @@ const G = i => ('3' + String(i).padStart(21, 'B')).slice(0, 22);
       return json({}, 404);
     });
 
+    await page.route('https://dl.example.test/**', r => r.fulfill({ status: 200, headers: { ...cors, 'Content-Length': '11' }, body: 'ISO-10303-21' .slice(0, 11) }));
     await page.goto(`http://localhost:${PORT}/lagesplan.html?project=p1`); await page.waitForTimeout(900);
     // ---- Del 1: inloggningen.
     const login = await page.evaluate(async () => {
@@ -159,7 +164,29 @@ const G = i => ('3' + String(i).padStart(21, 'B')).slice(0, 22);
     // Tillbaka till Powerproject
     await page.selectOption('#v3OpSrc', 'pp');
     if (await page.evaluate(() => l3opOn() || l3plActs(false).some(a => a.rows.some(r => r.org)))) fail('Powerproject igen');
+    // ---- Del 3: Lager › 3D-modeller › ＋ – hämta modeller från TC med egen inloggning (Victor 2026-12-21)
+    const lay = await page.evaluate(async () => {
+      l3b.models.length = 0; l3PalTab('layers'); l3LayersRender();
+      const menu = [...document.querySelectorAll('#v3PalLayers button, .v3-pal button')].map(b => b.textContent.trim());
+      const dir = await askOpener('tcFolder', { folderId: null }, 30000);
+      const f = await askOpener('tcFile', { fileId: 'f1', name: 'Hus.ifc' }, 0);
+      const v = await askOpener('tcVersions', { fileId: 'f1' }, 30000);
+      let up = null; try { await askOpener('tcUpload', { folder: 'x', files: [] }, 1000); } catch (e) { up = e.message; }
+      return { menu, dir, txt: new TextDecoder().decode(f.bytes), vers: v.versions.map(x => x.versionId + ':' + x.no), up };
+    });
+    if (!lay.menu.some(t => /Bläddra i Trimble Connect/.test(t)) || lay.menu.some(t => /tända modeller/.test(t))) fail('＋-menyn med egen inloggning: ' + JSON.stringify(lay.menu));
+    if (lay.dir.folderId !== 'R0' || lay.dir.items.map(x => x.type + ':' + x.name).join() !== 'folder:Modeller,file:Hus.ifc' || lay.dir.projectName !== 'NSV - DP1, DP2 & DP3') fail('Mapparna direkt: ' + JSON.stringify(lay.dir));
+    if (lay.txt !== 'ISO-10303-2' || lay.vers.join() !== 'v0:1,v1:2') fail('Filen och versionerna direkt: ' + JSON.stringify(lay));
+    if (!/4D-planering/.test(lay.up || '')) fail('Spara i TC går fortfarande via 4D-planering: ' + lay.up);
+    // Bläddra-vyn: projektraden och mappträdet
+    await page.evaluate(() => { l3SetPref('laySort', 'tree'); l3SetPref('layBrowse', 'models'); l3lay.root = null; l3lay.rootTried = false; l3LayersRender(); });
+    await page.waitForFunction(() => /Hus\.ifc/.test(document.body.textContent) && document.querySelector('#v3TcProj'), null, { timeout: 6000 }).catch(async () => fail('Mappträdet: ' + await page.evaluate(() => JSON.stringify({ err: l3lay.err, root: l3lay.root }))));
+    if (process.env.ORGPLANPNG) { const el = await page.$('#v3PalLayers') || await page.$('.v3-pal'); if (el) await el.screenshot({ path: process.env.ORGPLANPNG.replace(/\.png$/, '-lager.png') }); }
+    // Utloggad: ＋ erbjuder inloggning i stället
+    const out = await page.evaluate(() => { tclLogout(); l3tcProjChanged(); l3SetPref('laySort', 'list'); l3LayersRender(); return [...document.querySelectorAll('[data-l3l-tclogin]')].length; });
+    if (!out) fail('Utloggad: ＋ ska ha Hämta från Trimble Connect (logga in)');
     if (errors.length) fail('Sidfel: ' + errors.join(' | '));
+    console.log('OK: Lager › 3D-modeller – mappar, filer och versioner från TC med egen inloggning, inloggning i ＋-menyn');
     console.log('OK: 4D-fliken med tidplanen från Organizer – aktiviteter, träd, status efter datum, 3D-färger, skrivskydd, Koppla → Organizer');
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

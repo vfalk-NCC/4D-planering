@@ -136,11 +136,12 @@ function l3LayersRender() {
   const q = (l3lay.q || "").trim().toLowerCase();
   let h = `<div class="v3-lay-top"><input type="search" class="v3-pp-q" id="v3LayQ" placeholder="Sök lager, modell, DXF…" value="${esc(l3lay.q || "")}" /><button type="button" class="v3-ic v3-lay-foldb" id="v3LayFold" title="${allShut ? "Fäll ut alla block" : "Fäll ihop alla block"}">${L3L_FOLD_ICO(allShut)}</button></div><!--l3l-models-->`;
   // Underlag (ritningen som mark) ligger under Visa; Planering och etablering togs bort (Victor 2026-10-12).
-  const noTc0 = typeof bridgeOk === "function" && !bridgeOk();
+  const noTc0 = typeof tcHere === "function" ? !tcHere() : typeof bridgeOk === "function" && !bridgeOk();
   if (typeof l3sHtml === "function") { const s2 = l3sHtml(row, l3lEye); if (s2) h += l3lSec("site2d", "2D-MODELLER", "<!--l3l-tb-site2d-->" + s2.body, l3lMenu("site2d", "＋", "Lägg till 2D-underlag", (noTc0 ? "" : `<button type="button" data-l3l-browse="site2d" title="Projektets mappar i Trimble Connect – välj en DXF eller DWG">Bläddra i Trimble Connect…</button>`) + `<button type="button" data-l3l-pickdxf="1" title="DXF från datorn">DXF från datorn…</button>`) + l3lSw("twoD", "Tänd/släck alla 2D-lager, DXF och ritningen (PDF)") + (s2.extra || "")); }
   if (typeof l3lyHtml === "function") { const ly = l3lyHtml(l3lEye, esc); h += l3lSec("lyr", "LAGER I MODELL &amp; RITNING", ly.body, "", ly.n || null); }
   let mh = "";
-  const noTc = typeof bridgeOk === "function" && !bridgeOk();
+  const noTc = typeof tcHere === "function" ? !tcHere() : typeof bridgeOk === "function" && !bridgeOk();
+  const noBridge = typeof bridgeOk === "function" && !bridgeOk();   // utan 4D-planering: inget av det som kräver visaren i TC (tända modeller)
   const browse = P.laySort === "tree", bk = P.layBrowse || "models"; l3lay.kind = browse ? bk : null;
   if (!browse || bk !== "models") {
     const ms = l3b.models.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "sv", { numeric: true }));
@@ -167,7 +168,8 @@ function l3LayersRender() {
     mh = l3lSub("models", "Modeller", nm, mh);
     l3lay.pcExtra = typeof l3pcHtml === "function" ? ((typeof l3pcSettingsHtml === "function" ? l3lMenu("pcset", '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>', "Visning av punktmoln", l3pcSettingsHtml()) : "") + l3lMenu("pc", "＋", "Lägg till punktmoln", (noTc ? "" : `<button type="button" data-l3l-browse="pc" title="Projektets mappar i Trimble Connect – välj en LAS/LAZ/E57-fil">Från Trimble Connect…</button>`) + `<button type="button" data-pcfile2="1" title="LAS, LAZ, XYZ/PTS/TXT eller PLY från datorn (även över 2 GB)">Från datorn…</button>`) + l3lSw("pc", "Tänd/släck alla punktmoln")) : "";
   } else mh += l3lTreeHtml(l3lay.root, 0);
-  let tb = browse && bk !== "models" ? l3lTreeBar(bk) + l3lTreeHtml(l3lay.root, 0) : "";
+  const tcRow = browse && typeof bridgeOk === "function" && !bridgeOk() && typeof l3tcLoginHtml === "function" ? l3tcLoginHtml() : "";   // inloggning och projekt (egen inloggning)
+  let tb = browse && bk !== "models" ? tcRow + l3lTreeBar(bk) + l3lTreeHtml(l3lay.root, 0) : "";
   mh += `<div id="v3LayBldgBox"></div>`;
   // Inställningar (sällan ändrade) i ett eget block längst ner – grupperade, korta namn, förklaring vid hovring.
   const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
@@ -178,16 +180,18 @@ function l3LayersRender() {
     + fld("Punkter per moln", sel("v3LayPcBudget", [["", `Auto (${typeof lowMemDevice !== "undefined" && lowMemDevice ? "1,5" : "6"} milj.)`], ["1000000", "1 milj."], ["3000000", "3 milj."], ["6000000", "6 milj."], ["10000000", "10 milj."], ["20000000", "20 milj."], ["50000000", "50 milj."], ["all", "Full upplösning"]], P.pcBudget || ""), "Högsta antal punkter per punktmoln. Hela molnet visas alltid – glesare med en lägre siffra. Full upplösning läser varje punkt (upp till vad datorns minne klarar); medan du rör vyn ritas en glesare kopia så att det går lätt. Gäller moln som läses in efter att du ändrat.")
     + `</div>`;
   const mhPre = mh;
-  if (P.laySort === "tree" && !l3lay.root && noTc) mh += `<div class="v3-pal-hint">Lägesplanen har ingen kontakt med Trimble Connect här. På iPhone/iPad öppnas den i Safari, utan 4D-planering, så mapparna går bara att bläddra i på datorn. Modellerna som är sparade för mobilen finns under Hämtade 3D-modeller.</div>`;
+  if (P.laySort === "tree" && !l3lay.root && noTc) mh += `<div class="v3-pal-hint">Lägesplanen har ingen kontakt med Trimble Connect här. Logga in med Trimble ID: ＋ › Hämta från Trimble Connect (logga in). Modellerna som är sparade för mobilen finns under Hämtade 3D-modeller.</div>`;
   else if (l3lay.err && !noTc) mh += `<div class="v3-pal-hint bad">${esc(l3lay.err)}</div><button type="button" class="v3-wide" id="v3LayRetry">Försök igen</button>`;
   if (browse && bk !== "models") { tb += mh.slice(mhPre.length); mh = mhPre; }
   // 3D-modeller överst (Victor 2026-10-10): flikarna Hämtade 3D-modeller (de inlästa) och Trimble Connect mapp.
   const sortNow = P.laySort || "list";
-  const addItems = (noTc ? "" : `<button type="button" id="v3LayTcOn" title="De IFC-modeller som är tända i Trimble Connect just nu">Hämta tända modeller från Trimble Connect</button><button type="button" data-l3l-browse="1" title="Projektets mappar i Trimble Connect – IFC, DXF och punktmoln">Bläddra i Trimble Connect…</button>`)
+  // Utan 4D-planering: logga in med Trimble ID i stället (Victor 2026-12-21: "alltid kan hämta modeller från TC också här via min inlogg").
+  const addItems = (noTc ? (noBridge && typeof tclLogin === "function" ? `<button type="button" data-l3l-tclogin="1" title="Logga in med Trimble ID (samma som i SketchUp, Tekla och NSV Grafik) och bläddra i projektets mappar">Hämta från Trimble Connect (logga in)…</button>` : "")
+      : (noBridge ? "" : `<button type="button" id="v3LayTcOn" title="De IFC-modeller som är tända i Trimble Connect just nu">Hämta tända modeller från Trimble Connect</button>`) + `<button type="button" data-l3l-browse="1" title="Projektets mappar i Trimble Connect – IFC, DXF och punktmoln">Bläddra i Trimble Connect…</button>`)
     + `<button type="button" id="v3IfcLocal" title="IFC-fil från datorn – utan Trimble Connect">IFC från datorn…</button><button type="button" id="v3PcFile" title="LAS, LAZ, XYZ/PTS/TXT eller PLY från datorn (även över 2 GB)">Punktmoln från datorn…</button>`;
   // Modellerna och punktmolnen visas direkt; Trimble Connects mappar nås via ＋ (Victor 2026-10-12: "Hämtade och
   // trimble connect måste tonas ner … man kommer åt dom bara när man trycker på plusknappen").
-  const tcBar = sortNow === "tree" && bk === "models" ? l3lTreeBar("models") : "";
+  const tcBar = sortNow === "tree" && bk === "models" ? tcRow + l3lTreeBar("models") : "";
   const mdlMenu = `<div class="v3-pcs" data-keep="1">
     <div class="v3-set-h">Visning</div>
     ${chk("v3MdlEdges", !!P.mdlEdges, "Kanter", "markerar konturer", "Ritar kanterna på modellerna (inte vid släta ytor). Bara för mindre modeller – stora blir för tunga.")}
@@ -338,7 +342,14 @@ function l3LayersRender() {
   const tcOn = host.querySelector("#v3LayTcOn");
   if (tcOn) tcOn.onclick = () => { if (typeof l3bOpenDialog === "function") l3bOpenDialog("v3LayBldgBox"); };
   // Rotmappen hämtas en gång (Försök igen i felraden om det misslyckas).
-  if (P.laySort === "tree" && !l3lay.root && !l3lay.rootTried && (typeof bridgeOk !== "function" || bridgeOk())) { l3lay.rootTried = true; l3lOpenDir(null); }
+  if (P.laySort === "tree" && !l3lay.root && !l3lay.rootTried && (typeof tcHere === "function" ? tcHere() : typeof bridgeOk !== "function" || bridgeOk())) { l3lay.rootTried = true; l3lOpenDir(null); }
+  if (typeof l3tcBind === "function" && host.querySelector("#v3TcLogin,#v3TcProj")) l3tcBind(host);
+  host.querySelectorAll("[data-l3l-tclogin]").forEach(b => { b.onclick = async () => {
+    l3SetPref("laySort", "tree"); l3SetPref("layBrowse", "models"); const c = new Set(l3Prefs().layClosed || []); c.delete("models"); l3SetPref("layClosed", [...c]);
+    if (!tclLoggedIn()) { try { await tclLogin(); l3Status("Inloggad i Trimble Connect."); } catch (e) { l3Status(e.message, true); l3LayersRender(); return; } }
+    if (typeof l3tcLoadProjects === "function") await l3tcLoadProjects();
+    l3lay.rootTried = false; l3LayersRender();
+  }; });
 }
 
 /* Mappträdet: mappar fälls ut/ihop, IFC-filer har ett öga. */
