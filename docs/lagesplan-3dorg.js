@@ -159,6 +159,7 @@ async function l3tcLoadProjects() {
     if (!ps.length) l3tc.err = "Hittade inga projekt i Trimble Connect för inloggningen.";
   } catch (e) { l3tc.err = e.message; }
   l3tc.busy = false; l3tcRerender();
+  if (!l3tc.err && l3tcProj() && typeof l3bAfterTcLogin === "function") l3bAfterTcLogin().catch(e => console.warn(e));   // modellerna i Lager som saknades
 }
 /* Nytt projekt: mapparna i Lager läses om från det. */
 function l3tcProjChanged() {
@@ -175,7 +176,7 @@ function l3tcBind(host) {
     catch (e) { l3tc.busy = false; l3tc.err = e.message; l3tcRerender(); }
   };
   const ps = host.querySelector("#v3TcProj");
-  if (ps) ps.onchange = () => { const p = (tcl.projects || []).find(x => x.id === ps.value); if (!p) return; l3tcProjSet(p); l3tcProjChanged(); l3Status(`Trimble Connect-projekt: ${p.name}. Hämtar Organizer…`); l3orgFetch(); };
+  if (ps) ps.onchange = () => { const p = (tcl.projects || []).find(x => x.id === ps.value); if (!p) return; l3tcProjSet(p); l3tcProjChanged(); l3Status(`Trimble Connect-projekt: ${p.name}. Hämtar Organizer…`); l3orgFetch(); if (typeof l3bAfterTcLogin === "function") l3bAfterTcLogin().catch(e => console.warn(e)); };
 }
 
 /* Organizer som JSON-fil (Victor 2026-11-23: "Går det att importera uppdelning jag har gjort i organizer … in i
