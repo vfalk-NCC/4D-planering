@@ -284,9 +284,9 @@ async function ifcSubsetReadSelection() {
 }
 /* Modellens fil i Trimble Connect (den version som visas) som bytes. */
 async function ifcSubsetDownload(spec, onProgress = null, asBlob = false) {
-  const tokenVal = await tcAccessToken();
-  const project = await API.project.getProject();
-  const base = await tcApiBase(tokenVal, project);
+  // spec.token/spec.base: 3D-editorn med egen inloggning (lagesplan-tcdirect.js) – annars tillägget i Trimble Connect.
+  const tokenVal = spec.token || await tcAccessToken();
+  const base = spec.base || await tcApiBase(tokenVal, await API.project.getProject());
   const H = { Authorization: `Bearer ${tokenVal}` };
   const fileId = spec.fileId || spec.id, F = encodeURIComponent(fileId), ver = spec.versionId && spec.versionId !== fileId ? encodeURIComponent(spec.versionId) : null, expect = Number(spec.expectBytes) || 0;
   /* En viss version: API:ets sätt att be om den skiljer sig mellan versioner, så flera prövas i tur och ordning, och filens storlek jämförs med versionens
