@@ -911,7 +911,7 @@ function demoPlan() { // demoplatsen: en egen liten tidplan, så att 4D går att
 function renderFyrad() {
   const el = $("hFyrad"), o = fyr.opt;
   const status = fyr.on ? `<div class="hjalp" style="margin-bottom:8px">${fyr.src}: ${fyr.acts.length} aktiviteter · ${fyr.linked.toLocaleString("sv-SE")} av ${fyr.total.toLocaleString("sv-SE")} objekt kopplade.${fyr.linked ? "" : " Inga GUID:er matchade – är IFC:n exporterad ur samma modell som Organizer-kopplingarna?"}</div>` : "";
-  const pid = localStorage.getItem("grafik.tc.pid") || "", treeId = localStorage.getItem("grafik.tc.tree") || "";
+  const pid = localStorage.getItem("grafik.tc.pid") || "TlX0-hA7k9o", treeId = localStorage.getItem("grafik.tc.tree") || "";
   el.innerHTML = `<h4>Tidplan från Organizer i TC</h4>${status}
     <div class="rad"><label>Trimble ID</label><span style="flex:1">${tcLoggedIn() ? "✓ Inloggad" : "Inte inloggad"}</span><button id="tcIn">${tcLoggedIn() ? "Logga ut" : "Logga in"}</button></div>
     <div class="rad"><label>Projekt</label><select id="tcPid">${tcs.projects.length ? tcs.projects.map(p => `<option value="${p.id}" ${p.id === pid ? "selected" : ""}>${p.name}</option>`).join("") : `<option value="${pid}">${pid || "– logga in –"}</option>`}</select></div>
@@ -1025,7 +1025,9 @@ $("tlFram").onclick = () => set4dDay(Math.min(fyr.max, fyr.day + 7));
    ("2027-01-12 → 01-30 · Hardox-montage"), så tidplanen kommer helt från Organizer. */
 const TCID = { auth: "https://id.trimble.com/oauth/authorize", token: "https://id.trimble.com/oauth/token" };
 const TC_HOSTS = { EU: "https://app21.connect.trimble.com/tc/api/2.0/", US: "https://app.connect.trimble.com/tc/api/2.0/", UK: "https://app22.connect.trimble.com/tc/api/2.0/", AU: "https://app32.connect.trimble.com/tc/api/2.0/", SG: "https://app31.connect.trimble.com/tc/api/2.0/" };
-const tcCfg = () => ({ client: (localStorage.getItem("grafik.tc.client") || "").trim(), scope: localStorage.getItem("grafik.tc.scope") || "openid connect" });
+// Samma app (Client ID) som SketchUp/Tekla använder (%APPDATA%\NSV-verktyg\tc.json). Ett Client ID är inte hemligt.
+const TC_CLIENT = "a2b00287-faa5-43b4-b85b-fcc4d2576eb5";
+const tcCfg = () => ({ client: (localStorage.getItem("grafik.tc.client") || TC_CLIENT).trim(), scope: localStorage.getItem("grafik.tc.scope") || "openid connect" });
 const tcRedirect = () => location.origin + location.pathname;
 const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 async function pkce() { const v = b64url(crypto.getRandomValues(new Uint8Array(48))); return [v, b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))]; }
