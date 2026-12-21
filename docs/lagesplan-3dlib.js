@@ -41,7 +41,7 @@ function l3libFolders() {
   const own = l3lib.folders.filter(f => !String(f.id).startsWith("g:")).sort((a, b) => a.name.localeCompare(b.name, "sv", { numeric: true }));
   return [...fixed, ...own];
 }
-const l3libDefault = type => "g:" + (String(type).startsWith("model:") ? (typeof placeKranOf === "function" && placeKranOf(type) ? "Kranar" : "Egna modeller") : String(type).startsWith("crew:") ? "Personal" : String(type).startsWith("sm:") && typeof smartLib === "function" ? smartLib(type).group : ((PLACE_LIB[type] || {}).group || "Etablering"));
+const l3libDefault = type => "g:" + (String(type).startsWith("model:") ? (typeof placeKranOf === "function" && placeKranOf(type) || ((typeof placeAssetOf === "function" && placeAssetOf(String(type).slice(6))) || {}).grupp === "Kranar" ? "Kranar" : "Egna modeller") : String(type).startsWith("crew:") ? "Personal" : String(type).startsWith("sm:") && typeof smartLib === "function" ? smartLib(type).group : ((PLACE_LIB[type] || {}).group || "Etablering"));
 function l3libFolderOf(type) {
   const f = l3lib.map[type];
   return f && (String(f).startsWith("g:") || l3lib.folders.some(x => x.id === f)) ? f : l3libDefault(type);

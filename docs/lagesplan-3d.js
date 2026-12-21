@@ -930,14 +930,16 @@ function l3PlacementGroup(p) {
     const k = placeScale(p);
     if (mesh) {
       // Inbyggd kran (place-kranar.js): överdelen (s: 1) i en egen grupp som vrids kring svängaxeln (p.slew).
-      const slewG = lib.kran ? new THREE.Group() : null;
+      const rigL = mesh.rig && typeof placeRiggLos === "function" ? placeRiggLos(p, { slew: false }) : null;   // rörliga delar (place-rigg.js)
+      const slewG = lib.kran || (rigL && placeRiggHarSlew(mesh.rig)) ? new THREE.Group() : null;
       if (slewG) { slewG.userData.kranSlew = true; slewG.rotation.z = placeKranSlew(p) * Math.PI / 180; grp.add(slewG); }
       mesh.parts.forEach(pt => {
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(pt.p.map(v => v / 1000 * k), 3));
         g.setIndex(pt.i); g.computeVertexNormals();
         const m = add(g, pt.c, pt.t || 0);
-        if (slewG && pt.s) slewG.add(m);
+        if (rigL) { m.userData.riggD = pt.d || ""; m.matrixAutoUpdate = false; m.matrix.fromArray(rigL.matris(rigL.del(pt.d), k / 1000)); }
+        if (slewG && (rigL ? rigL.delSvangd(pt.d) : pt.s)) slewG.add(m);
       });
     } else if (a && a.bbox) {
       // Geometrin är inte hämtad än (modellen placerades nu): lådan visas tills den kommit, sedan ritas alla om.
@@ -1540,7 +1542,7 @@ function l3RenderSide(liveOnly) {
     <div class="v3-grid">${f("x", "X")}${f("y", "Y")}${f("zAbs", "Z underkant", "0.01", placeBaseZ(p))}${f("dz", "Över ytan")}${lib.fence ? "" : f("rot", "Vridning", "1", p.rot, "°")}</div>
     <div class="v3-sub v3-ztop" title="Modellens koordinater: SWEREF 99 20 15 och modellens höjdsystem">${l3ZText(p)}</div>
     ${lib.fence ? "" : `<div class="v3-handles"><span>Handtag</span><button type="button" data-v3mode="translate" title="Pilar för att flytta (W)">↔ Flytta</button><button type="button" data-v3mode="rotate" title="Ring för att vrida (E)">⟳ Vrid</button></div>`}
-    ${typeof l3kranHtml === "function" ? l3kranHtml(p) : ""}
+    ${typeof l3kranHtml === "function" ? l3kranHtml(p) : ""}${typeof l3riggHtml === "function" ? l3riggHtml(p) : ""}
     ${lib.crew && typeof crewSideHtml === "function" ? crewSideHtml(p) : ""}${lib.smart && typeof smartSideHtml === "function" ? smartSideHtml(p) : ""}
     ${typeof detSideHtml === "function" ? detSideHtml(p) : ""}
     ${typeof l3edSideHtml === "function" ? l3edSideHtml(p) : ""}
@@ -1595,6 +1597,7 @@ function l3RenderSide(liveOnly) {
   if (typeof l3edSideBind === "function") l3edSideBind(side, p);
   if (typeof l3reachBind === "function") l3reachBind(side, p);
   if (typeof l3kranBind === "function") l3kranBind(side, p);
+  if (typeof l3riggBind === "function") l3riggBind(side, p);
   if (typeof l3poseBind === "function") l3poseBind(side, p);
   if (typeof l3glowSideBind === "function") l3glowSideBind(side, p);
   if (typeof detSideBind === "function") detSideBind(side, p, () => { side.dataset.id = ""; l3RenderSide(); });
@@ -1801,7 +1804,7 @@ function l3Key(e) {
   if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); l3Undo(); return; }
   if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); l3Redo(); return; }
   if (mod && k === "c") { e.preventDefault(); l3CopySel(); return; }
-  if (mod && k === "v") { e.preventDefault(); l3Paste(); return; }
+  if (mod && k === "v") { if (typeof bib3dCtrlV === "function") { bib3dCtrlV(l3Paste); return; } e.preventDefault(); l3Paste(); return; }   // en modell från Mitt 3D-bibliotek i urklipp går före (place-bib3d.js)
   if (mod && k === "d") { e.preventDefault(); l3DuplicateSel(); return; }
   if (mod && k === "a") { e.preventDefault(); l3SelectIds(placements.filter(p => { const g = l3.placeMeshes.get(p.id); return g && g.visible; }).map(p => p.id)); return; }
   if (mod && k === "p") { e.preventDefault(); l3TogglePlan(); return; }

@@ -11,10 +11,11 @@ const l3dr = { depth: 0, ov: null };
 const L3DR_IFC = /\.(ifc|ifczip)$/i, L3DR_PC = /\.(las|laz|ply|e57|xyz|pts)$/i, L3DR_TXT = /\.(csv|txt)$/i, L3DR_PDF = /\.pdf$/i, L3DR_IMG = /\.(png|jpe?g)$/i, L3DR_WLD = /\.(pgw|jgw|pngw|jpgw|wld)$/i, L3DR_CAD = /\.(dxf|dwg)$/i, L3DR_COMP = /\.(dbf|prj|shx|cpg|qix|sbn|sbx)$/i;
 const l3drHasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
 function l3drClassify(files) {
-  const out = { ifc: [], pc: [], cad: [], pdf: [], img: [], wld: [], mesh: [], bad: [] };
+  const out = { ifc: [], pc: [], cad: [], pdf: [], img: [], wld: [], mesh: [], bib: [], bad: [] };
   files.forEach(f => {
     const n = f.name;
     if (L3DR_IFC.test(n)) out.ifc.push(f);
+    else if (typeof BIB3D_EXT !== "undefined" && BIB3D_EXT.test(n)) out.bib.push(f);
     else if (/\.(fbx|obj|glb|gltf|dwf)$/i.test(n)) out.mesh.push(f);
     else if (L3DR_PC.test(n) || (L3DR_TXT.test(n) && f.size > 25e6)) out.pc.push(f);
     else if (L3DR_CAD.test(n) || L3DR_COMP.test(n) || (typeof cadvIsVector === "function" && cadvIsVector(n)) || L3DR_TXT.test(n)) out.cad.push(f);
@@ -50,6 +51,7 @@ async function l3drHandle(files) {
       const src = { id: `pc:l:${f.name}:${f.size}:${f.lastModified}`, name: f.name, version: `${f.size}-${f.lastModified}`, local: true, fileObj: f };
       await l3pcLoad(src, async onP => { onP(1); return f; }); notes.push(f.name);
     }
+    for (const f of C.bib) { await bib3dFil(f); notes.push(f.name); }   // modeller från Mitt 3D-bibliotek (place-bib3d.js)
     for (const f of C.mesh) { if (typeof l3msLoadFile === "function") { const m = await l3msLoadFile(f); if (m) notes.push(f.name); } }
     if (C.cad.length && typeof addDxfFiles === "function") { await addDxfFiles(C.cad); if (typeof l3sRefresh === "function") l3sRefresh(0); notes.push(`${C.cad.filter(f => !L3DR_COMP.test(f.name)).length} CAD/vektor`); }
     if (C.pdf.length && typeof addPdfUnderlays === "function") { await addPdfUnderlays(C.pdf); notes.push(`${C.pdf.length} PDF`); }
