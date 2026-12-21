@@ -146,7 +146,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
 
   // Staket punkt för punkt, Enter avslutar.
   await page.keyboard.press('Escape');
-  await page.click('[data-v3add="sm:staket2"]');
+  await page.evaluate(() => { const l = SM.staket2 && SM.staket2.label; document.getElementById('v3PalSearch').value = l || 'Staket'; l3RenderLib(); });   // biblioteket visar träffar vid sökning
+  await page.click('[data-v3add="sm:staket2"]'); await page.evaluate(() => { document.getElementById('v3PalSearch').value = ''; });
   await tap(6512300, 150100, 0); await tap(6512310, 150100, 0); await tap(6512310, 150115, 0);
   await page.keyboard.press('Enter'); await page.waitForTimeout(80);
   s = await S();

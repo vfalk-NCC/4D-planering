@@ -11,10 +11,10 @@
 <meta name="theme-color" content="#ffffff" />
 <link rel="apple-touch-icon" href="icons/lagesplan-180.png" />
 <title>Lägesplan – 4D-planering</title>
-<script src="error-guard.js?v=20261221072202"></script>
+<script src="error-guard.js?v=20261221075507"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="github-storage.js?v=20261221072202"></script>
-<script src="offline.js?v=20261221072202"></script>
+<script src="github-storage.js?v=20261221075507"></script>
+<script src="offline.js?v=20261221075507"></script>
 <style>
   /* Beskär bild med musen (lagesplan-imgcrop.js) */
   #imgCropModal { position: fixed; inset: 0; z-index: 1100; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; }
@@ -4503,6 +4503,47 @@ body.v3-open.v3-rd-empty #rdock, body.v3-open #rdockTab { display: none !importa
 #view3d.v3-mn .v3-mu-fc > button:hover { background: var(--mn-acc); color: #fff; }
 #view3d.v3-mn .v3-mu-fclr { border-style: dashed !important; }
 #view3d.v3-mn .v3-mu-off { display: none !important; }
+/* ---- Biblioteket, ny layout (lagesplan-3dlibui.js) ---- */
+#view3d .v3-lv-top { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+#view3d .v3-lv-seg { flex: 1; display: flex; background: #f1f5f9; border-radius: 11px; padding: 3px; gap: 2px; }
+#view3d .v3-lv-seg button { flex: 1; height: 30px; border: 0; background: transparent; border-radius: 9px; font: 600 12.5px system-ui, sans-serif; color: #64748b; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 4px; }
+#view3d .v3-lv-seg button.on { background: #fff; color: #2f7bff; box-shadow: 0 1px 3px rgba(15,23,42,.14); }
+#view3d .v3-lv-c { font-size: 11px; font-weight: 600; background: #e1e9f7; color: #475569; border-radius: 999px; padding: 0 7px; line-height: 17px; } #view3d .v3-lv-seg .on .v3-lv-c { background: #eaf2ff; color: #2f7bff; }
+#view3d .v3-lv-gear { flex: 0 0 36px; width: 36px; height: 36px; border: 1px solid #e3e8ef; background: #fff; border-radius: 10px; color: #64748b; font-size: 16px; cursor: pointer; } #view3d .v3-lv-gear:hover, #view3d .v3-lv-gear[aria-expanded="true"] { color: #2f7bff; border-color: #2f7bff; }
+#view3d .v3-lv-gearp { position: absolute; right: 0; top: 42px; z-index: 30; width: 250px; background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,.2); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+#view3d .v3-lv-gearp.hidden { display: none; }
+#view3d .v3-lv-gbtns { display: flex; gap: 6px; border-top: 1px solid #e3e8ef; padding-top: 8px; margin-top: 2px; } #view3d .v3-lv-gbtns button { flex: 1; height: 32px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; font-size: 12px; cursor: pointer; } #view3d .v3-lv-gbtns button:hover { border-color: #2f7bff; color: #2f7bff; }
+/* flikarna: Objekt visar bara de placerade; Bibliotek bara det nya; Hantera mappar det gamla */
+#view3d #v3Lib.v3-lv > :not(#v3Mine):not(#v3LvBody):not(#v3LvBack) { display: none; }
+#view3d #v3Lib.v3-lv.v3-lv-manage > :not(#v3Mine):not(#v3LvBody):not(#v3LvBack) { display: revert; }
+#view3d #v3Lib.v3-lv.v3-lv-manage > #v3Mine { display: none; }
+#view3d #v3PalAdd.v3-lv-on:not(.v3-lv-tabobj) #v3Mine { display: none; }
+#view3d #v3PalAdd.v3-lv-tabobj #v3LvBody, #view3d #v3PalAdd.v3-lv-tabobj #v3PalSearch, #view3d #v3PalAdd.v3-lv-tabobj #v3MuLibChips { display: none; }
+#view3d #v3Lib .v3-lv-back { width: 100%; height: 34px; border: 1px solid #cbd5e1; background: #fff; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #2f7bff; cursor: pointer; margin-bottom: 8px; }
+#view3d #v3PalSearch { height: 36px; border-radius: 11px; }
+#view3d #v3PalSearch:focus { outline: none; border-color: #2f7bff; box-shadow: 0 0 0 3px #eaf2ff; }
+#view3d #v3LvBody .v3-mu-chips { margin: 0 0 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #view3d #v3LvBody .v3-mu-chips > button { flex: 0 0 auto !important; width: auto !important; }
+#view3d .v3-lv-nochips { display: none !important; }
+#view3d .v3-lv-h { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #64748b; margin: 12px 2px 7px; } #view3d .v3-lv-h:first-child { margin-top: 2px; }
+#view3d .v3-lv-h span { font-weight: 600; letter-spacing: 0; text-transform: none; color: #94a3b8; } #view3d .v3-lv-h a { margin-left: auto; font-weight: 600; letter-spacing: 0; text-transform: none; color: #2f7bff; font-size: 11.5px; cursor: pointer; }
+#view3d .v3-lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 7px; margin-bottom: 6px; }
+#view3d .v3-lv-t { position: relative; min-width: 0; }
+#view3d #v3Lib .v3-lv-t > button[data-v3add], #view3d #v3Lib .v3-lv-t > button[data-lvgrp] { width: 100% !important; height: 100% !important; min-height: 68px !important; display: flex !important; flex-direction: column !important; align-items: center; justify-content: flex-start; gap: 5px; padding: 9px 3px 7px !important; border: 1px solid #e3e8ef !important; border-radius: 12px; background: #fff !important; box-shadow: none; transform: none !important; font: 500 11.5px/1.2 system-ui, sans-serif; color: #1e2b3f; cursor: pointer; text-align: center; }
+#view3d #v3Lib .v3-lv-t > button[data-v3add]:hover, #view3d #v3Lib .v3-lv-t > button[data-lvgrp]:hover { border-color: #2f7bff !important; box-shadow: 0 4px 12px rgba(47,123,255,.15); }
+#view3d #v3Lib .v3-lv-t.on > button[data-v3add], #view3d #v3Lib .v3-lv-t.on > button[data-lvgrp] { border-color: #2f7bff !important; background: #eaf2ff !important; }
+#view3d .v3-lv-t i { display: block; width: 30px; height: 30px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+#view3d #v3Lib .v3-lv-t span { word-break: break-word; display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; width: 100%; white-space: normal !important; }
+#view3d .v3-lv-t em { font-style: normal; font-size: 10.5px; color: #94a3b8; margin-top: -2px; }
+#view3d #v3Lib .v3-lv-t > button.v3-lv-star { position: absolute !important; right: 3px !important; top: 2px !important; left: auto !important; width: 20px !important; min-width: 0 !important; height: 20px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 12px; color: #cbd5e1; cursor: pointer; line-height: 20px; border-radius: 6px; } #view3d #v3Lib .v3-lv-t > button.v3-lv-star.on { color: #f59e0b; } #view3d #v3Lib .v3-lv-t > button.v3-lv-star:hover { color: #f59e0b; transform: none; }
+#view3d .v3-lv-rec { display: flex; flex-wrap: wrap; gap: 6px; } #view3d #v3Lib .v3-lv-rec button { width: auto !important; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #e3e8ef; border-radius: 10px; background: #f5f7fb; font-size: 12px; color: #1e2b3f; cursor: pointer; } #view3d .v3-lv-rec button.on, #view3d .v3-lv-rec button:hover { border-color: #2f7bff; }
+#view3d .v3-lv-rec u, #view3d .v3-lv-hit u, #view3d .v3-lv-v u { display: inline-block; width: 9px; height: 9px; border-radius: 3px; flex: 0 0 9px; }
+#view3d #v3Lib .v3-lv-sec { height: auto !important; display: flex; align-items: center; gap: 8px; border: 0; border-top: 1px solid #e3e8ef; background: transparent; padding: 11px 4px; font: 600 13px system-ui, sans-serif; color: #334155; cursor: pointer; text-align: left; } #view3d .v3-lv-sec i { font-style: normal; font-size: 10px; color: #94a3b8; width: 10px; } #view3d .v3-lv-sec em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; color: #94a3b8; } #view3d .v3-lv-sec.open { color: #2f7bff; }
+#view3d .v3-lv-dr { background: #eaf2ff; border: 1px solid #cfe0ff; border-radius: 12px; padding: 8px; margin: 2px 0 8px; display: flex; flex-direction: column; gap: 5px; } #view3d .v3-lv-drh { font-weight: 700; font-size: 12px; color: #1d4ed8; padding: 0 2px; }
+#view3d #v3Lib .v3-lv-v { height: auto !important; min-height: 0 !important; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; border: 1px solid #dbe7fb; border-radius: 9px; background: #fff; font: 500 12.5px system-ui, sans-serif; color: #1e2b3f; cursor: pointer; text-align: left; } #view3d .v3-lv-v span { flex: 1; min-width: 0; } #view3d .v3-lv-v b { font-weight: 600; font-size: 11.5px; color: #64748b; } #view3d .v3-lv-v:hover, #view3d .v3-lv-v.on { border-color: #2f7bff; }
+#view3d #v3Lib .v3-lv-hit { height: auto !important; border: 0 !important; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 8px; border: 0; background: transparent; border-radius: 10px; text-align: left; cursor: pointer; font-family: system-ui, sans-serif; } #view3d .v3-lv-hit u { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 8px; } #view3d .v3-lv-hit span { flex: 1; min-width: 0; } #view3d .v3-lv-hit b { display: block; font-size: 13px; color: #1e2b3f; } #view3d .v3-lv-hit small { color: #94a3b8; font-size: 11px; } #view3d .v3-lv-hit mark { background: #fde68a; border-radius: 3px; padding: 0 1px; color: inherit; }
+#view3d .v3-lv-hit.sel { background: #eaf2ff; } #view3d .v3-lv-hit:hover { background: #f1f5f9; } #view3d .v3-lv-hit.sel:hover { background: #eaf2ff; } #view3d .v3-lv-hit kbd { font: 600 11px system-ui; color: #2f7bff; }
+#view3d .v3-lv-tip { color: #64748b; font-size: 12px; padding: 6px 4px; line-height: 1.4; }
+
 #view3d.v3-mn #v3MuLibChips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 3px; }
 #view3d.v3-mn #v3MuLibChips > button { flex: 0 0 auto; }
 #view3d.v3-mn .v3-mu-fb > button:not(.v3-primary) { background: transparent; border: 1px solid var(--mn-line); box-shadow: none; color: #3a4b63; }
@@ -5230,251 +5271,252 @@ body:not(.field) #planSelect { min-width: 0; text-overflow: ellipsis; }
     </div>
   </main>
 </div>
-<script src="lagesplan-merge.js?v=20261221072202"></script>
-<script src="ui-icons.js?v=20261221072202"></script>
-<script src="ui-dialog.js?v=20261221072202"></script>
-<script src="lagesplan-ui.js?v=20261221072202"></script>
-<script src="lagesplan.js?v=20261221072202"></script>
-<script src="lagesplan-tools.js?v=20261221072202"></script>
-<script src="lagesplan-layers.js?v=20261221072202"></script>
-<script src="lagesplan-xls.js?v=20261221072202"></script>
-<script src="lagesplan-storage.js?v=20261221072202"></script>
-<script src="lagesplan-pdfoverlay.js?v=20261221072202"></script>
-<script src="lagesplan-pdfobj.js?v=20261221072202"></script>
-<script src="lagesplan-pdfunder.js?v=20261221072202"></script>
-<script src="lagesplan-views.js?v=20261221072202"></script>
-<script src="lagesplan-film.js?v=20261221072202"></script>
-<script src="lagesplan-cad.js?v=20261221072202"></script>
-<script src="lagesplan-dxftrim.js?v=20261221072202"></script>
-<script src="lagesplan-cadedit.js?v=20261221072202"></script>
-<script src="lagesplan-cadeditpanel.js?v=20261221072202"></script>
-<script src="lagesplan-cadedittools.js?v=20261221072202"></script>
-<script src="lagesplan-cadformats.js?v=20261221072202"></script>
-<script src="lagesplan-ifc2d.js?v=20261221072202"></script>
-<script src="lagesplan-vecpdf.js?v=20261221072202"></script>
-<script src="lagesplan-pdfvec.js?v=20261221072202"></script>
-<script src="lagesplan-print.js?v=20261221072202"></script>
-<script src="lagesplan-arrows.js?v=20261221072202"></script>
-<script src="lagesplan-printshapes.js?v=20261221072202"></script>
-<script src="lagesplan-objstatus.js?v=20261221072202"></script>
-<script src="lagesplan-printsection.js?v=20261221072202"></script>
-<script src="lagesplan-printtable.js?v=20261221072202"></script>
-<script src="lagesplan-printobj.js?v=20261221072202"></script>
-<script src="lagesplan-print3d.js?v=20261221072202"></script>
-<script src="lagesplan-printbw.js?v=20261221072202"></script>
-<script src="lagesplan-printmdl.js?v=20261221072202"></script>
-<script src="lagesplan-printpens.js?v=20261221072202"></script>
-<script src="lagesplan-printctx.js?v=20261221072202"></script>
-<script src="lagesplan-printdxf.js?v=20261221072202"></script>
-<script src="lagesplan-polyline.js?v=20261221072202"></script>
-<script src="lagesplan-imgcrop.js?v=20261221072202"></script>
-<script src="lagesplan-printlib.js?v=20261221072202"></script>
-<script src="lagesplan-printissues.js?v=20261221072202"></script>
-<script src="lagesplan-pdflayers.js?v=20261221072202"></script>
-<script src="vendor/polygon-clipping.umd.min.js?v=20261221072202"></script>
-<script src="lagesplan-layerbackup.js?v=20261221072202"></script>
-<script src="lagesplan-layerrestore.js?v=20261221072202"></script>
-<script src="lagesplan-actplace.js?v=20261221072202"></script>
-<script src="lagesplan-footprint.js?v=20261221072202"></script>
-<script src="lagesplan-objmarks.js?v=20261221072202"></script>
-<script src="lagesplan-objlist.js?v=20261221072202"></script>
-<script src="lagesplan-zones.js?v=20261221072202"></script>
-<script src="lagesplan-wbs.js?v=20261221072202"></script>
-<script src="lagesplan-zonesets.js?v=20261221072202"></script>
-<script src="lagesplan-zoneguard.js?v=20261221072202"></script>
-<script src="lagesplan-zoneexport.js?v=20261221072202"></script>
-<script src="lagesplan-itemlink.js?v=20261221072202"></script>
-<script src="lagesplan-dxfexport.js?v=20261221072202"></script>
-<script src="ifc-writer.js?v=20261221072202"></script>
-<script src="ifc-canvastext.js?v=20261221072202"></script>
-<script src="lagesplan-ifcexport.js?v=20261221072202"></script>
-<script src="lagesplan-rdock.js?v=20261221072202"></script>
-<script src="lagesplan-exportadj.js?v=20261221072202"></script>
-<script src="lagesplan-3drsky.js?v=20261221072202"></script>
-<script src="lagesplan-3drmat.js?v=20261221072202"></script>
-<script src="lagesplan-3drmed.js?v=20261221072202"></script>
-<script src="lagesplan-3drender.js?v=20261221072202"></script>
-<script src="lagesplan-3drfilm.js?v=20261221072202"></script>
-<script src="lagesplan-l3api.js?v=20261221072202"></script>
-<script src="lagesplan-zonecad.js?v=20261221072202"></script>
-<script src="lagesplan-siteifc.js?v=20261221072202"></script>
-<script src="lagesplan-daily.js?v=20261221072202"></script>
-<script src="lagesplan-gps.js?v=20261221072202"></script>
-<script src="lagesplan-weather.js?v=20261221072202"></script>
-<script src="lagesplan-touch.js?v=20261221072202"></script>
-<script src="lagesplan-drawer.js?v=20261221072202"></script>
-<script src="lagesplan-gpslive.js?v=20261221072202"></script>
-<script src="place3d.js?v=20261221072202"></script>
-<script src="ifc-mesh.js?v=20261221072202"></script>
-<script src="place-models.js?v=20261221072202"></script>
-<script src="kranar/kranar-lista.js?v=20261221072202"></script>
-<script src="place-kranar.js?v=20261221072202"></script>
-<script src="place-formats.js?v=20261221072202"></script>
-<script src="lagesplan-3dbuild.js?v=20261221072202"></script>
-<script src="lagesplan-3dlod.js?v=20261221072202"></script>
-<script src="lagesplan-3dnum.js?v=20261221072202"></script>
-<script src="lagesplan-3dsync.js?v=20261221072202"></script>
-<script src="lagesplan-3dlight.js?v=20261221072202"></script>
-<script src="lagesplan-3dpcedit.js?v=20261221072202"></script>
-<script src="lagesplan-3dpcexport.js?v=20261221072202"></script>
-<script src="lagesplan-3dpctools.js?v=20261221072202"></script>
-<script src="lagesplan-3dcontour.js?v=20261221072202"></script>
-<script src="lagesplan-3dcl.js?v=20261221072202"></script>
-<script src="lagesplan-3dmotion.js?v=20261221072202"></script>
-<script src="lagesplan-3drebar.js?v=20261221072202"></script>
-<script src="lagesplan-3drebar2.js?v=20261221072202"></script>
-<script src="lagesplan-3dprofile.js?v=20261221072202"></script>
-<script src="lagesplan-3dsplit.js?v=20261221072202"></script>
-<script src="lagesplan-3dday.js?v=20261221072202"></script>
-<script src="lagesplan-weekly.js?v=20261221072202"></script>
-<script src="lagesplan-3dpc.js?v=20261221072202"></script>
-<script src="lagesplan-3dpclod.js?v=20261221072202"></script>
-<script src="lagesplan-3dpcslice.js?v=20261221072202"></script>
-<script src="lagesplan-3dpcmesh.js?v=20261221072202"></script>
-<script src="lagesplan-3ddig.js?v=20261221072202"></script>
-<script src="lagesplan-3dpcdiff.js?v=20261221072202"></script>
-<script src="lagesplan-3dvol.js?v=20261221072202"></script>
-<script src="lagesplan-3dformclip.js?v=20261221072202"></script>
-<script src="lagesplan-3dbpart.js?v=20261221072202"></script>
-<script src="lagesplan-3dunion.js?v=20261221072202"></script>
-<script src="lagesplan-3dgrid.js?v=20261221072202"></script>
-<script src="lagesplan-3dgground.js?v=20261221072202"></script>
-<script src="lagesplan-3dmovegz.js?v=20261221072202"></script>
-<script src="lagesplan-3dtext.js?v=20261221072202"></script>
-<script src="pp-import.js?v=20261221072202"></script>
-<script src="lagesplan-3dppimp.js?v=20261221072202"></script>
-<script src="lagesplan-3dwall.js?v=20261221072202"></script>
-<script src="lagesplan-3dwallpile.js?v=20261221072202"></script>
-<script src="lagesplan-3dbygg.js?v=20261221072202"></script>
-<script src="lagesplan-3dmodifc.js?v=20261221072202"></script>
-<script src="lagesplan-3dglow.js?v=20261221072202"></script>
-<script src="lagesplan-3dtoprint.js?v=20261221072202"></script>
-<script src="lagesplan-3dorthoz.js?v=20261221072202"></script>
-<script src="lagesplan-3dlinehandles.js?v=20261221072202"></script>
-<script src="lagesplan-3droad.js?v=20261221072202"></script>
-<script src="lagesplan-3droadsec.js?v=20261221072202"></script>
-<script src="lagesplan-3droutes.js?v=20261221072202"></script>
-<script src="lagesplan-3dbsel.js?v=20261221072202"></script>
-<script src="lagesplan-3dforms.js?v=20261221072202"></script>
-<script src="lagesplan-3dtint.js?v=20261221072202"></script>
-<script src="lagesplan-3dtex.js?v=20261221072202"></script>
-<script src="lagesplan-3dmodgeo.js?v=20261221072202"></script>
-<script src="lagesplan-3dmod.js?v=20261221072202"></script>
-<script src="lagesplan-3ddraw.js?v=20261221072202"></script>
-<script src="lagesplan-3dmodel.js?v=20261221072202"></script>
-<script src="lagesplan-3dmodx.js?v=20261221072202"></script>
-<script src="lagesplan-3danalys.js?v=20261221072202"></script>
-<script src="lagesplan-3danalys-ui.js?v=20261221072202"></script>
-<script src="lagesplan-3dsun.js?v=20261221072202"></script>
-<script src="lagesplan-3dedit.js?v=20261221072202"></script>
-<script src="lagesplan-3dreplace.js?v=20261221072202"></script>
-<script src="lagesplan-3dvmode.js?v=20261221072202"></script>
-<script src="lagesplan-3dlook.js?v=20261221072202"></script>
-<script src="lagesplan-3dbmove.js?v=20261221072202"></script>
-<script src="lagesplan-3dbsave.js?v=20261221072202"></script>
-<script src="ifc-subset.js?v=20261221072202"></script>
-<script src="lagesplan-3dprops.js?v=20261221072202"></script>
-<script src="lagesplan-3dgroups.js?v=20261221072202"></script>
-<script src="tc-organizer.js?v=20261221072202"></script>
-<script src="tc-login.js?v=20261221072202"></script>
-<script src="lagesplan-3dorg.js?v=20261221072202"></script>
-<script src="lagesplan-3dorgplan.js?v=20261221072202"></script>
-<script src="lagesplan-3danim.js?v=20261221072202"></script>
-<script src="lagesplan-3dmach.js?v=20261221072202"></script>
-<script src="lagesplan-3dactive.js?v=20261221072202"></script>
-<script src="lagesplan-3dbubbles.js?v=20261221072202"></script>
-<script src="lagesplan-3dbubui.js?v=20261221072202"></script>
-<script src="lagesplan-3dfilm.js?v=20261221072202"></script>
-<script src="lagesplan-3dfilmfx.js?v=20261221072202"></script>
-<script src="lagesplan-3dgantt.js?v=20261221072202"></script>
-<script src="tc-gantt.js?v=20261221072202"></script>
-<script src="lagesplan-3dmode.js?v=20261221072202"></script>
-<script src="lagesplan-3dscen.js?v=20261221072202"></script>
-<script src="lagesplan-ppexport.js?v=20261221072202"></script>
-<script src="lagesplan-3dplan.js?v=20261221072202"></script>
-<script src="lagesplan-3dfilmedit.js?v=20261221072202"></script>
-<script src="lagesplan-3dpts.js?v=20261221072202"></script>
-<script src="lagesplan-3dgeo.js?v=20261221072202"></script>
-<script src="lagesplan-3dbolt.js?v=20261221072202"></script>
-<script src="lagesplan-3dritn.js?v=20261221072202"></script>
-<script src="lagesplan-3doffline.js?v=20261221072202"></script>
-<script src="lagesplan-3dexport.js?v=20261221072202"></script>
-<script src="lagesplan-3dver.js?v=20261221072202"></script>
-<script src="lagesplan-collapse.js?v=20261221072202"></script>
-<script src="lagesplan-3dsite.js?v=20261221072202"></script>
-<script src="lagesplan-3dsitesel.js?v=20261221072202"></script>
-<script src="lagesplan-3ddxf.js?v=20261221072202"></script>
-<script src="lagesplan-dxfsession.js?v=20261221072202"></script>
-<script src="lagesplan-3dmeasure.js?v=20261221072202"></script>
-<script src="lagesplan-3dmx.js?v=20261221072202"></script>
-<script src="lagesplan-3dclip.js?v=20261221072202"></script>
-<script src="lagesplan-3dphotos.js?v=20261221072202"></script>
-<script src="lagesplan-3dcomments.js?v=20261221072202"></script>
-<script src="lagesplan-3dksched.js?v=20261221072202"></script>
-<script src="lagesplan-3dannot.js?v=20261221072202"></script>
-<script src="lagesplan-3dlib.js?v=20261221072202"></script>
-<script src="lagesplan-3dmine.js?v=20261221072202"></script>
-<script src="lagesplan-3dsecsw.js?v=20261221072202"></script>
-<script src="lagesplan-3dsecui.js?v=20261221072202"></script>
-<script src="lagesplan-3ddock.js?v=20261221072202"></script>
-<script src="lagesplan-3dpin.js?v=20261221072202"></script>
-<script src="lagesplan-htmlexport.js?v=20261221072202"></script>
-<script src="lagesplan-3dplace.js?v=20261221072202"></script>
-<script src="lagesplan-montage3d.js?v=20261221072202"></script>
-<script src="montage-report-modern.js?v=20261221072202"></script>
-<script src="lagesplan-3dmont.js?v=20261221072202"></script>
-<script src="lagesplan-3dlayers.js?v=20261221072202"></script>
-<script src="lagesplan-3dnav.js?v=20261221072202"></script>
-<script src="lagesplan-3dtcviews.js?v=20261221072202"></script>
-<script src="lagesplan-3dmap.js?v=20261221072202"></script>
-<script src="lagesplan-3dctx.js?v=20261221072202"></script>
-<script src="lagesplan-3dmlay.js?v=20261221072202"></script>
-<script src="lagesplan-3dui.js?v=20261221072202"></script>
-<script src="lagesplan-3dbrief.js?v=20261221072202"></script>
-<script src="lagesplan-3dmenus.js?v=20261221072202"></script>
-<script src="lagesplan-3dshow.js?v=20261221072202"></script>
-<script src="lagesplan-3dgjut.js?v=20261221072202"></script>
-<script src="lagesplan-3dexplode.js?v=20261221072202"></script>
-<script src="lagesplan-3dchar.js?v=20261221072202"></script>
-<script src="lagesplan-3dglb.js?v=20261221072202"></script>
-<script src="lagesplan-3dlift.js?v=20261221072202"></script>
-<script src="place-geo.js?v=20261221072202"></script>
-<script src="place-smart.js?v=20261221072202"></script>
-<script src="place-smart-objs.js?v=20261221072202"></script>
-<script src="place-smart-scaffold.js?v=20261221072202"></script>
-<script src="place-smart-stairtower.js?v=20261221072202"></script>
-<script src="place-detail.js?v=20261221072202"></script>
-<script src="place-machines.js?v=20261221072202"></script>
-<script src="place-parts.js?v=20261221072202"></script>
-<script src="place-frame.js?v=20261221072202"></script>
-<script src="place-crew.js?v=20261221072202"></script>
-<script src="lagesplan-3dwheel.js?v=20261221072202"></script>
-<script src="lagesplan-3dveh.js?v=20261221072202"></script>
-<script src="lagesplan-3dveh2.js?v=20261221072202"></script>
-<script src="lagesplan-3dvehifc.js?v=20261221072202"></script>
-<script src="lagesplan-3dwalk.js?v=20261221072202"></script>
-<script src="lagesplan-3ddialogs.js?v=20261221072202"></script>
-<script src="lagesplan-3dclash.js?v=20261221072202"></script>
-<script src="lagesplan-3dhandles.js?v=20261221072202"></script>
-<script src="lagesplan-3dptgz.js?v=20261221072202"></script>
-<script src="lagesplan-3dtools.js?v=20261221072202"></script>
-<script src="lagesplan-3d.js?v=20261221072202"></script>
-<script src="lagesplan-3dreach.js?v=20261221072202"></script>
-<script src="lagesplan-3dvehplace.js?v=20261221072202"></script>
-<script src="lagesplan-3dmachpose.js?v=20261221072202"></script>
-<script src="lagesplan-3dkran.js?v=20261221072202"></script>
-<script src="lagesplan-3dsectline.js?v=20261221072202"></script>
-<script src="lagesplan-3ddrop.js?v=20261221072202"></script>
-<script src="lagesplan-3dlayfolders.js?v=20261221072202"></script>
-<script src="lagesplan-3dmesh.js?v=20261221072202"></script>
-<script src="lagesplan-3ddwf.js?v=20261221072202"></script>
-<script src="lagesplan-3dgz.js?v=20261221072202"></script>
-<script src="lagesplan-3dframe.js?v=20261221072202"></script>
-<script src="lagesplan-3dgzx.js?v=20261221072202"></script>
-<script src="lagesplan-3dprog.js?v=20261221072202"></script>
-<script src="lagesplan-startchoice.js?v=20261221072202"></script>
-<script src="lagesplan-keys.js?v=20261221072202"></script>
-<script src="standalone.js?v=20261221072202"></script>
-<script src="lagesplan-diskcopy.js?v=20261221072202"></script>
+<script src="lagesplan-merge.js?v=20261221075507"></script>
+<script src="ui-icons.js?v=20261221075507"></script>
+<script src="ui-dialog.js?v=20261221075507"></script>
+<script src="lagesplan-ui.js?v=20261221075507"></script>
+<script src="lagesplan.js?v=20261221075507"></script>
+<script src="lagesplan-tools.js?v=20261221075507"></script>
+<script src="lagesplan-layers.js?v=20261221075507"></script>
+<script src="lagesplan-xls.js?v=20261221075507"></script>
+<script src="lagesplan-storage.js?v=20261221075507"></script>
+<script src="lagesplan-pdfoverlay.js?v=20261221075507"></script>
+<script src="lagesplan-pdfobj.js?v=20261221075507"></script>
+<script src="lagesplan-pdfunder.js?v=20261221075507"></script>
+<script src="lagesplan-views.js?v=20261221075507"></script>
+<script src="lagesplan-film.js?v=20261221075507"></script>
+<script src="lagesplan-cad.js?v=20261221075507"></script>
+<script src="lagesplan-dxftrim.js?v=20261221075507"></script>
+<script src="lagesplan-cadedit.js?v=20261221075507"></script>
+<script src="lagesplan-cadeditpanel.js?v=20261221075507"></script>
+<script src="lagesplan-cadedittools.js?v=20261221075507"></script>
+<script src="lagesplan-cadformats.js?v=20261221075507"></script>
+<script src="lagesplan-ifc2d.js?v=20261221075507"></script>
+<script src="lagesplan-vecpdf.js?v=20261221075507"></script>
+<script src="lagesplan-pdfvec.js?v=20261221075507"></script>
+<script src="lagesplan-print.js?v=20261221075507"></script>
+<script src="lagesplan-arrows.js?v=20261221075507"></script>
+<script src="lagesplan-printshapes.js?v=20261221075507"></script>
+<script src="lagesplan-objstatus.js?v=20261221075507"></script>
+<script src="lagesplan-printsection.js?v=20261221075507"></script>
+<script src="lagesplan-printtable.js?v=20261221075507"></script>
+<script src="lagesplan-printobj.js?v=20261221075507"></script>
+<script src="lagesplan-print3d.js?v=20261221075507"></script>
+<script src="lagesplan-printbw.js?v=20261221075507"></script>
+<script src="lagesplan-printmdl.js?v=20261221075507"></script>
+<script src="lagesplan-printpens.js?v=20261221075507"></script>
+<script src="lagesplan-printctx.js?v=20261221075507"></script>
+<script src="lagesplan-printdxf.js?v=20261221075507"></script>
+<script src="lagesplan-polyline.js?v=20261221075507"></script>
+<script src="lagesplan-imgcrop.js?v=20261221075507"></script>
+<script src="lagesplan-printlib.js?v=20261221075507"></script>
+<script src="lagesplan-printissues.js?v=20261221075507"></script>
+<script src="lagesplan-pdflayers.js?v=20261221075507"></script>
+<script src="vendor/polygon-clipping.umd.min.js?v=20261221075507"></script>
+<script src="lagesplan-layerbackup.js?v=20261221075507"></script>
+<script src="lagesplan-layerrestore.js?v=20261221075507"></script>
+<script src="lagesplan-actplace.js?v=20261221075507"></script>
+<script src="lagesplan-footprint.js?v=20261221075507"></script>
+<script src="lagesplan-objmarks.js?v=20261221075507"></script>
+<script src="lagesplan-objlist.js?v=20261221075507"></script>
+<script src="lagesplan-zones.js?v=20261221075507"></script>
+<script src="lagesplan-wbs.js?v=20261221075507"></script>
+<script src="lagesplan-zonesets.js?v=20261221075507"></script>
+<script src="lagesplan-zoneguard.js?v=20261221075507"></script>
+<script src="lagesplan-zoneexport.js?v=20261221075507"></script>
+<script src="lagesplan-itemlink.js?v=20261221075507"></script>
+<script src="lagesplan-dxfexport.js?v=20261221075507"></script>
+<script src="ifc-writer.js?v=20261221075507"></script>
+<script src="ifc-canvastext.js?v=20261221075507"></script>
+<script src="lagesplan-ifcexport.js?v=20261221075507"></script>
+<script src="lagesplan-rdock.js?v=20261221075507"></script>
+<script src="lagesplan-exportadj.js?v=20261221075507"></script>
+<script src="lagesplan-3drsky.js?v=20261221075507"></script>
+<script src="lagesplan-3drmat.js?v=20261221075507"></script>
+<script src="lagesplan-3drmed.js?v=20261221075507"></script>
+<script src="lagesplan-3drender.js?v=20261221075507"></script>
+<script src="lagesplan-3drfilm.js?v=20261221075507"></script>
+<script src="lagesplan-l3api.js?v=20261221075507"></script>
+<script src="lagesplan-zonecad.js?v=20261221075507"></script>
+<script src="lagesplan-siteifc.js?v=20261221075507"></script>
+<script src="lagesplan-daily.js?v=20261221075507"></script>
+<script src="lagesplan-gps.js?v=20261221075507"></script>
+<script src="lagesplan-weather.js?v=20261221075507"></script>
+<script src="lagesplan-touch.js?v=20261221075507"></script>
+<script src="lagesplan-drawer.js?v=20261221075507"></script>
+<script src="lagesplan-gpslive.js?v=20261221075507"></script>
+<script src="place3d.js?v=20261221075507"></script>
+<script src="ifc-mesh.js?v=20261221075507"></script>
+<script src="place-models.js?v=20261221075507"></script>
+<script src="kranar/kranar-lista.js?v=20261221075507"></script>
+<script src="place-kranar.js?v=20261221075507"></script>
+<script src="place-formats.js?v=20261221075507"></script>
+<script src="lagesplan-3dbuild.js?v=20261221075507"></script>
+<script src="lagesplan-3dlod.js?v=20261221075507"></script>
+<script src="lagesplan-3dnum.js?v=20261221075507"></script>
+<script src="lagesplan-3dsync.js?v=20261221075507"></script>
+<script src="lagesplan-3dlight.js?v=20261221075507"></script>
+<script src="lagesplan-3dpcedit.js?v=20261221075507"></script>
+<script src="lagesplan-3dpcexport.js?v=20261221075507"></script>
+<script src="lagesplan-3dpctools.js?v=20261221075507"></script>
+<script src="lagesplan-3dcontour.js?v=20261221075507"></script>
+<script src="lagesplan-3dcl.js?v=20261221075507"></script>
+<script src="lagesplan-3dmotion.js?v=20261221075507"></script>
+<script src="lagesplan-3drebar.js?v=20261221075507"></script>
+<script src="lagesplan-3drebar2.js?v=20261221075507"></script>
+<script src="lagesplan-3dprofile.js?v=20261221075507"></script>
+<script src="lagesplan-3dsplit.js?v=20261221075507"></script>
+<script src="lagesplan-3dday.js?v=20261221075507"></script>
+<script src="lagesplan-weekly.js?v=20261221075507"></script>
+<script src="lagesplan-3dpc.js?v=20261221075507"></script>
+<script src="lagesplan-3dpclod.js?v=20261221075507"></script>
+<script src="lagesplan-3dpcslice.js?v=20261221075507"></script>
+<script src="lagesplan-3dpcmesh.js?v=20261221075507"></script>
+<script src="lagesplan-3ddig.js?v=20261221075507"></script>
+<script src="lagesplan-3dpcdiff.js?v=20261221075507"></script>
+<script src="lagesplan-3dvol.js?v=20261221075507"></script>
+<script src="lagesplan-3dformclip.js?v=20261221075507"></script>
+<script src="lagesplan-3dbpart.js?v=20261221075507"></script>
+<script src="lagesplan-3dunion.js?v=20261221075507"></script>
+<script src="lagesplan-3dgrid.js?v=20261221075507"></script>
+<script src="lagesplan-3dgground.js?v=20261221075507"></script>
+<script src="lagesplan-3dmovegz.js?v=20261221075507"></script>
+<script src="lagesplan-3dtext.js?v=20261221075507"></script>
+<script src="pp-import.js?v=20261221075507"></script>
+<script src="lagesplan-3dppimp.js?v=20261221075507"></script>
+<script src="lagesplan-3dwall.js?v=20261221075507"></script>
+<script src="lagesplan-3dwallpile.js?v=20261221075507"></script>
+<script src="lagesplan-3dbygg.js?v=20261221075507"></script>
+<script src="lagesplan-3dmodifc.js?v=20261221075507"></script>
+<script src="lagesplan-3dglow.js?v=20261221075507"></script>
+<script src="lagesplan-3dtoprint.js?v=20261221075507"></script>
+<script src="lagesplan-3dorthoz.js?v=20261221075507"></script>
+<script src="lagesplan-3dlinehandles.js?v=20261221075507"></script>
+<script src="lagesplan-3droad.js?v=20261221075507"></script>
+<script src="lagesplan-3droadsec.js?v=20261221075507"></script>
+<script src="lagesplan-3droutes.js?v=20261221075507"></script>
+<script src="lagesplan-3dbsel.js?v=20261221075507"></script>
+<script src="lagesplan-3dforms.js?v=20261221075507"></script>
+<script src="lagesplan-3dtint.js?v=20261221075507"></script>
+<script src="lagesplan-3dtex.js?v=20261221075507"></script>
+<script src="lagesplan-3dmodgeo.js?v=20261221075507"></script>
+<script src="lagesplan-3dmod.js?v=20261221075507"></script>
+<script src="lagesplan-3ddraw.js?v=20261221075507"></script>
+<script src="lagesplan-3dmodel.js?v=20261221075507"></script>
+<script src="lagesplan-3dmodx.js?v=20261221075507"></script>
+<script src="lagesplan-3danalys.js?v=20261221075507"></script>
+<script src="lagesplan-3danalys-ui.js?v=20261221075507"></script>
+<script src="lagesplan-3dsun.js?v=20261221075507"></script>
+<script src="lagesplan-3dedit.js?v=20261221075507"></script>
+<script src="lagesplan-3dreplace.js?v=20261221075507"></script>
+<script src="lagesplan-3dvmode.js?v=20261221075507"></script>
+<script src="lagesplan-3dlook.js?v=20261221075507"></script>
+<script src="lagesplan-3dbmove.js?v=20261221075507"></script>
+<script src="lagesplan-3dbsave.js?v=20261221075507"></script>
+<script src="ifc-subset.js?v=20261221075507"></script>
+<script src="lagesplan-3dprops.js?v=20261221075507"></script>
+<script src="lagesplan-3dgroups.js?v=20261221075507"></script>
+<script src="tc-organizer.js?v=20261221075507"></script>
+<script src="tc-login.js?v=20261221075507"></script>
+<script src="lagesplan-3dorg.js?v=20261221075507"></script>
+<script src="lagesplan-3dorgplan.js?v=20261221075507"></script>
+<script src="lagesplan-3danim.js?v=20261221075507"></script>
+<script src="lagesplan-3dmach.js?v=20261221075507"></script>
+<script src="lagesplan-3dactive.js?v=20261221075507"></script>
+<script src="lagesplan-3dbubbles.js?v=20261221075507"></script>
+<script src="lagesplan-3dbubui.js?v=20261221075507"></script>
+<script src="lagesplan-3dfilm.js?v=20261221075507"></script>
+<script src="lagesplan-3dfilmfx.js?v=20261221075507"></script>
+<script src="lagesplan-3dgantt.js?v=20261221075507"></script>
+<script src="tc-gantt.js?v=20261221075507"></script>
+<script src="lagesplan-3dmode.js?v=20261221075507"></script>
+<script src="lagesplan-3dscen.js?v=20261221075507"></script>
+<script src="lagesplan-ppexport.js?v=20261221075507"></script>
+<script src="lagesplan-3dplan.js?v=20261221075507"></script>
+<script src="lagesplan-3dfilmedit.js?v=20261221075507"></script>
+<script src="lagesplan-3dpts.js?v=20261221075507"></script>
+<script src="lagesplan-3dgeo.js?v=20261221075507"></script>
+<script src="lagesplan-3dbolt.js?v=20261221075507"></script>
+<script src="lagesplan-3dritn.js?v=20261221075507"></script>
+<script src="lagesplan-3doffline.js?v=20261221075507"></script>
+<script src="lagesplan-3dexport.js?v=20261221075507"></script>
+<script src="lagesplan-3dver.js?v=20261221075507"></script>
+<script src="lagesplan-collapse.js?v=20261221075507"></script>
+<script src="lagesplan-3dsite.js?v=20261221075507"></script>
+<script src="lagesplan-3dsitesel.js?v=20261221075507"></script>
+<script src="lagesplan-3ddxf.js?v=20261221075507"></script>
+<script src="lagesplan-dxfsession.js?v=20261221075507"></script>
+<script src="lagesplan-3dmeasure.js?v=20261221075507"></script>
+<script src="lagesplan-3dmx.js?v=20261221075507"></script>
+<script src="lagesplan-3dclip.js?v=20261221075507"></script>
+<script src="lagesplan-3dphotos.js?v=20261221075507"></script>
+<script src="lagesplan-3dcomments.js?v=20261221075507"></script>
+<script src="lagesplan-3dksched.js?v=20261221075507"></script>
+<script src="lagesplan-3dannot.js?v=20261221075507"></script>
+<script src="lagesplan-3dlib.js?v=20261221075507"></script>
+<script src="lagesplan-3dmine.js?v=20261221075507"></script>
+<script src="lagesplan-3dsecsw.js?v=20261221075507"></script>
+<script src="lagesplan-3dsecui.js?v=20261221075507"></script>
+<script src="lagesplan-3ddock.js?v=20261221075507"></script>
+<script src="lagesplan-3dpin.js?v=20261221075507"></script>
+<script src="lagesplan-htmlexport.js?v=20261221075507"></script>
+<script src="lagesplan-3dplace.js?v=20261221075507"></script>
+<script src="lagesplan-montage3d.js?v=20261221075507"></script>
+<script src="montage-report-modern.js?v=20261221075507"></script>
+<script src="lagesplan-3dmont.js?v=20261221075507"></script>
+<script src="lagesplan-3dlayers.js?v=20261221075507"></script>
+<script src="lagesplan-3dnav.js?v=20261221075507"></script>
+<script src="lagesplan-3dtcviews.js?v=20261221075507"></script>
+<script src="lagesplan-3dmap.js?v=20261221075507"></script>
+<script src="lagesplan-3dctx.js?v=20261221075507"></script>
+<script src="lagesplan-3dmlay.js?v=20261221075507"></script>
+<script src="lagesplan-3dui.js?v=20261221075507"></script>
+<script src="lagesplan-3dbrief.js?v=20261221075507"></script>
+<script src="lagesplan-3dmenus.js?v=20261221075507"></script>
+<script src="lagesplan-3dlibui.js?v=20261221075507"></script>
+<script src="lagesplan-3dshow.js?v=20261221075507"></script>
+<script src="lagesplan-3dgjut.js?v=20261221075507"></script>
+<script src="lagesplan-3dexplode.js?v=20261221075507"></script>
+<script src="lagesplan-3dchar.js?v=20261221075507"></script>
+<script src="lagesplan-3dglb.js?v=20261221075507"></script>
+<script src="lagesplan-3dlift.js?v=20261221075507"></script>
+<script src="place-geo.js?v=20261221075507"></script>
+<script src="place-smart.js?v=20261221075507"></script>
+<script src="place-smart-objs.js?v=20261221075507"></script>
+<script src="place-smart-scaffold.js?v=20261221075507"></script>
+<script src="place-smart-stairtower.js?v=20261221075507"></script>
+<script src="place-detail.js?v=20261221075507"></script>
+<script src="place-machines.js?v=20261221075507"></script>
+<script src="place-parts.js?v=20261221075507"></script>
+<script src="place-frame.js?v=20261221075507"></script>
+<script src="place-crew.js?v=20261221075507"></script>
+<script src="lagesplan-3dwheel.js?v=20261221075507"></script>
+<script src="lagesplan-3dveh.js?v=20261221075507"></script>
+<script src="lagesplan-3dveh2.js?v=20261221075507"></script>
+<script src="lagesplan-3dvehifc.js?v=20261221075507"></script>
+<script src="lagesplan-3dwalk.js?v=20261221075507"></script>
+<script src="lagesplan-3ddialogs.js?v=20261221075507"></script>
+<script src="lagesplan-3dclash.js?v=20261221075507"></script>
+<script src="lagesplan-3dhandles.js?v=20261221075507"></script>
+<script src="lagesplan-3dptgz.js?v=20261221075507"></script>
+<script src="lagesplan-3dtools.js?v=20261221075507"></script>
+<script src="lagesplan-3d.js?v=20261221075507"></script>
+<script src="lagesplan-3dreach.js?v=20261221075507"></script>
+<script src="lagesplan-3dvehplace.js?v=20261221075507"></script>
+<script src="lagesplan-3dmachpose.js?v=20261221075507"></script>
+<script src="lagesplan-3dkran.js?v=20261221075507"></script>
+<script src="lagesplan-3dsectline.js?v=20261221075507"></script>
+<script src="lagesplan-3ddrop.js?v=20261221075507"></script>
+<script src="lagesplan-3dlayfolders.js?v=20261221075507"></script>
+<script src="lagesplan-3dmesh.js?v=20261221075507"></script>
+<script src="lagesplan-3ddwf.js?v=20261221075507"></script>
+<script src="lagesplan-3dgz.js?v=20261221075507"></script>
+<script src="lagesplan-3dframe.js?v=20261221075507"></script>
+<script src="lagesplan-3dgzx.js?v=20261221075507"></script>
+<script src="lagesplan-3dprog.js?v=20261221075507"></script>
+<script src="lagesplan-startchoice.js?v=20261221075507"></script>
+<script src="lagesplan-keys.js?v=20261221075507"></script>
+<script src="standalone.js?v=20261221075507"></script>
+<script src="lagesplan-diskcopy.js?v=20261221075507"></script>
 </body>
 </html>

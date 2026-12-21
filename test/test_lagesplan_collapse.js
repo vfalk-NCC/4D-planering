@@ -46,6 +46,7 @@ const PP = [
     await page.evaluate(() => { $('dateInput').value = '2026-10-12'; l3SyncDate(); });   // 3D startar på dagens datum – testet vill ha ett fast datum
     const J = v => JSON.stringify(v);
     // objektbiblioteket: egen knapp
+    await page.evaluate(() => { l3PalTab('add'); l3lv.manage = true; l3RenderLib(); });
     await page.waitForSelector('#v3LibCol', { timeout: 15000 });
     const open0 = await page.evaluate(() => [...document.querySelectorAll('#v3Lib .v3-lf:not(.v3-lf-all) .v3-pal-g')].filter(b => b.getAttribute('aria-expanded') === 'true').length);
     await page.evaluate(() => { const set = new Set(l3Prefs().palClosed || []); document.querySelectorAll('#v3Lib .v3-lf:not(.v3-lf-all)').forEach(f => set.delete(f.dataset.lfid)); l3SetPref('palClosed', [...set]); l3RenderLib(); });

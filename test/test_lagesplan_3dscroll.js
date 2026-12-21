@@ -29,7 +29,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const r = await page.evaluate(async () => {
     const out = {}, w = ms => new Promise(r => setTimeout(r, ms)), P = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]], F = [[1,3,2],[1,4,3],[5,6,7],[5,7,8],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,4,8],[3,8,7],[4,1,5],[4,5,8]];
     await w(1000); l3PalTab('add'); for (let i = 0; i < 60; i++) { const p = modCreate({ k: 'mesh', pts: P, faces: F, closed: true }, [6512330 + i * 2, 150130, 100], { name: 'Obj ' + i }); p.area = 'Mapp ' + (i % 3); }
-    l3RenderLib(); await w(400);
+    l3lv.tab = 'obj'; l3RenderLib(); await w(400);
     out.chain = []; { let e = document.getElementById('v3Lib'); while (e && e !== document.body) { const cs = getComputedStyle(e); out.chain.push(e.id + '.' + e.className.toString().slice(0, 14) + ':' + cs.overflowY + ':' + e.scrollHeight + '/' + e.clientHeight); e = e.parentElement; } }
     const sc = l3mnScroller(); out.sc = !!sc && sc.scrollHeight > sc.clientHeight; if (!sc) return out;
     sc.scrollTop = 600; await w(100); const t0 = sc.scrollTop; out.t0 = t0;

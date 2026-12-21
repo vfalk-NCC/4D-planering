@@ -155,7 +155,7 @@ const OBJ = ['v 0 0 0', 'v 6 0 0', 'v 6 2.5 0', 'v 0 2.5 0', 'v 0 0 2.6', 'v 6 0
   await page.evaluate(() => l3SelectIds([]));
 
   // Lägg till-menyn: grupperna fälls ihop och ut.
-  await page.evaluate(() => l3PalTab('add'));
+  await page.evaluate(() => { l3PalTab('add'); l3lv.manage = true; l3RenderLib(); });   // gamla mappvyn finns kvar under Hantera mappar
   await page.click('#v3Lib [data-v3grp="g:Maskiner"]');
   if (await page.$('#v3Lib [data-v3add="tornkran"]') || !(await page.evaluate(() => (l3Prefs().palClosed || []).includes('g:Maskiner')))) fail('Gruppen ska fällas ihop och sparas');
   await page.click('#v3Lib [data-v3grp="g:Maskiner"]');
