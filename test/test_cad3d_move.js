@@ -74,9 +74,19 @@ const DXF = n => ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', n, '10', '6
   await page.waitForFunction(() => { const r = cads().find(x => x.name === 'spridd'); return [...l3s.cad.values()].some(q => q.userData.cadId === r.id && q.isLineSegments); }, null, { timeout: 10000 });
   const piv = await page.evaluate(async () => { const r = cads().find(x => x.name === 'spridd'); document.getElementById('v3SsPivMode').click(); l3mg.proxy.position.x += 10; l3mg.proxy.position.y -= 5; l3mg.cb.move(10, -5, 0); l3mg.cb.end();
     const P0 = l3mg.proxy.position.clone(); const o = [...l3s.cad.values()].find(q => q.userData.cadId === r.id && q.isLineSegments);
-    document.getElementById('v3SsPivMode').click(); l3RenderSide(); const P1 = l3mg.proxy.position; return { shift: r.shift || null, ox: o.position.x, same: P0.distanceTo(P1) < 1e-6, reset: !document.getElementById('v3SsPivReset').disabled, mode: l3ss.pivMode }; });
-  if (piv.shift || piv.ox !== 0 || !piv.reset || piv.mode) fail('Flytta bara handtaget: ' + JSON.stringify(piv));
-  console.log('OK: handtaget sitter där linjerna är tätast och kan flyttas utan att ritningen rör sig');
+    l3RenderSide(); const P1 = l3mg.proxy.position; const out = { shift: r.shift || null, ox: o.position.x, same: P0.distanceTo(P1) < 1e-6, reset: !document.getElementById('v3SsPivReset').disabled, mode: l3ss.pivMode };
+    l3mg.proxy.position.x += 1; l3mg.cb.move(1, 0, 0); l3mg.cb.end(); await new Promise(res => setTimeout(res, 100)); out.after = r.shift || null; return out; });
+  if (piv.shift || piv.ox !== 0 || !piv.reset || piv.mode || !piv.same || String(piv.after) !== '1,0') fail('Flytta bara handtaget: ' + JSON.stringify(piv));
+  console.log('OK: handtaget sitter där linjerna är tätast, flyttas ett drag utan ritningen – sedan flyttar pilarna ritningen igen');
+  // Tittar man på en annan del av ritningen (tätaste stället utanför bilden) hamnar handtaget på närmaste linje där
+  const near = await page.evaluate(async () => { const r = cads().find(x => x.name === 'spridd'); if (l3ss.piv) delete l3ss.piv[r.id]; const T = new THREE.Vector3(6512901 - l3.O[0], 150700 - l3.O[1], 0); l3.orbit.target.copy(T); l3.camera.position.copy(T.clone().add(new THREE.Vector3(0, -8, 8))); l3.camera.lookAt(T); l3.camera.updateMatrixWorld(); l3.orbit.update();
+    l3ssCadGizmo(r); const P = l3mg.proxy.position; return { x: P.x + l3.O[0], y: P.y + l3.O[1] }; });
+  if (Math.abs(near.x - 6512901) > 1.5 || Math.abs(near.y - 150700.5) > 1.5) fail('Handtaget nära det man tittar på: ' + JSON.stringify(near));
+  console.log('OK: tätaste stället utanför bilden – handtaget hamnar på närmaste linje där man tittar');
+  // Ett drag som skulle kasta handtaget förbi kameran stoppas
+  const cam = await page.evaluate(() => { const C = l3.camera.position.clone(), P = l3mg.proxy.position, before = P.clone(); P.copy(C); l3mg.cb.move(C.x - before.x, C.y - before.y, C.z - before.z); const back = P.distanceTo(before) < 1e-6; l3mg.cb.end(); return back; });
+  if (!cam) fail('Handtaget fick rusa förbi kameran');
+  console.log('OK: handtaget kan inte dras förbi kameran (blir inte jättestort)');
   // Avmarkera: handtaget försvinner
   const off = await page.evaluate(() => { l3ssSelect(null); return { obj: !!l3.gizmoT.object, owner: l3mg.owner }; });
   if (off.obj || off.owner) fail('Handtaget kvar efter avmarkering: ' + JSON.stringify(off));
