@@ -1,541 +1,254 @@
 /* @ts-self-types="./ifc-lite.d.ts" */
+import { hostCall0, hostCall1, hostReflectGet } from './snippets/ifc-lite-wasm-cda0a9d637d1a30b/inline0.js';
+import * as import1 from "./snippets/ifc-lite-wasm-cda0a9d637d1a30b/inline0.js"
 
-/**
- * The overlap solid of one clashing pair, or the reason there is none.
- */
-export class ClashIntersectionSolidJs {
-    static __wrap(ptr) {
-        const obj = Object.create(ClashIntersectionSolidJs.prototype);
-        obj.__wbg_ptr = ptr;
-        ClashIntersectionSolidJsFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
+
+export class AlignmentAxisJs {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
-        ClashIntersectionSolidJsFinalization.unregister(this);
+        AlignmentAxisJsFinalization.unregister(this);
         return ptr;
     }
     free() {
         const ptr = this.__destroy_into_raw();
-        wasm.__wbg_clashintersectionsolidjs_free(ptr, 0);
+        wasm.__wbg_alignmentaxisjs_free(ptr, 0);
     }
     /**
-     * `""` when `isSolid`, otherwise one of:
-     * - `"malformed-operand"` — any of FOUR malformations, all rejected
-     *   before the boolean runs, because computing on them would silently
-     *   drop the offending triangle (or worse) rather than report the true
-     *   operand:
-     *   1. `positionsA`/`positionsB` is not a flat `[x, y, z, …]` triple
-     *      (length not a multiple of 3);
-     *   2. `indicesA`/`indicesB` has a length that is not a multiple of 3,
-     *      so it does not describe whole triangles;
-     *   3. `indicesA`/`indicesB` references a vertex past the end of its own
-     *      operand's positions;
-     *   4. a position is **non-finite** (NaN or infinity). This one is worth
-     *      calling out to callers: a NaN coordinate is caught by neither
-     *      length check, and left alone it can be absorbed into a
-     *      normal-looking answer or corrupt a face enough to report a
-     *      genuinely overlapping pair as `"no-overlap"`. So if you are
-     *      debugging an unexpected `"no-overlap"`, check your inputs for
-     *      NaN — it surfaces here, not there.
-     * - `"empty-operand"` — an operand had no triangles.
-     * - `"no-overlap"` — the exact intersection is empty. Covers a disjoint
-     *   pair AND a *touching* pair, including any graze below the kernel's
-     *   `2^-16 m ≈ 15.26 µm` snap grid (both faces snap flush).
-     * - `"below-kernel-resolution"` — the pair overlaps, but too shallowly for
-     *   the kernel to resolve as a solid rather than a coplanar contact. See
-     *   `thicknessM` / `requiredM`.
-     * - `"budget-exhausted"` — the escalation budget tripped; the arrangement
-     *   is partial and nothing about it is trustworthy.
-     * @returns {string}
+     * @returns {string | undefined}
      */
-    get degenerateReason() {
-        let deferred1_0;
-        let deferred1_1;
+    get GlobalId() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashintersectionsolidjs_degenerateReason(retptr, this.__wbg_ptr);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.alignmentaxisjs_GlobalId(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred1_0 = r0;
-            deferred1_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
-        }
-    }
-    /**
-     * Triangle indices into `positions / 3`.
-     * @returns {Uint32Array}
-     */
-    get indices() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashintersectionsolidjs_indices(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
+            let v1;
+            if (r0 !== 0) {
+                v1 = getStringFromWasm0(r0, r1);
+                wasm.__wbindgen_export3(r0, r1 * 1, 1);
+            }
             return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
     /**
-     * True when a trustworthy overlap solid was produced. When false, every
-     * geometry getter is empty and `degenerateReason` says why.
+     * @returns {string | undefined}
+     */
+    get Name() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.alignmentaxisjs_Name(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            let v1;
+            if (r0 !== 0) {
+                v1 = getStringFromWasm0(r0, r1);
+                wasm.__wbindgen_export3(r0, r1 * 1, 1);
+            }
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * @returns {boolean}
      */
-    get isSolid() {
-        const ret = wasm.clashintersectionsolidjs_isSolid(this.__wbg_ptr);
+    get approximate() {
+        const ret = wasm.alignmentaxisjs_approximate(this.__wbg_ptr);
         return ret !== 0;
     }
     /**
-     * World-space vertex positions, flat `[x, y, z, …]`, f64.
-     *
-     * f64 rather than the f32 the rest of the mesh pipeline uses because the
-     * caller reports this solid's volume: the f32 round-trip costs ~1e-7
-     * relative, a thousand times the exactness the kernel actually delivers.
-     * Downcast to f32 at the GPU upload if the renderer wants it.
+     * [horizontal distance, IFC Z-up point XYZ, normalized world tangent XYZ].
+     * Coordinates remain f64 absolute metres; no renderer origin is applied.
+     * @param {number} distance_m
      * @returns {Float64Array}
      */
-    get positions() {
+    evaluate(distance_m) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashintersectionsolidjs_positions(retptr, this.__wbg_ptr);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.alignmentaxisjs_evaluate(retptr, this.__wbg_ptr, distance_m);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            if (r3) {
+                throw takeFromExternrefTable0(r2);
+            }
             var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
             return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
     /**
-     * For `"below-kernel-resolution"`: the depth this pair would have needed
-     * for the kernel to resolve a solid, in metres. `0` otherwise. Grows with
-     * distance from the world origin, as the kernel's own tolerance does.
      * @returns {number}
      */
-    get requiredM() {
-        const ret = wasm.clashintersectionsolidjs_requiredM(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * For `"below-kernel-resolution"`: the overlap's measured thinnest extent,
-     * in metres. `0` otherwise. Useful to tell the user how shallow the clash
-     * is even though no solid can be drawn.
-     * @returns {number}
-     */
-    get thicknessM() {
-        const ret = wasm.clashintersectionsolidjs_thicknessM(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * Triangle count of the solid; `0` when degenerate.
-     * @returns {number}
-     */
-    get triangleCount() {
-        const ret = wasm.clashintersectionsolidjs_triangleCount(this.__wbg_ptr);
+    get expressId() {
+        const ret = wasm.alignmentaxisjs_expressId(this.__wbg_ptr);
         return ret >>> 0;
     }
     /**
-     * Enclosed volume in m³. `0` when not a solid — check `isSolid` first;
-     * "no measurable overlap" and "an overlap of zero" are different claims.
      * @returns {number}
      */
-    get volumeM3() {
-        const ret = wasm.clashintersectionsolidjs_volumeM3(this.__wbg_ptr);
+    get geometricHorizontalLengthMeters() {
+        const ret = wasm.alignmentaxisjs_geometricHorizontalLengthMeters(this.__wbg_ptr);
         return ret;
     }
-}
-if (Symbol.dispose) ClashIntersectionSolidJs.prototype[Symbol.dispose] = ClashIntersectionSolidJs.prototype.free;
-
-/**
- * Packed result of one rule run. Parallel arrays, one entry per clash record;
- * `points` has 3 per record and `bounds` has 6 per record.
- */
-export class ClashRunResult {
-    static __wrap(ptr) {
-        const obj = Object.create(ClashRunResult.prototype);
-        obj.__wbg_ptr = ptr;
-        ClashRunResultFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        ClashRunResultFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_clashrunresult_free(ptr, 0);
-    }
     /**
-     * @returns {Uint32Array}
+     * @param {string} content
+     * @param {number} express_id
      */
-    get a() {
+    constructor(content, express_id) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_a(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get b() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_b(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float64Array}
-     */
-    get bounds() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_bounds(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float64Array}
-     */
-    get depthFloor() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_depthFloor(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float64Array}
-     */
-    get distance() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_distance(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint8Array}
-     */
-    get distanceKind() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_distanceKind(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float64Array}
-     */
-    get points() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_points(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint8Array}
-     */
-    get status() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.clashrunresult_status(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-}
-if (Symbol.dispose) ClashRunResult.prototype[Symbol.dispose] = ClashRunResult.prototype.free;
-
-/**
- * A clash session: ingest element geometry once, then run rules repeatedly.
- */
-export class ClashSession {
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        ClashSessionFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_clashsession_free(ptr, 0);
-    }
-    /**
-     * Ingest N elements from flat arenas.
-     *
-     * - `positions`: concatenated per-element vertex coords (x,y,z,...)
-     * - `pos_ranges`: 2 per element = [float_offset, float_len]
-     * - `indices`: concatenated per-element LOCAL (0-based) triangle indices
-     * - `idx_ranges`: 2 per element = [idx_offset, idx_len]
-     * - `aabbs`: 6 per element = [minx,miny,minz,maxx,maxy,maxz]
-     * @param {Float32Array} positions
-     * @param {Uint32Array} pos_ranges
-     * @param {Uint32Array} indices
-     * @param {Uint32Array} idx_ranges
-     * @param {Float32Array} aabbs
-     */
-    ingest(positions, pos_ranges, indices, idx_ranges, aabbs) {
-        const ptr0 = passArrayF32ToWasm0(positions, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(pos_ranges, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passArray32ToWasm0(idx_ranges, wasm.__wbindgen_export);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passArrayF32ToWasm0(aabbs, wasm.__wbindgen_export);
-        const len4 = WASM_VECTOR_LEN;
-        wasm.clashsession_ingest(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
-    }
-    constructor() {
-        const ret = wasm.clashsession_new();
-        this.__wbg_ptr = ret;
-        ClashSessionFinalization.register(this, this.__wbg_ptr, this);
-        return this;
-    }
-    /**
-     * Run one rule. `group_a`/`group_b` are GLOBAL element indices.
-     * OMIT `group_b` (pass `undefined`/`null`) for a self-clash within
-     * `group_a`; pass an array -- INCLUDING an empty one -- for a two-sided
-     * rule. An empty array is a B side that matched nothing and yields no
-     * clashes, which is why this is nullable rather than "empty means
-     * self" (#5354). `mode`: 0 = hard, 1 = clearance. Records carry GLOBAL
-     * element indices.
-     * @param {Uint32Array} group_a
-     * @param {Uint32Array | null | undefined} group_b
-     * @param {number} mode
-     * @param {number} tolerance
-     * @param {number} clearance
-     * @param {boolean} report_touch
-     * @returns {ClashRunResult}
-     */
-    runRule(group_a, group_b, mode, tolerance, clearance, report_touch) {
-        const ptr0 = passArray32ToWasm0(group_a, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        var ptr1 = isLikeNone(group_b) ? 0 : passArray32ToWasm0(group_b, wasm.__wbindgen_export);
-        var len1 = WASM_VECTOR_LEN;
-        const ret = wasm.clashsession_runRule(this.__wbg_ptr, ptr0, len0, ptr1, len1, mode, tolerance, clearance, report_touch);
-        return ClashRunResult.__wrap(ret);
-    }
-}
-if (Symbol.dispose) ClashSession.prototype[Symbol.dispose] = ClashSession.prototype.free;
-
-/**
- * A set of closed 2D rings, grouped into disjoint shapes.
- *
- * Rings carry no duplicated closing vertex (connect the last point back to
- * the first). Winding is meaningful: a counter-clockwise ring covers area, a
- * clockwise one removes it, so an outer boundary and its holes are
- * distinguishable without any extra tagging — the property
- * `meshOutline2d`'s flattened contour list relies on too.
- */
-export class Contours2D {
-    static __wrap(ptr) {
-        const obj = Object.create(Contours2D.prototype);
-        obj.__wbg_ptr = ptr;
-        Contours2DFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        Contours2DFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_contours2d_free(ptr, 0);
-    }
-    /**
-     * Axis-aligned bounds as `[minX, minY, maxX, maxY]`, or `undefined` when
-     * empty. Cheap enough to gate the boolean itself: an accumulated occluder
-     * whose bounds miss the next element needs no difference at all.
-     * @returns {Float64Array | undefined}
-     */
-    bounds() {
-        const ret = wasm.contours2d_bounds(this.__wbg_ptr);
-        return takeObject(ret);
-    }
-    /**
-     * Every ring's coordinates concatenated. Paired with `ringLengths()` this
-     * reconstructs the set through the constructor, and reads a whole result
-     * back in one boundary crossing instead of one per ring. It round-trips the
-     * constructor's *sanitised* rings — degenerate rings and explicit closing
-     * vertices are dropped at construction, so those are not echoed back.
-     * @returns {Float64Array}
-     */
-    coords() {
-        const ret = wasm.contours2d_coords(this.__wbg_ptr);
-        return takeObject(ret);
-    }
-    /**
-     * Adopt the rings of a `meshOutline2d` result, widening its f32
-     * coordinates to the f64 the boolean engine works in.
-     *
-     * The outline's `axisMin`/`axisMax` are dropped — they describe the cut
-     * axis, which a 2D boolean has no notion of; keep them on the JS side if
-     * the caller still needs them for band classification.
-     * @param {MeshOutlineJs} outline
-     * @returns {Contours2D}
-     */
-    static fromMeshOutline(outline) {
-        _assertClass(outline, MeshOutlineJs);
-        const ret = wasm.contours2d_fromMeshOutline(outline.__wbg_ptr);
-        return Contours2D.__wrap(ret);
-    }
-    /**
-     * True when the set holds no rings. Degenerate rings are dropped at
-     * construction and never emitted by an operation, so this also means the
-     * set covers no area.
-     * @returns {boolean}
-     */
-    get isEmpty() {
-        const ret = wasm.contours2d_isEmpty(this.__wbg_ptr);
-        return ret !== 0;
-    }
-    /**
-     * Build a contour set from flat coordinates plus per-ring vertex counts.
-     *
-     * `coords` is `[x0, y0, x1, y1, …]` with every ring concatenated in order;
-     * `ringLengths[i]` is the VERTEX count (not the float count) of ring `i`.
-     * Throws when the counts do not add up to `coords.length / 2`.
-     *
-     * Shape grouping is a property of boolean *results*: a set built here is
-     * an unstructured ring soup, so `shapeCount` reports 0 until it has been
-     * through an operation (`resolve2d` alone is enough). Degenerate rings
-     * (under 3 vertices, non-finite, or exactly collinear) are dropped at
-     * construction, so `isEmpty`/`bounds()` report the same rings a later
-     * boolean would keep rather than exposing an unsanitised soup.
-     * @param {Float64Array} coords
-     * @param {Uint32Array} ring_lengths
-     */
-    constructor(coords, ring_lengths) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_export);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +express_id;
+            const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(ring_lengths, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.contours2d_new(retptr, ptr0, len0, ptr1, len1);
+            wasm.alignmentaxisjs_new(retptr, ptr0, len0, val2);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
             this.__wbg_ptr = r0;
-            Contours2DFinalization.register(this, this.__wbg_ptr, this);
+            AlignmentAxisJsFinalization.register(this, this.__wbg_ptr, this);
             return this;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
-    /**
-     * Ring `index` as a flat `[x0, y0, x1, y1, …]` array, or `undefined` when
-     * out of range.
-     * @param {number} index
-     * @returns {Float64Array | undefined}
-     */
-    ring(index) {
-        const ret = wasm.contours2d_ring(this.__wbg_ptr, index);
-        return takeObject(ret);
+}
+if (Symbol.dispose) AlignmentAxisJs.prototype[Symbol.dispose] = AlignmentAxisJs.prototype.free;
+
+/**
+ * One batch's compact records, returned by [`MeshCollection::encode_compact`].
+ * Every getter copies its column into a new typed array.
+ */
+export class CompactBatch {
+    static __wrap(ptr) {
+        const obj = Object.create(CompactBatch.prototype);
+        obj.__wbg_ptr = ptr;
+        CompactBatchFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        CompactBatchFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_compactbatch_free(ptr, 0);
     }
     /**
-     * Total number of boundary rings across every shape.
+     * Three f64 per encoded mesh: its first source vertex in the collection's frame (`origin + position`,
+     * computed as the renderer's `chunkCellKey` computes it). Records hold that vertex only to within half
+     * a step, which can put a mesh on the other side of a spatial chunk plane than the f32 load files it.
+     * @returns {Float64Array}
+     */
+    get anchors() {
+        const ret = wasm.compactbatch_anchors(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Six f64 per encoded mesh: its AABB in the collection's frame (Y-up,
+     * RTC-relative `origin + position`), min x, y, z then max x, y, z.
+     * @returns {Float64Array}
+     */
+    get bounds() {
+        const ret = wasm.compactbatch_bounds(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Three i32 per encoded mesh: its cell indices at its level.
+     * @returns {Int32Array}
+     */
+    get cells() {
+        const ret = wasm.compactbatch_cells(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Mesh-local u16 triangle indices.
+     * @returns {Uint16Array}
+     */
+    get indices() {
+        const ret = wasm.compactbatch_indices(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Lexicographically first referenced authored corner normal per welded vertex.
+     * @returns {Float32Array}
+     */
+    get lodNormals() {
+        const ret = wasm.compactbatch_lodNormals(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Number of encoded meshes (table rows).
      * @returns {number}
      */
-    get ringCount() {
-        const ret = wasm.contours2d_ringCount(this.__wbg_ptr);
+    get meshCount() {
+        const ret = wasm.compactbatch_meshCount(this.__wbg_ptr);
         return ret >>> 0;
     }
     /**
-     * Vertex count of each ring, in the same order as `coords()`.
-     * @returns {Uint32Array}
+     * Records in [`RECORD_FORMAT`]: always true. An older build has no such getter; its records hold welded normal sums.
+     * @returns {boolean}
      */
-    ringLengths() {
-        const ret = wasm.contours2d_ringLengths(this.__wbg_ptr);
-        return takeObject(ret);
+    get normalModes() {
+        const ret = wasm.compactbatch_normalModes(this.__wbg_ptr);
+        return ret !== 0;
     }
     /**
-     * Number of disjoint shapes, or 0 for a set that has not been through an
-     * operation yet (see the constructor).
-     * @returns {number}
+     * 12 bytes per welded vertex: u16 x, y, z offsets, u16 oct normal (low bit: orientation mode), u32 entity lane.
+     * @returns {Uint8Array}
      */
-    get shapeCount() {
-        const ret = wasm.contours2d_shapeCount(this.__wbg_ptr);
-        return ret >>> 0;
+    get records() {
+        const ret = wasm.compactbatch_records(this.__wbg_ptr);
+        return ret;
     }
     /**
-     * Ring index at which each shape starts. Entry `s` is shape `s`'s OUTER
-     * ring; the rings up to the next entry (or `ringCount`) are its holes.
+     * Meshes left on the f32 path, by reason: textured, empty, non-finite, id
+     * range, extent, welded vertices, collapse, normals, index range.
      * @returns {Uint32Array}
      */
-    shapeOffsets() {
-        const ret = wasm.contours2d_shapeOffsets(this.__wbg_ptr);
-        return takeObject(ret);
+    get refusals() {
+        const ret = wasm.compactbatch_refusals(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Seven u32 per encoded mesh: mesh index in the collection, vertex start,
+     * vertex count, index start, index count, lattice level (step = 2^-level m),
+     * source vertex count (before welding).
+     * @returns {Uint32Array}
+     */
+    get table() {
+        const ret = wasm.compactbatch_table(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * `[inVertices, inTriangles, outVertices, outTriangles]` over the encoded meshes.
+     * @returns {Float64Array}
+     */
+    get totals() {
+        const ret = wasm.compactbatch_totals(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Three f64 per encoded mesh: its window origin in units of its level's step.
+     * @returns {Float64Array}
+     */
+    get windows() {
+        const ret = wasm.compactbatch_windows(this.__wbg_ptr);
+        return ret;
     }
 }
-if (Symbol.dispose) Contours2D.prototype[Symbol.dispose] = Contours2D.prototype.free;
+if (Symbol.dispose) CompactBatch.prototype[Symbol.dispose] = CompactBatch.prototype.free;
 
 /**
  * A collection of resolved grid axes.
@@ -619,7 +332,7 @@ export class GridAxisJs {
      */
     get end() {
         const ret = wasm.gridaxisjs_end(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Express ID of the owning `IfcGrid`.
@@ -635,7 +348,7 @@ export class GridAxisJs {
      */
     get start() {
         const ret = wasm.gridaxisjs_start(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Axis tag (e.g. `"A"`, `"1"`); empty string when unauthored.
@@ -645,7 +358,7 @@ export class GridAxisJs {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.gridaxisjs_tag(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -654,7 +367,7 @@ export class GridAxisJs {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
 }
@@ -675,66 +388,89 @@ export class IfcAPI {
         wasm.__wbg_ifcapi_free(ptr, 0);
     }
     /**
+     * Record the content-key plan index of planned jobs (`planIndex` of the
+     * pre-pass `jobs` events; unplanned entries are skipped). Effective only
+     * once `setGlobalInstancePlan` armed the load. Mismatched lengths record nothing.
+     * @param {Uint32Array | number[]} job_ids
+     * @param {Uint32Array | number[]} plan_index
+     */
+    addGlobalKeyPlan(job_ids, plan_index) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(job_ids, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(plan_index, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.ifcapi_addGlobalKeyPlan(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+    /**
      * Run the pre-pass ONCE and return serialized results for worker distribution.
      * Takes raw bytes (&[u8]) to avoid TextDecoder overhead.
-     * @param {Uint8Array} data
+     * @param {Uint8Array | number[]} data
      * @returns {any}
      */
     buildPrePassOnce(data) {
         const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.ifcapi_buildPrePassOnce(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
+        return ret;
     }
     /**
-     * Streaming pre-pass: emits geometry jobs in chunks via a JS callback
-     * instead of waiting for the full file scan to complete.
-     *
-     * Single linear walk over the file:
-     *   1. Builds the entity index incrementally from the same scan that
-     *      collects geometry jobs (a separate index scan would double
-     *      wall-clock).
-     *   2. As soon as `IFCPROJECT` has been seen, the unit scale and the
-     *      first ~50 geometry jobs have been collected, resolves
-     *      `unitScale` + `rtcOffset` and emits a `meta` callback so the
-     *      JS host can spin up geometry process workers.
-     *   3. Emits `jobs` callbacks every `chunk_size` jobs (or fewer if
-     *      the meta phase already buffered some).
-     *   4. Emits `complete` with the total job count at end of scan.
-     *
-     * On a 986 MB / 14 M-entity file this drops time-to-first-geometry
-     * from ~17 s (full pre-pass + worker spawn + first batch) to ~3 s
-     * (first 100 K bytes scanned + meta + first chunk).
-     *
-     * The callback receives a single `JsValue` argument shaped as one of:
-     *   `{ type: "meta", unitScale, rtcOffset: [x,y,z], needsShift, buildingRotation? }`
-     *   `{ type: "jobs", jobs: Uint32Array }`     // [id, start, end] triples
-     *   `{ type: "complete", totalJobs }`
-     * @param {Uint8Array} data
+     * Existing sharded prepass plus an exact full-source key in complete.
+     * @param {Uint8Array | number[]} data
      * @param {Function} on_event
      * @param {number} chunk_size
      * @param {string[] | null | undefined} disabled_type_names
      * @param {boolean} skip_type_geometry
+     * @param {Uint32Array | number[]} index_ids
+     * @param {Uint32Array | number[]} index_starts
+     * @param {Uint32Array | number[]} index_lengths
+     * @param {Uint8Array | number[]} index_classes
      * @returns {any}
      */
-    buildPrePassStreaming(data, on_event, chunk_size, disabled_type_names, skip_type_geometry) {
+    buildPrePassStreamingShardedWithSourceFingerprint(data, on_event, chunk_size, disabled_type_names, skip_type_geometry, index_ids, index_starts, index_lengths, index_classes) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            var ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
-            var len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_buildPrePassStreaming(retptr, this.__wbg_ptr, ptr0, len0, addBorrowedObject(on_event), chunk_size, ptr1, len1, skip_type_geometry);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val7 = +chunk_size;
+            const val8 = +skip_type_geometry;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(index_ids, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(index_starts, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(index_lengths, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray8ToWasm0(index_classes, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export7(ptr1, len1); wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_buildPrePassStreamingShardedWithSourceFingerprint(retptr, this.__wbg_ptr, ptr0, len0, on_event, val7, ptr1, len1, val8, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            heap[stack_pointer++] = undefined;
         }
     }
     /**
@@ -751,89 +487,60 @@ export class IfcAPI {
      *     follow-up `finalizePrepassStyles` merges + flattens into the exact
      *     styles payload the serial path emits. NO `styles` event is emitted
      *     here.
-     * @param {Uint8Array} data
+     * @param {Uint8Array | number[]} data
      * @param {Function} on_event
      * @param {number} chunk_size
      * @param {string[] | null | undefined} disabled_type_names
      * @param {boolean} skip_type_geometry
-     * @param {Uint32Array} index_ids
-     * @param {Uint32Array} index_starts
-     * @param {Uint32Array} index_lengths
-     * @param {Uint8Array} index_classes
+     * @param {Uint32Array | number[]} index_ids
+     * @param {Uint32Array | number[]} index_starts
+     * @param {Uint32Array | number[]} index_lengths
+     * @param {Uint8Array | number[]} index_classes
      * @returns {any}
      */
     buildPrePassStreamingSharded(data, on_event, chunk_size, disabled_type_names, skip_type_geometry, index_ids, index_starts, index_lengths, index_classes) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            var ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
-            var len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(index_ids, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArray32ToWasm0(index_starts, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(index_lengths, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArray8ToWasm0(index_classes, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            wasm.ifcapi_buildPrePassStreamingSharded(retptr, this.__wbg_ptr, ptr0, len0, addBorrowedObject(on_event), chunk_size, ptr1, len1, skip_type_geometry, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val7 = +chunk_size;
+            const val8 = +skip_type_geometry;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(index_ids, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(index_starts, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(index_lengths, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray8ToWasm0(index_classes, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export7(ptr1, len1); wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_buildPrePassStreamingSharded(retptr, this.__wbg_ptr, ptr0, len0, on_event, val7, ptr1, len1, val8, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            heap[stack_pointer++] = undefined;
-        }
-    }
-    /**
-     * Existing sharded prepass plus an exact full-source key in complete.
-     * @param {Uint8Array} data
-     * @param {Function} on_event
-     * @param {number} chunk_size
-     * @param {string[] | null | undefined} disabled_type_names
-     * @param {boolean} skip_type_geometry
-     * @param {Uint32Array} index_ids
-     * @param {Uint32Array} index_starts
-     * @param {Uint32Array} index_lengths
-     * @param {Uint8Array} index_classes
-     * @returns {any}
-     */
-    buildPrePassStreamingShardedWithSourceFingerprint(data, on_event, chunk_size, disabled_type_names, skip_type_geometry, index_ids, index_starts, index_lengths, index_classes) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            var ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
-            var len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(index_ids, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArray32ToWasm0(index_starts, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(index_lengths, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArray8ToWasm0(index_classes, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            wasm.ifcapi_buildPrePassStreamingShardedWithSourceFingerprint(retptr, this.__wbg_ptr, ptr0, len0, addBorrowedObject(on_event), chunk_size, ptr1, len1, skip_type_geometry, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            heap[stack_pointer++] = undefined;
         }
     }
     /**
      * Existing streaming prepass plus an exact full-source key in complete.
-     * @param {Uint8Array} data
+     * @param {Uint8Array | number[]} data
      * @param {Function} on_event
      * @param {number} chunk_size
      * @param {string[] | null | undefined} disabled_type_names
@@ -842,77 +549,81 @@ export class IfcAPI {
      */
     buildPrePassStreamingWithSourceFingerprint(data, on_event, chunk_size, disabled_type_names, skip_type_geometry) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            var ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
-            var len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_buildPrePassStreamingWithSourceFingerprint(retptr, this.__wbg_ptr, ptr0, len0, addBorrowedObject(on_event), chunk_size, ptr1, len1, skip_type_geometry);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val3 = +chunk_size;
+            const val4 = +skip_type_geometry;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export7(ptr1, len1); wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_buildPrePassStreamingWithSourceFingerprint(retptr, this.__wbg_ptr, ptr0, len0, on_event, val3, ptr1, len1, val4);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            heap[stack_pointer++] = undefined;
-        }
-    }
-    /**
-     * Calibrate one raster plane from native-source landmarks and a measured
-     * world span. Returns UTF-8 CalibratedPlane JSON. Constant bounded work;
-     * does not read IFC, decode image pixels or mutate a model.
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    calibrateAppearancePlane(request_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_calibrateAppearancePlane(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v2 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v2;
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
     /**
-     * Catalog effective IfcProduct classes and IfcRelDefinesByType membership.
-     * JSON input is AppearanceCatalogRequest; output is AppearanceCatalog JSON.
-     * Run in a worker and validate sourceRevision before using the selectors.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @returns {Uint8Array}
+     * Streaming pre-pass: emits geometry jobs in chunks via a JS callback
+     * instead of waiting for the full file scan to complete.
+     *
+     * Single linear walk over the file:
+     *   1. Builds the entity index incrementally from the same scan that
+     *      collects geometry jobs (a separate index scan would double
+     *      wall-clock).
+     *   2. At the 50th accepted geometry job, resolves unit scale + RTC
+     *      (including a project not yet scanned) and emits `meta`.
+     *   3. After scan completion, emits the complete entity index, styles,
+     *      worker columns and chunked jobs with affinity keys.
+     *   4. Emits `complete` with the total job count.
+     *
+     * The callback receives a single `JsValue` argument shaped as one of:
+     *   `{ type: "meta", unitScale, rtcOffset: [x,y,z], needsShift, buildingRotation? }`
+     *   `{ type: "jobs", jobs: Uint32Array }`     // [id, start, end] triples
+     *   `{ type: "complete", totalJobs }`
+     * @param {Uint8Array | number[]} data
+     * @param {Function} on_event
+     * @param {number} chunk_size
+     * @param {string[] | null | undefined} disabled_type_names
+     * @param {boolean} skip_type_geometry
+     * @returns {any}
      */
-    catalogAppearance(content, request_json) {
+    buildPrePassStreaming(data, on_event, chunk_size, disabled_type_names, skip_type_geometry) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_catalogAppearance(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val3 = +chunk_size;
+            const val4 = +skip_type_geometry;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(disabled_type_names) ? 0 : passArrayJsValueToWasm0(disabled_type_names, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export7(ptr1, len1); wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_buildPrePassStreaming(retptr, this.__wbg_ptr, ptr0, len0, on_event, val3, ptr1, len1, val4);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
             }
-            var v3 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v3;
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -926,608 +637,6 @@ export class IfcAPI {
      */
     clearPrePassCache() {
         wasm.ifcapi_clearPrePassCache(this.__wbg_ptr);
-    }
-    /**
-     * Starts one owned raw-byte LandXML session. The caller must free or abort
-     * the session on every cancellation path.
-     *
-     * `options` is the same shape `parseLandXmlSourceBytesWithOptions`
-     * accepts (see `LandXmlParseOptionsJs`) and is optional so every
-     * existing single-argument call site keeps working unchanged. A bad
-     * `assumedLinearUnit` token (or any other invalid option) refuses here,
-     * at session construction, never partway through a stream (#5175).
-     * @param {number} max_bytes
-     * @param {LandXmlParseOptionsJs | null} [options]
-     * @returns {LandXmlTinStreamSession}
-     */
-    createLandXmlTinStreamSession(max_bytes, options) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.ifcapi_createLandXmlTinStreamSession(retptr, this.__wbg_ptr, max_bytes, isLikeNone(options) ? 0 : addHeapObject(options));
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return LandXmlTinStreamSession.__wrap(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Run geometry extraction on `content` and return its typed CSG / opening
-     * diagnostics (the `GeometryDiagnostics` contract) as a JS object, or
-     * `undefined` when nothing diagnostic-worthy happened (no openings, no
-     * failures). Takes the raw IFC bytes (`Uint8Array`) so there is no input-size
-     * cap. The produced meshes are dropped; only the diagnostics are returned.
-     * @param {Uint8Array} content
-     * @returns {any}
-     */
-    diagnoseGeometry(content) {
-        const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_diagnoseGeometry(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
-    }
-    /**
-     * Export tabular **CSV**. `mode` ∈ {`"entities"`, `"properties"`, `"quantities"`,
-     * `"spatial"`}. `delimiter` defaults to `,` when empty; `include_properties` adds
-     * flattened `Pset_Prop` columns to the entities view.
-     * @param {Uint8Array} content
-     * @param {string} mode
-     * @param {string} delimiter
-     * @param {boolean} include_properties
-     * @returns {Uint8Array}
-     */
-    exportCsv(content, mode, delimiter, include_properties) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(mode, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passStringToWasm0(delimiter, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len2 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportCsv(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, include_properties);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v4 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Export the `IfcSpace` volumes in `content` as a Dragonfly **DFJSON** string.
-     *
-     * Each space becomes an extruded `Room2D` (floor polygon + floor-to-ceiling height)
-     * grouped into stories — the simpler Ladybug Tools target for mostly-vertical-wall
-     * models. Loads via `dragonfly.model.Model.from_dfjson`.
-     *
-     * ```javascript
-     * const api = new IfcAPI();
-     * const dfjson = api.exportDfjson(ifcContent, "my_model");
-     * ```
-     * @param {Uint8Array} content
-     * @param {string} name
-     * @returns {string}
-     */
-    exportDfjson(content, name) {
-        let deferred3_0;
-        let deferred3_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(name, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportDfjson(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred3_0 = r0;
-            deferred3_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
-        }
-    }
-    /**
-     * Export the render geometry in `content` as a binary **GLB** (`Uint8Array`).
-     *
-     * `hidden` / `isolated` are express-id visibility filters; `hidden_types_csv` is a
-     * comma-separated list of IFC type names whose class toggle is off (e.g.
-     * `"IfcOpeningElement,IfcSpace"`). `isolated` carries the isolation allowlist's
-     * null-vs-empty distinction across the wasm boundary: omit it (`undefined`) for
-     * "no isolation filter" (every mesh is a candidate); pass an empty `Uint32Array`
-     * for "isolation is ACTIVE and currently matches nothing" (every mesh is
-     * excluded). Collapsing the two — as a bare `Uint32Array` parameter would force a
-     * caller to do — silently exports the whole model when a filter matches nothing
-     * (#4328 follow-up: reachable by filtering the Class tab to a type present only
-     * in a federated model's secondary member, then exporting "Visible Only"). A
-     * non-empty `Uint32Array` is the ordinary allowlist. `include_metadata` attaches
-     * counts + per-node `expressId`. Per-mesh RTC origin rides the node translation
-     * (precision-safe).
-     * `lit` emits standard PBR materials that shade from normals; omitted or
-     * `true` ⇒ lit (the default), `false` ⇒ flat `KHR_materials_unlit` (the
-     * historical look — #1321). Optional at the boundary so older 5-arg callers
-     * keep lit-by-default behaviour.
-     * `emissive` self-illuminates each material at its base colour (core glTF
-     * `emissiveFactor`) so renderers without ambient/IBL — Google Earth — don't
-     * render the model near-black (#1427); omitted or `false` ⇒ off.
-     *
-     * Fails CLOSED: when the visible mesh set is empty this throws an `Error`
-     * whose message starts with `NO_RENDER_GEOMETRY`, instead of returning a
-     * structurally valid but empty GLB. #1438 put that guard only in the TS
-     * CLI/MCP wrappers; making the boundary itself refuse means SDK/viewer/
-     * direct callers inherit it too (the TS guards stay as defense-in-depth).
-     * @param {Uint8Array} content
-     * @param {boolean} include_metadata
-     * @param {Uint32Array} hidden
-     * @param {Uint32Array | null | undefined} isolated
-     * @param {string} hidden_types_csv
-     * @param {boolean | null} [lit]
-     * @param {boolean | null} [emissive]
-     * @returns {Uint8Array}
-     */
-    exportGlb(content, include_metadata, hidden, isolated, hidden_types_csv, lit, emissive) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(hidden, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            var ptr2 = isLikeNone(isolated) ? 0 : passArray32ToWasm0(isolated, wasm.__wbindgen_export);
-            var len2 = WASM_VECTOR_LEN;
-            const ptr3 = passStringToWasm0(hidden_types_csv, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len3 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportGlb(retptr, this.__wbg_ptr, ptr0, len0, include_metadata, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(lit) ? 0xFFFFFF : lit ? 1 : 0, isLikeNone(emissive) ? 0xFFFFFF : emissive ? 1 : 0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v5 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v5;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Assemble a **GLB** from already-produced meshes (the viewer's `MeshData`, flattened)
-     * — no re-meshing. Per mesh `i`: `vertex_counts[i]` verts + `index_counts[i]` indices
-     * taken in order from the concatenated `positions`/`normals`/`indices`; `colors` is
-     * RGBA per mesh, `origins` xyz per mesh, `express_ids` labels each mesh (indices are
-     * per-mesh local). The caller passes exactly the meshes it wants emitted.
-     *
-     * Fails CLOSED: if the declared vertex/index counts run past the flattened
-     * `positions` / `indices`, there are fewer `index_counts` than meshes, `normals`
-     * is empty or too short to cover every vertex, a mesh's index block is not a
-     * whole number of triangles, or an index names a vertex its own mesh does not
-     * have (glTF 2.0 3.7.2.1), this throws an `Error` whose message starts with
-     * `MALFORMED_MESH_INPUT` — instead of silently emitting a GLB with those meshes
-     * dropped, a TRIANGLES primitive whose count is not a multiple of 3, or the
-     * out-of-range index copied into the BIN chunk. (The viewer always passes
-     * fully-backed, normal-covered, whole-triangle, in-range arrays, so this only
-     * fires on a caller bug.)
-     * @param {Float32Array} positions
-     * @param {Float32Array} normals
-     * @param {Uint32Array} indices
-     * @param {Uint32Array} vertex_counts
-     * @param {Uint32Array} index_counts
-     * @param {Float32Array} colors
-     * @param {Float64Array} origins
-     * @param {Uint32Array} express_ids
-     * @param {boolean} include_metadata
-     * @param {boolean | null} [lit]
-     * @param {boolean | null} [emissive]
-     * @returns {Uint8Array}
-     */
-    exportGlbFromMeshes(positions, normals, indices, vertex_counts, index_counts, colors, origins, express_ids, include_metadata, lit, emissive) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArrayF32ToWasm0(positions, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArrayF32ToWasm0(normals, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArray32ToWasm0(vertex_counts, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(index_counts, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArrayF32ToWasm0(colors, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArrayF64ToWasm0(origins, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            const ptr7 = passArray32ToWasm0(express_ids, wasm.__wbindgen_export);
-            const len7 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportGlbFromMeshes(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, include_metadata, isLikeNone(lit) ? 0xFFFFFF : lit ? 1 : 0, isLikeNone(emissive) ? 0xFFFFFF : emissive ? 1 : 0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v9 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v9;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Export the `IfcSpace` volumes in `content` as Honeybee **HBJSON** UTF-8 bytes.
-     *
-     * Returned as UTF-8 bytes (`Uint8Array`) so output is not capped by the
-     * V8 max-string ceiling (~512 MB); decode with `TextDecoder` when a string
-     * is genuinely needed.
-     *
-     * Rooms are built analytically from extruded-area profiles (watertight by construction);
-     * faces are typed Floor / RoofCeiling / Wall with outward normals. The result loads via
-     * `honeybee.model.Model.from_hbjson` and is ready for Ladybug Tools / Pollination.
-     *
-     * ```javascript
-     * const api = new IfcAPI();
-     * const hbjson = api.exportHbjson(ifcContent, "my_model");
-     * ```
-     * @param {Uint8Array} content
-     * @param {string} name
-     * @returns {Uint8Array}
-     */
-    exportHbjson(content, name) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(name, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportHbjson(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v3 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v3;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Like [`Self::export_hbjson`], but also returns the export's coverage stats
-     * (`HbjsonStats`: spaces seen, rooms emitted, spaces skipped as degenerate, plus
-     * apertures / doors / shades / constructions / interior adjacencies) so a caller
-     * can tell whether the "success" result silently dropped input.
-     *
-     * Returns a plain JS object `{ content: Uint8Array, stats: HbjsonStats }`; `content`
-     * is UTF-8 HBJSON bytes (same encoding rationale as [`Self::export_hbjson`] — not
-     * capped by the V8 max-string ceiling). Runs the export once — `content` and `stats`
-     * come from the same pass, not two separate exports.
-     *
-     * ```javascript
-     * const api = new IfcAPI();
-     * const { content, stats } = api.exportHbjsonWithStats(ifcContent, "my_model");
-     * if (stats.skipped > 0) console.warn(`${stats.skipped} spaces skipped as degenerate`);
-     * ```
-     * @param {Uint8Array} content
-     * @param {string} name
-     * @returns {any}
-     */
-    exportHbjsonWithStats(content, name) {
-        const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passStringToWasm0(name, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-        const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_exportHbjsonWithStats(this.__wbg_ptr, ptr0, len0, ptr1, len1);
-        return takeObject(ret);
-    }
-    /**
-     * Export **IFC5 / IFCX** (the USD-style node graph). `only_known_properties` keeps
-     * only properties with an official IFC5 schema.
-     * @param {Uint8Array} content
-     * @param {boolean} only_known_properties
-     * @param {boolean} pretty
-     * @returns {Uint8Array}
-     */
-    exportIfcx(content, only_known_properties, pretty) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportIfcx(retptr, this.__wbg_ptr, ptr0, len0, only_known_properties, pretty);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v2 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v2;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Export structured **JSON** (array of entity objects with typed property values).
-     * @param {Uint8Array} content
-     * @param {boolean} pretty
-     * @param {boolean} include_properties
-     * @param {boolean} include_quantities
-     * @returns {Uint8Array}
-     */
-    exportJson(content, pretty, include_properties, include_quantities) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportJson(retptr, this.__wbg_ptr, ptr0, len0, pretty, include_properties, include_quantities);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v2 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v2;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Export **JSON-LD** (`@graph` of `ifc:` nodes). Empty `context` ⇒ buildingSMART
-     * IFC4 OWL default.
-     *
-     * `included` is an express-id isolation filter mirroring `exportObj` /
-     * `exportGlb`, and carries the same null-vs-empty distinction across the wasm
-     * boundary: omit it (`undefined`) for "no isolation filter" (every entity is
-     * emitted); pass an empty `Uint32Array` for "isolation is ACTIVE and currently
-     * matches nothing", which emits an empty `@graph`. Collapsing the two — as a
-     * bare `Uint32Array` parameter would force a caller to do — silently exported
-     * the whole model when a filter matched nothing (#4659, the JSON-LD twin of
-     * #4483/#4484). A non-empty `Uint32Array` is the ordinary allowlist.
-     * @param {Uint8Array} content
-     * @param {string} context
-     * @param {boolean} include_properties
-     * @param {boolean} include_quantities
-     * @param {boolean} pretty
-     * @param {Uint32Array | null} [included]
-     * @returns {Uint8Array}
-     */
-    exportJsonld(content, context, include_properties, include_quantities, pretty, included) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(context, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            var ptr2 = isLikeNone(included) ? 0 : passArray32ToWasm0(included, wasm.__wbindgen_export);
-            var len2 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportJsonld(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, include_properties, include_quantities, pretty, ptr2, len2);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v4 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Build a Google-Earth-ready **KMZ** (`Uint8Array`) straight from the viewer's
-     * already-produced meshes — the working path (#1427). The model is embedded as
-     * **COLLADA** (`model.dae`), the only `<Model>` format Google Earth loads (a GLB
-     * raises "Unsupported element: Model"), with emission-lit double-sided materials
-     * placement. Mesh arrays match `exportGlbFromMeshes`;
-     * `latitude`/`longitude`/`altitude` + `x_axis_abscissa`/`x_axis_ordinate`
-     * (grid-north, `undefined` ⇒ heading 0) place + orient the model.
-     * `altitude_mode` (`"clampToGround"` default ⇒ rest on terrain, ignoring
-     * `altitude`; `"absolute"` ⇒ place at `altitude` metres MSL) selects the
-     * KML vertical placement (#1427).
-     *
-     * Fails CLOSED: when no triangle survives (an empty visible set, or meshes
-     * whose only triangles are degenerate and collapse in the vertex dedup)
-     * this throws an `Error` whose message starts with `NO_RENDER_GEOMETRY`;
-     * a declared vertex/index count running past its buffer, an index block
-     * that is not whole triangles, or an index outside its mesh throws
-     * `MALFORMED_MESH_INPUT`, exactly as `exportGlbFromMeshes` does. These used
-     * to ship as a "successful" archive: an empty one around a COLLADA
-     * document the 1.4.1 schema rejects, or one with meshes or faces missing.
-     * @param {Float32Array} positions
-     * @param {Float32Array} normals
-     * @param {Uint32Array} indices
-     * @param {Uint32Array} vertex_counts
-     * @param {Uint32Array} index_counts
-     * @param {Float32Array} colors
-     * @param {Float64Array} origins
-     * @param {number} latitude
-     * @param {number} longitude
-     * @param {number} altitude
-     * @param {number | null | undefined} x_axis_abscissa
-     * @param {number | null | undefined} x_axis_ordinate
-     * @param {string} name
-     * @param {string | null} [altitude_mode]
-     * @returns {Uint8Array}
-     */
-    exportKmzFromMeshes(positions, normals, indices, vertex_counts, index_counts, colors, origins, latitude, longitude, altitude, x_axis_abscissa, x_axis_ordinate, name, altitude_mode) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArrayF32ToWasm0(positions, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArrayF32ToWasm0(normals, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArray32ToWasm0(vertex_counts, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(index_counts, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArrayF32ToWasm0(colors, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArrayF64ToWasm0(origins, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            const ptr7 = passStringToWasm0(name, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len7 = WASM_VECTOR_LEN;
-            var ptr8 = isLikeNone(altitude_mode) ? 0 : passStringToWasm0(altitude_mode, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            var len8 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportKmzFromMeshes(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, latitude, longitude, altitude, !isLikeNone(x_axis_abscissa), isLikeNone(x_axis_abscissa) ? 0 : x_axis_abscissa, !isLikeNone(x_axis_ordinate), isLikeNone(x_axis_ordinate) ? 0 : x_axis_ordinate, ptr7, len7, ptr8, len8);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v10 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v10;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Merge several IFC models into one STEP/IFC UTF-8 byte buffer (`Uint8Array`).
-     * `concatenated` is every model's
-     * bytes laid end-to-end; `lengths[i]` is the byte length of model `i`. The first model
-     * keeps its ids; later models are id-offset and their project unified to the first.
-     * @param {Uint8Array} concatenated
-     * @param {Uint32Array} lengths
-     * @param {string} schema
-     * @returns {Uint8Array}
-     */
-    exportMerged(concatenated, lengths, schema) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(concatenated, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(lengths, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passStringToWasm0(schema, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len2 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportMerged(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v4 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Export the render geometry in `content` as Wavefront **OBJ** UTF-8 bytes.
-     *
-     * Returned as UTF-8 bytes (`Uint8Array`) so output is not capped by the
-     * V8 max-string ceiling (~512 MB); decode with `TextDecoder` when a string
-     * is genuinely needed.
-     *
-     * `hidden` is an express-id filter mirroring the viewer's visibility state.
-     * `isolated` carries the isolation allowlist's null-vs-empty distinction across
-     * the wasm boundary: omit it (`undefined`) for "no isolation filter" (every mesh
-     * is a candidate); pass an empty `Uint32Array` for "isolation is ACTIVE and
-     * currently matches nothing" (every mesh is excluded). Collapsing the two — as a
-     * bare `Uint32Array` parameter would force a caller to do — silently exports the
-     * whole model when a filter matches nothing (the OBJ twin of #4328/#4364, fixed
-     * for GLB in `export_glb`). A non-empty `Uint32Array` is the ordinary allowlist.
-     * Instanced type-library shapes are skipped regardless of the filter.
-     *
-     * ```javascript
-     * const obj = api.exportObj(ifcContent, true, new Uint32Array(), undefined);
-     * ```
-     * @param {Uint8Array} content
-     * @param {boolean} include_normals
-     * @param {Uint32Array} hidden
-     * @param {Uint32Array | null} [isolated]
-     * @returns {Uint8Array}
-     */
-    exportObj(content, include_normals, hidden, isolated) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(hidden, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            var ptr2 = isLikeNone(isolated) ? 0 : passArray32ToWasm0(isolated, wasm.__wbindgen_export);
-            var len2 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportObj(retptr, this.__wbg_ptr, ptr0, len0, include_normals, ptr1, len1, ptr2, len2);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v4 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Re-serialize the model in `content` to STEP/IFC UTF-8 bytes.
-     *
-     * Returned as UTF-8 bytes (`Uint8Array`) so output is not capped by the
-     * V8 max-string ceiling (~512 MB); decode with `TextDecoder` when a string
-     * is genuinely needed.
-     *
-     * `schema` is the FILE_SCHEMA label to write (empty ⇒ preserve the source schema).
-     *
-     * `included` is an express-id allowlist carrying the same null-vs-empty
-     * distinction as `exportObj` / `exportGlb`: omit it (`undefined`) for "no
-     * isolation filter" (whole model); pass an empty `Uint32Array` for "isolation
-     * is ACTIVE and currently matches nothing", which writes a header-only file
-     * with an empty `DATA;` section. Collapsing the two — as a bare `Uint32Array`
-     * parameter would force a caller to do — silently exported the whole model
-     * when a filter matched nothing (#4659, the STEP twin of #4483/#4484). When
-     * set, the forward `#`-reference closure is added so the subset never dangles
-     * a reference.
-     * `mutations_json` carries `MutablePropertyView` edits (attribute updates +
-     * property-set synthesis); empty ⇒ none. See `export_step_json` for the shape.
-     * A non-empty but malformed `mutations_json` throws rather than silently
-     * exporting the model with none of the caller's edits applied — mirrors
-     * `exportGlb`'s and `exportMerged`'s fail-closed contract on this same API.
-     * @param {Uint8Array} content
-     * @param {string} schema
-     * @param {Uint32Array | null | undefined} included
-     * @param {string} mutations_json
-     * @returns {Uint8Array}
-     */
-    exportStep(content, schema, included, mutations_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(schema, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            var ptr2 = isLikeNone(included) ? 0 : passArray32ToWasm0(included, wasm.__wbindgen_export);
-            var len2 = WASM_VECTOR_LEN;
-            const ptr3 = passStringToWasm0(mutations_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len3 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportStep(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v5 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v5;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Export **OpenUSD** (`.usda` ASCII): a real Z-up USD stage — spatial hierarchy of
-     * `Xform` prims, `UsdGeomMesh` geometry, `UsdPreviewSurface` materials, IFC
-     * metadata as custom attributes. Whole-model (geometry-backed).
-     * @param {Uint8Array} content
-     * @returns {Uint8Array}
-     */
-    exportUsd(content) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_exportUsd(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v2 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v2;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
     }
     /**
      * Extract raw profile polygons from all building elements with `IfcExtrudedAreaSolid`
@@ -1555,10 +664,77 @@ export class IfcAPI {
      * @returns {ProfileCollection}
      */
     extractProfiles(content, model_index) {
+        const val2 = +model_index;
         const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_extractProfiles(this.__wbg_ptr, ptr0, len0, model_index);
+        const ret = wasm.ifcapi_extractProfiles(this.__wbg_ptr, ptr0, len0, val2);
         return ProfileCollection.__wrap(ret);
+    }
+    /**
+     * Finalize prepass styles against the installed source and entity index.
+     * @param {Uint32Array | number[]} orphan_ids
+     * @param {Float32Array | number[]} orphan_colors
+     * @param {Uint32Array | number[]} geom_ids
+     * @param {Float32Array | number[]} geom_colors
+     * @param {Uint32Array | number[]} colour_map_spans
+     * @param {Uint32Array | number[]} material_def_spans
+     * @param {Uint32Array | number[]} rel_material_spans
+     * @param {Uint32Array | number[]} void_spans
+     * @param {Uint32Array | number[]} fills_spans
+     * @param {Uint32Array | number[]} aggregate_spans
+     * @param {number} plane_angle_to_radians
+     * @returns {any}
+     */
+    finalizePrepassStylesFromSource(orphan_ids, orphan_colors, geom_ids, geom_colors, colour_map_spans, material_def_spans, rel_material_spans, void_spans, fills_spans, aggregate_spans, plane_angle_to_radians) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val11 = +plane_angle_to_radians;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9;
+            try {
+                ptr0 = passArray32ToWasm0(orphan_ids, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArrayF32ToWasm0(orphan_colors, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(geom_ids, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArrayF32ToWasm0(geom_colors, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(colour_map_spans, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray32ToWasm0(material_def_spans, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+                ptr6 = passArray32ToWasm0(rel_material_spans, wasm.__wbindgen_export);
+                len6 = WASM_VECTOR_LEN;
+                ptr7 = passArray32ToWasm0(void_spans, wasm.__wbindgen_export);
+                len7 = WASM_VECTOR_LEN;
+                ptr8 = passArray32ToWasm0(fills_spans, wasm.__wbindgen_export);
+                len8 = WASM_VECTOR_LEN;
+                ptr9 = passArray32ToWasm0(aggregate_spans, wasm.__wbindgen_export);
+                len9 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr9) { wasm.__wbindgen_export3(ptr9, len9 * 4, 4); }
+                if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 4, 4); }
+                if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+                if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.ifcapi_finalizePrepassStylesFromSource(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, val11);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return takeFromExternrefTable0(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * Sharded pre-pass: merge the shard-resolved styled-item columns with the
@@ -1568,104 +744,73 @@ export class IfcAPI {
      * Span arguments are `[id, start, len]` triples; `plane_angle_to_radians`
      * comes from the meta event. `orphanColors` / `geomColors` carry exactly
      * four floats per id in `orphanIds` / `geomIds`; any other length throws
-     * before either column is read.
-     * @param {Uint8Array} data
-     * @param {Uint32Array} orphan_ids
-     * @param {Float32Array} orphan_colors
-     * @param {Uint32Array} geom_ids
-     * @param {Float32Array} geom_colors
-     * @param {Uint32Array} colour_map_spans
-     * @param {Uint32Array} material_def_spans
-     * @param {Uint32Array} rel_material_spans
-     * @param {Uint32Array} void_spans
-     * @param {Uint32Array} fills_spans
-     * @param {Uint32Array} aggregate_spans
+     * before either column is read. The payload's `styleFinishes` come from
+     * the geometry finishes a preceding `setPrepassGeometryFinishes` stashed
+     * (consumed here); without that call they are all NaN.
+     * @param {Uint8Array | number[]} data
+     * @param {Uint32Array | number[]} orphan_ids
+     * @param {Float32Array | number[]} orphan_colors
+     * @param {Uint32Array | number[]} geom_ids
+     * @param {Float32Array | number[]} geom_colors
+     * @param {Uint32Array | number[]} colour_map_spans
+     * @param {Uint32Array | number[]} material_def_spans
+     * @param {Uint32Array | number[]} rel_material_spans
+     * @param {Uint32Array | number[]} void_spans
+     * @param {Uint32Array | number[]} fills_spans
+     * @param {Uint32Array | number[]} aggregate_spans
      * @param {number} plane_angle_to_radians
      * @returns {any}
      */
     finalizePrepassStyles(data, orphan_ids, orphan_colors, geom_ids, geom_colors, colour_map_spans, material_def_spans, rel_material_spans, void_spans, fills_spans, aggregate_spans, plane_angle_to_radians) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(orphan_ids, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArrayF32ToWasm0(orphan_colors, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArray32ToWasm0(geom_ids, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArrayF32ToWasm0(geom_colors, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArray32ToWasm0(colour_map_spans, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArray32ToWasm0(material_def_spans, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            const ptr7 = passArray32ToWasm0(rel_material_spans, wasm.__wbindgen_export);
-            const len7 = WASM_VECTOR_LEN;
-            const ptr8 = passArray32ToWasm0(void_spans, wasm.__wbindgen_export);
-            const len8 = WASM_VECTOR_LEN;
-            const ptr9 = passArray32ToWasm0(fills_spans, wasm.__wbindgen_export);
-            const len9 = WASM_VECTOR_LEN;
-            const ptr10 = passArray32ToWasm0(aggregate_spans, wasm.__wbindgen_export);
-            const len10 = WASM_VECTOR_LEN;
-            wasm.ifcapi_finalizePrepassStyles(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, ptr10, len10, plane_angle_to_radians);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val12 = +plane_angle_to_radians;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, ptr10, len10;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(orphan_ids, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArrayF32ToWasm0(orphan_colors, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(geom_ids, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArrayF32ToWasm0(geom_colors, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray32ToWasm0(colour_map_spans, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+                ptr6 = passArray32ToWasm0(material_def_spans, wasm.__wbindgen_export);
+                len6 = WASM_VECTOR_LEN;
+                ptr7 = passArray32ToWasm0(rel_material_spans, wasm.__wbindgen_export);
+                len7 = WASM_VECTOR_LEN;
+                ptr8 = passArray32ToWasm0(void_spans, wasm.__wbindgen_export);
+                len8 = WASM_VECTOR_LEN;
+                ptr9 = passArray32ToWasm0(fills_spans, wasm.__wbindgen_export);
+                len9 = WASM_VECTOR_LEN;
+                ptr10 = passArray32ToWasm0(aggregate_spans, wasm.__wbindgen_export);
+                len10 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr10) { wasm.__wbindgen_export3(ptr10, len10 * 4, 4); }
+                if (ptr9) { wasm.__wbindgen_export3(ptr9, len9 * 4, 4); }
+                if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 4, 4); }
+                if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+                if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_finalizePrepassStyles(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, ptr10, len10, val12);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Finalize prepass styles against the installed source and entity index.
-     * @param {Uint32Array} orphan_ids
-     * @param {Float32Array} orphan_colors
-     * @param {Uint32Array} geom_ids
-     * @param {Float32Array} geom_colors
-     * @param {Uint32Array} colour_map_spans
-     * @param {Uint32Array} material_def_spans
-     * @param {Uint32Array} rel_material_spans
-     * @param {Uint32Array} void_spans
-     * @param {Uint32Array} fills_spans
-     * @param {Uint32Array} aggregate_spans
-     * @param {number} plane_angle_to_radians
-     * @returns {any}
-     */
-    finalizePrepassStylesFromSource(orphan_ids, orphan_colors, geom_ids, geom_colors, colour_map_spans, material_def_spans, rel_material_spans, void_spans, fills_spans, aggregate_spans, plane_angle_to_radians) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray32ToWasm0(orphan_ids, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArrayF32ToWasm0(orphan_colors, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(geom_ids, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArrayF32ToWasm0(geom_colors, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(colour_map_spans, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArray32ToWasm0(material_def_spans, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArray32ToWasm0(rel_material_spans, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            const ptr7 = passArray32ToWasm0(void_spans, wasm.__wbindgen_export);
-            const len7 = WASM_VECTOR_LEN;
-            const ptr8 = passArray32ToWasm0(fills_spans, wasm.__wbindgen_export);
-            const len8 = WASM_VECTOR_LEN;
-            const ptr9 = passArray32ToWasm0(aggregate_spans, wasm.__wbindgen_export);
-            const len9 = WASM_VECTOR_LEN;
-            wasm.ifcapi_finalizePrepassStylesFromSource(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, plane_angle_to_radians);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -1676,48 +821,23 @@ export class IfcAPI {
      */
     getMemory() {
         const ret = wasm.ifcapi_getMemory(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Structured pipeline diagnostics accumulated across every
      * `processGeometryBatch*` call since the last load reset
-     * (`clearPrePassCache` / `setEntityIndex`), as a JS object with a
-     * `schemaVersion` field — or `undefined` when no batch has run yet.
+     * (`buildPrePassOnce` / streaming prepass / `setEntityIndex` /
+     * `setSourceBytes`), as a plain JS object with a `schemaVersion` field.
+     * Returns `undefined` until a batch runs or a prepass refusal or omitted
+     * type record (`omittedTypeRecords`, #8341) is recorded;
+     * `clearPrePassCache` preserves the report for post-load inspection.
      * Includes per-batch summed geometry wall time, mesh/triangle counts,
      * the degenerate-backstop drop count, and the CSG failure aggregates.
      * @returns {any}
      */
     getPipelineDiagnostics() {
         const ret = wasm.ifcapi_getPipelineDiagnostics(this.__wbg_ptr);
-        return takeObject(ret);
-    }
-    /**
-     * Inspect authored cant and superelevation records at a physical distance.
-     * Cant exposes bracketing source records only; no transition value is
-     * fabricated. Superelevation blocks preserve their authored bounds.
-     * @param {Uint8Array} data
-     * @param {string} alignment_source_id
-     * @param {number} distance
-     * @returns {LandXmlAlignmentInspectionJs}
-     */
-    inspectLandXmlAlignmentAtDistance(data, alignment_source_id, distance) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(alignment_source_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_inspectLandXmlAlignmentAtDistance(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, distance);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
+        return ret;
     }
     /**
      * Check if API is initialized
@@ -1726,6 +846,83 @@ export class IfcAPI {
     get is_ready() {
         const ret = wasm.ifcapi_is_ready(this.__wbg_ptr);
         return ret !== 0;
+    }
+    /**
+     * Mesh one leaf tile (`<= 256` products) from the active `SparseSource` arena.
+     * When `plane_angle_to_radians` is omitted, resolves from installed
+     * `IfcProject`/`IfcUnitAssignment` records (defaulting to `1.0` rad if absent,
+     * so degree models without installed unit records must pass it explicitly).
+     * @param {Uint32Array | number[]} product_ids
+     * @param {number} unit_scale
+     * @param {number} rtc_x
+     * @param {number} rtc_y
+     * @param {number} rtc_z
+     * @param {boolean} needs_shift
+     * @param {number} tile_origin_yup_x
+     * @param {number} tile_origin_yup_y
+     * @param {number} tile_origin_yup_z
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
+     * @param {number | null | undefined} plane_angle_to_radians
+     * @param {Uint32Array | number[]} known_rep_map_ids
+     * @param {Uint32Array | number[]} built_proto_hashes
+     * @returns {any}
+     */
+    meshUnboundedTileSparse(product_ids, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, tile_origin_yup_x, tile_origin_yup_y, tile_origin_yup_z, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, known_rep_map_ids, built_proto_hashes) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val9 = +unit_scale;
+            const val10 = +rtc_x;
+            const val11 = +rtc_y;
+            const val12 = +rtc_z;
+            const val13 = +needs_shift;
+            const val14 = +tile_origin_yup_x;
+            const val15 = +tile_origin_yup_y;
+            const val16 = +tile_origin_yup_z;
+            const val17 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7;
+            try {
+                ptr0 = passArray32ToWasm0(product_ids, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+                ptr6 = passArray32ToWasm0(known_rep_map_ids, wasm.__wbindgen_export);
+                len6 = WASM_VECTOR_LEN;
+                ptr7 = passArray32ToWasm0(built_proto_hashes, wasm.__wbindgen_export);
+                len7 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+                if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.ifcapi_meshUnboundedTileSparse(retptr, this.__wbg_ptr, ptr0, len0, val9, val10, val11, val12, val13, val14, val15, val16, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), val17, ptr6, len6, ptr7, len7);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return takeFromExternrefTable0(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * Create and initialize the IFC API
@@ -1737,24 +934,6 @@ export class IfcAPI {
         return this;
     }
     /**
-     * Parse the file and return every `IfcAlignment` directrix as a flat
-     * `Float32Array` of 3D line-list vertices `[x0,y0,z0, x1,y1,z1, …]` in
-     * the renderer's Y-up world space (RTC-subtracted, metres). Consecutive
-     * samples form line segments. Feed straight to
-     * `renderer.setLineOverlay('alignment', ...)`.
-     *
-     * Returns an empty array when the file has no alignments (or none with a
-     * resolvable Axis curve), so the caller can clear the overlay cheaply.
-     * @param {string} content
-     * @returns {Float32Array}
-     */
-    parseAlignmentLines(content) {
-        const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_parseAlignmentLines(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
-    }
-    /**
      * Parse alignments in the exact RTC frame selected by the mesh pre-pass.
      * @param {string} content
      * @param {RtcFrame} frame
@@ -1762,17 +941,60 @@ export class IfcAPI {
      */
     parseAlignmentLinesInFrame(content, frame) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseAlignmentLinesInFrame(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(frame));
+            wasm.ifcapi_parseAlignmentLinesInFrame(retptr, this.__wbg_ptr, ptr0, len0, frame);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
+            return takeFromExternrefTable0(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Parse the file and return every `IfcAlignment` directrix as a flat
+     * `Float32Array` of 3D line-list vertices `[x0,y0,z0, x1,y1,z1, …]` in
+     * the renderer's Y-up world space (RTC-subtracted, metres). Consecutive
+     * samples form line segments. Feed straight to
+     * `renderer.setLineOverlay('alignment', ...)`.
+     *
+     * Returns an empty array when the file has no alignments (or none with a
+     * resolvable Axis curve and placement), so the caller can clear the
+     * overlay cheaply. An alignment whose authored placement cannot be
+     * resolved is omitted (#7779).
+     * @param {string} content
+     * @returns {Float32Array}
+     */
+    parseAlignmentLines(content) {
+        const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.ifcapi_parseAlignmentLines(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
+     * Parse structured grid axes in the exact frame selected by the mesh pre-pass.
+     * @param {string} content
+     * @param {RtcFrame} frame
+     * @returns {GridAxisCollection}
+     */
+    parseGridAxesInFrame(content, frame) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.ifcapi_parseGridAxesInFrame(retptr, this.__wbg_ptr, ptr0, len0, frame);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return GridAxisCollection.__wrap(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -1791,24 +1013,24 @@ export class IfcAPI {
         return GridAxisCollection.__wrap(ret);
     }
     /**
-     * Parse structured grid axes in the exact frame selected by the mesh pre-pass.
+     * Parse grid line vertices in the exact frame selected by the mesh pre-pass.
      * @param {string} content
      * @param {RtcFrame} frame
-     * @returns {GridAxisCollection}
+     * @returns {Float32Array}
      */
-    parseGridAxesInFrame(content, frame) {
+    parseGridLinesInFrame(content, frame) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseGridAxesInFrame(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(frame));
+            wasm.ifcapi_parseGridLinesInFrame(retptr, this.__wbg_ptr, ptr0, len0, frame);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return GridAxisCollection.__wrap(r0);
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -1820,7 +1042,8 @@ export class IfcAPI {
      * straight to a line pipeline (e.g. `renderer.setLineOverlay('grid', …)`).
      *
      * Returns an empty array when the file has no grids, so the caller can
-     * clear the overlay cheaply.
+     * clear the overlay cheaply. An axis with a malformed endpoint, or a grid
+     * whose authored placement cannot be resolved, is omitted (#7779).
      * @param {string} content
      * @returns {Float32Array}
      */
@@ -1828,103 +1051,29 @@ export class IfcAPI {
         const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.ifcapi_parseGridLines(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
+        return ret;
     }
     /**
-     * Parse grid line vertices in the exact frame selected by the mesh pre-pass.
+     * Parse symbolic representations in the exact RTC frame selected by the
+     * browser mesh pre-pass rather than detecting a second frame from the
+     * whole source.
      * @param {string} content
      * @param {RtcFrame} frame
-     * @returns {Float32Array}
+     * @returns {SymbolicRepresentationCollection}
      */
-    parseGridLinesInFrame(content, frame) {
+    parseSymbolicRepresentationsInFrame(content, frame) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseGridLinesInFrame(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(frame));
+            wasm.ifcapi_parseSymbolicRepresentationsInFrame(retptr, this.__wbg_ptr, ptr0, len0, frame);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Parse all currently supported LandXML source families from the original
-     * bytes. Terrain-only and alignment-only sources both return an honest
-     * empty sibling collection, allowing the viewer's single load path to
-     * handle either form and mixed documents uniformly.
-     * @param {Uint8Array} data
-     * @returns {LandXmlSourceDocumentJs}
-     */
-    parseLandXmlSourceBytes(data) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseLandXmlSourceBytes(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Parse a source with explicit hostile-input bounds. Passing
-     * `cancelled: true` refuses before entering WASM; in-flight browser
-     * cancellation is performed by terminating the worker that owns this
-     * synchronous operation.
-     * @param {Uint8Array} data
-     * @param {any} options
-     * @returns {LandXmlSourceDocumentJs}
-     */
-    parseLandXmlSourceBytesWithOptions(data, options) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseLandXmlSourceBytesWithOptions(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(options));
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Parse a supported LandXML TIN document from its original bytes.
-     *
-     * The object is an owned serialization of the semantic document. Errors
-     * deliberately use `LandXmlError::Display`, including its stable LXML code.
-     * @param {Uint8Array} data
-     * @returns {LandXmlTinDocumentJs}
-     */
-    parseLandXmlTinBytes(data) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseLandXmlTinBytes(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
+            return SymbolicRepresentationCollection.__wrap(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -1952,30 +1101,16 @@ export class IfcAPI {
      * @returns {SymbolicRepresentationCollection}
      */
     parseSymbolicRepresentations(content) {
-        const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_parseSymbolicRepresentations(this.__wbg_ptr, ptr0, len0);
-        return SymbolicRepresentationCollection.__wrap(ret);
-    }
-    /**
-     * Parse symbolic representations in the exact RTC frame selected by the
-     * browser mesh pre-pass rather than detecting a second frame from the
-     * whole source.
-     * @param {string} content
-     * @param {RtcFrame} frame
-     * @returns {SymbolicRepresentationCollection}
-     */
-    parseSymbolicRepresentationsInFrame(content, frame) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_parseSymbolicRepresentationsInFrame(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(frame));
+            wasm.ifcapi_parseSymbolicRepresentations(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
             return SymbolicRepresentationCollection.__wrap(r0);
         } finally {
@@ -1983,416 +1118,66 @@ export class IfcAPI {
         }
     }
     /**
-     * Create a calibrated image annotation through canonical native geometry.
-     * Input is AnnotationPlaneRequest; output UTF-8 AnnotationPlanePlan JSON.
-     * Does not mutate the IFC snapshot or decode the host-owned image.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    planAnnotationPlane(content, request_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planAnnotationPlane(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v3 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v3;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Plan image/UV edits against an effective IFC snapshot without mutating it.
-     * JSON input uses AppearanceRequest; output is UTF-8 AppearancePlan JSON.
-     * Call from a worker, then validate sourceRevision and allocator before an
-     * atomic host commit. Preview UVs describe an unsplit canonical mesh item.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    planAppearance(content, request_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planAppearance(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v3 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v3;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Create a captured textured surface through canonical native geometry.
-     * Input is CapturedMeshRequest; output UTF-8 CapturedMeshPlan JSON.
-     * Does not mutate the IFC snapshot or decode the host-owned image.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    planCapturedMesh(content, request_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planCapturedMesh(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v3 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v3;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Registered mesh observations over canonical target albedo. Host verifies
-     * original GLB identity against decoded source mesh/image and freezes frames.
-     * Run in an owned cancellable worker. IFPA output adds `transfer` coverage;
-     * `plan` is null when no sample is observed. Never infer accuracy approval.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @param {Uint8Array} rgba
-     * @returns {Uint8Array}
-     */
-    planMeshTransfer(content, request_json, rgba) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray8ToWasm0(rgba, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planMeshTransfer(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v4 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Finite-page composition over original canonical albedo. RGBA is supplied
-     * separately from the bounded JSON request. Result: IFPA magic, little-endian
-     * u32 JSON byte length, metadata JSON, then PNG bytes addressed by metadata.
-     * Run in a cancellable worker; atomically adopt every item asset and IFC edit.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @param {Uint8Array} rgba
-     * @returns {Uint8Array}
-     */
-    planPageAppearance(content, request_json, rgba) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray8ToWasm0(rgba, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planPageAppearance(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v4 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v4;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Plan an opaque polygonal PDF fill page as canonical IfcAnnotation
-     * geometry with a provenance property set. An exact page plans directly; a
-     * page with visible omissions needs the accepted fidelity report digest.
-     * @param {Uint8Array} source
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    planPdfFillAnnotation(source, request_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(source, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planPdfFillAnnotation(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v3 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v3;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Registered RGB point-cloud observations (#4381). `request_json.source`
-     * is `{kind:'points', …}`; `positions` (3n f64, source-frame metres) and
-     * `colors` (3n RGB8) are the payload, `normals` (3n f32, oriented) and
-     * `stations` (n indices into `source.viewpoints`) are empty when absent.
-     * `rgba` carries only the target's existing rasters. Same output as
-     * `planMeshTransfer`; `transfer.source` records the orientation used.
-     * @param {Uint8Array} content
-     * @param {string} request_json
-     * @param {Uint8Array} rgba
-     * @param {Float64Array} positions
-     * @param {Uint8Array} colors
-     * @param {Float32Array} normals
-     * @param {Uint32Array} stations
-     * @returns {Uint8Array}
-     */
-    planPointTransfer(content, request_json, rgba, positions, colors, normals, stations) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(content, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray8ToWasm0(rgba, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArrayF64ToWasm0(positions, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray8ToWasm0(colors, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArrayF32ToWasm0(normals, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArray32ToWasm0(stations, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            wasm.ifcapi_planPointTransfer(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v8 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v8;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Prepare bounded ordered PDF vector graphics states and the page fidelity
-     * report (convertible paths, omissions with extent, exact/raster-only).
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    preparePdfVectorPage(request_json) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_preparePdfVectorPage(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
-            }
-            var v2 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v2;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Evaluate one supported horizontal-alignment source span at an exact
-     * f64 distance. The binding reuses the native validator, so malformed
-     * deserialized records, discontinuities, unresolved references, and
-     * unsupported transition domains are rejected rather than approximated.
-     * @param {Uint8Array} data
-     * @param {string} alignment_source_id
-     * @param {number} distance
-     * @param {number} offset_right
-     * @returns {LandXmlAlignmentProbeJs}
-     */
-    probeLandXmlAlignmentAtDistance(data, alignment_source_id, distance, offset_right) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(alignment_source_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_probeLandXmlAlignmentAtDistance(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, distance, offset_right);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Evaluate a bounded set of physical locations carrying a displayed
-     * station label. A duplicate label is real, never collapsed; an
-     * excessive number is refused rather than allocated synchronously.
-     * @param {Uint8Array} data
-     * @param {string} alignment_source_id
-     * @param {number} station
-     * @param {number} offset_right
-     * @returns {LandXmlAlignmentProbesJs}
-     */
-    probeLandXmlAlignmentAtStation(data, alignment_source_id, station, offset_right) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passStringToWasm0(alignment_source_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            wasm.ifcapi_probeLandXmlAlignmentAtStation(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, station, offset_right);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Process geometry for a subset of pre-scanned entities → flat
-     * MeshCollection. Takes raw bytes + pre-pass data from buildPrePassOnce.
-     * Thin wrapper over [`IfcAPI::produce_batch`]; converts each produced mesh
-     * to MeshDataJs (the IFC Z-up→WebGL Y-up rotation with preserved winding happens
-     * there). Flat indices preserve source order through this proper rotation.
-     * @param {Uint8Array} data
-     * @param {Uint32Array} jobs_flat
-     * @param {number} unit_scale
-     * @param {number} rtc_x
-     * @param {number} rtc_y
-     * @param {number} rtc_z
-     * @param {boolean} needs_shift
-     * @param {Uint32Array} void_keys
-     * @param {Uint32Array} void_counts
-     * @param {Uint32Array} void_values
-     * @param {Uint32Array} style_ids
-     * @param {Uint8Array} style_colors
-     * @param {number | null} [plane_angle_to_radians]
-     * @param {Uint32Array | null} [material_element_ids]
-     * @param {Uint32Array | null} [material_color_counts]
-     * @param {Uint8Array | null} [material_colors_rgba]
-     * @returns {MeshCollection}
-     */
-    processGeometryBatch(data, jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
-        const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
-        const len4 = WASM_VECTOR_LEN;
-        const ptr5 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
-        const len5 = WASM_VECTOR_LEN;
-        const ptr6 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
-        const len6 = WASM_VECTOR_LEN;
-        var ptr7 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
-        var len7 = WASM_VECTOR_LEN;
-        var ptr8 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
-        var len8 = WASM_VECTOR_LEN;
-        var ptr9 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
-        var len9 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_processGeometryBatch(this.__wbg_ptr, ptr0, len0, ptr1, len1, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, !isLikeNone(plane_angle_to_radians), isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians, ptr7, len7, ptr8, len8, ptr9, len9);
-        return MeshCollection.__wrap(ret);
-    }
-    /**
      * Like [`IfcAPI::process_geometry_batch`] but reads the source bytes held by
      * [`IfcAPI::set_source_bytes`] instead of taking `data`. Byte-for-byte
      * identical output — it delegates to the legacy twin with the held slice.
-     * @param {Uint32Array} jobs_flat
+     * @param {Uint32Array | number[]} jobs_flat
      * @param {number} unit_scale
      * @param {number} rtc_x
      * @param {number} rtc_y
      * @param {number} rtc_z
      * @param {boolean} needs_shift
-     * @param {Uint32Array} void_keys
-     * @param {Uint32Array} void_counts
-     * @param {Uint32Array} void_values
-     * @param {Uint32Array} style_ids
-     * @param {Uint8Array} style_colors
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
      * @param {number | null} [plane_angle_to_radians]
-     * @param {Uint32Array | null} [material_element_ids]
-     * @param {Uint32Array | null} [material_color_counts]
-     * @param {Uint8Array | null} [material_colors_rgba]
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
      * @returns {MeshCollection}
      */
     processGeometryBatchFromSource(jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
-        const ptr0 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
-        const len4 = WASM_VECTOR_LEN;
-        const ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
-        const len5 = WASM_VECTOR_LEN;
-        var ptr6 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
-        var len6 = WASM_VECTOR_LEN;
-        var ptr7 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
-        var len7 = WASM_VECTOR_LEN;
-        var ptr8 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
-        var len8 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_processGeometryBatchFromSource(this.__wbg_ptr, ptr0, len0, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians, ptr6, len6, ptr7, len7, ptr8, len8);
+        const val10 = +unit_scale;
+        const val11 = +rtc_x;
+        const val12 = +rtc_y;
+        const val13 = +rtc_z;
+        const val14 = +needs_shift;
+        const val15 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8;
+        try {
+            ptr0 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+            len6 = WASM_VECTOR_LEN;
+            ptr7 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+            len7 = WASM_VECTOR_LEN;
+            ptr8 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+            len8 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 1, 1); }
+            if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+            if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.ifcapi_processGeometryBatchFromSource(this.__wbg_ptr, ptr0, len0, val10, val11, val12, val13, val14, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), val15, ptr6, len6, ptr7, len7, ptr8, len8);
         return MeshCollection.__wrap(ret);
     }
     /**
@@ -2406,53 +1191,209 @@ export class IfcAPI {
      * co-locates identical geometry on one worker, so per-batch collation
      * captures ~all the dedup and no cross-batch merge is needed. Returns empty
      * bytes only when the batch produced zero non-empty meshes.
-     * @param {Uint8Array} data
-     * @param {Uint32Array} jobs_flat
+     * @param {Uint8Array | number[]} data
+     * @param {Uint32Array | number[]} jobs_flat
      * @param {number} unit_scale
      * @param {number} rtc_x
      * @param {number} rtc_y
      * @param {number} rtc_z
      * @param {boolean} needs_shift
-     * @param {Uint32Array} void_keys
-     * @param {Uint32Array} void_counts
-     * @param {Uint32Array} void_values
-     * @param {Uint32Array} style_ids
-     * @param {Uint8Array} style_colors
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
      * @param {number | null} [plane_angle_to_radians]
-     * @param {Uint32Array | null} [material_element_ids]
-     * @param {Uint32Array | null} [material_color_counts]
-     * @param {Uint8Array | null} [material_colors_rgba]
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
      * @returns {Uint8Array}
      */
     processGeometryBatchInstanced(data, jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            var ptr7 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
-            var len7 = WASM_VECTOR_LEN;
-            var ptr8 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
-            var len8 = WASM_VECTOR_LEN;
-            var ptr9 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
-            var len9 = WASM_VECTOR_LEN;
-            wasm.ifcapi_processGeometryBatchInstanced(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, !isLikeNone(plane_angle_to_radians), isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians, ptr7, len7, ptr8, len8, ptr9, len9);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val11 = +unit_scale;
+            const val12 = +rtc_x;
+            const val13 = +rtc_y;
+            const val14 = +rtc_z;
+            const val15 = +needs_shift;
+            const val16 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+                ptr6 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+                len6 = WASM_VECTOR_LEN;
+                ptr7 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+                len7 = WASM_VECTOR_LEN;
+                ptr8 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+                len8 = WASM_VECTOR_LEN;
+                ptr9 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+                len9 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr9) { wasm.__wbindgen_export3(ptr9, len9 * 1, 1); }
+                if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 4, 4); }
+                if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+                if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 1, 1); }
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_processGeometryBatchInstanced(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, val11, val12, val13, val14, val15, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, !isLikeNone(plane_angle_to_radians), val16, ptr7, len7, ptr8, len8, ptr9, len9);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v11 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v11;
+            var v17 = getArrayU8FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 1, 1);
+            return v17;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Like [`IfcAPI::process_geometry_batch_partitioned`] but reads the source
+     * bytes held by [`IfcAPI::set_source_bytes`] instead of taking `data`.
+     * Byte-for-byte identical output — it delegates to the legacy twin.
+     * @param {Uint32Array | number[]} jobs_flat
+     * @param {number} unit_scale
+     * @param {number} rtc_x
+     * @param {number} rtc_y
+     * @param {number} rtc_z
+     * @param {boolean} needs_shift
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
+     * @param {number | null} [plane_angle_to_radians]
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
+     * @returns {PartitionedBatch}
+     */
+    processGeometryBatchPartitionedFromSource(jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
+        const val10 = +unit_scale;
+        const val11 = +rtc_x;
+        const val12 = +rtc_y;
+        const val13 = +rtc_z;
+        const val14 = +needs_shift;
+        const val15 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8;
+        try {
+            ptr0 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+            len6 = WASM_VECTOR_LEN;
+            ptr7 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+            len7 = WASM_VECTOR_LEN;
+            ptr8 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+            len8 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 1, 1); }
+            if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+            if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.ifcapi_processGeometryBatchPartitionedFromSource(this.__wbg_ptr, ptr0, len0, val10, val11, val12, val13, val14, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), val15, ptr6, len6, ptr7, len7, ptr8, len8);
+        return PartitionedBatch.__wrap(ret);
+    }
+    /**
+     * `processGeometryBatchPartitionedFromSource` over the sparse arena.
+     * @param {Uint32Array | number[]} jobs_flat
+     * @param {number} unit_scale
+     * @param {number} rtc_x
+     * @param {number} rtc_y
+     * @param {number} rtc_z
+     * @param {boolean} needs_shift
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
+     * @param {number | null} [plane_angle_to_radians]
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
+     * @returns {PartitionedBatch}
+     */
+    processGeometryBatchPartitionedSparse(jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val10 = +unit_scale;
+            const val11 = +rtc_x;
+            const val12 = +rtc_y;
+            const val13 = +rtc_z;
+            const val14 = +needs_shift;
+            const val15 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8;
+            try {
+                ptr0 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+                ptr6 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+                len6 = WASM_VECTOR_LEN;
+                ptr7 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+                len7 = WASM_VECTOR_LEN;
+                ptr8 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+                len8 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 1, 1); }
+                if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+                if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.ifcapi_processGeometryBatchPartitionedSparse(retptr, this.__wbg_ptr, ptr0, len0, val10, val11, val12, val13, val14, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), val15, ptr6, len6, ptr7, len7, ptr8, len8);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return PartitionedBatch.__wrap(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -2472,113 +1413,228 @@ export class IfcAPI {
      * / lens overlays on instanced geometry) before the worker calls this in
      * place of processGeometryBatch — otherwise those features break for the
      * opaque bulk. See the instanced-only follow-ups.
-     * @param {Uint8Array} data
-     * @param {Uint32Array} jobs_flat
+     * @param {Uint8Array | number[]} data
+     * @param {Uint32Array | number[]} jobs_flat
      * @param {number} unit_scale
      * @param {number} rtc_x
      * @param {number} rtc_y
      * @param {number} rtc_z
      * @param {boolean} needs_shift
-     * @param {Uint32Array} void_keys
-     * @param {Uint32Array} void_counts
-     * @param {Uint32Array} void_values
-     * @param {Uint32Array} style_ids
-     * @param {Uint8Array} style_colors
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
      * @param {number | null} [plane_angle_to_radians]
-     * @param {Uint32Array | null} [material_element_ids]
-     * @param {Uint32Array | null} [material_color_counts]
-     * @param {Uint8Array | null} [material_colors_rgba]
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
      * @returns {PartitionedBatch}
      */
     processGeometryBatchPartitioned(data, jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
-        const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
-        const len4 = WASM_VECTOR_LEN;
-        const ptr5 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
-        const len5 = WASM_VECTOR_LEN;
-        const ptr6 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
-        const len6 = WASM_VECTOR_LEN;
-        var ptr7 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
-        var len7 = WASM_VECTOR_LEN;
-        var ptr8 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
-        var len8 = WASM_VECTOR_LEN;
-        var ptr9 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
-        var len9 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_processGeometryBatchPartitioned(this.__wbg_ptr, ptr0, len0, ptr1, len1, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, !isLikeNone(plane_angle_to_radians), isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians, ptr7, len7, ptr8, len8, ptr9, len9);
+        const val11 = +unit_scale;
+        const val12 = +rtc_x;
+        const val13 = +rtc_y;
+        const val14 = +rtc_z;
+        const val15 = +needs_shift;
+        const val16 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9;
+        try {
+            ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+            len6 = WASM_VECTOR_LEN;
+            ptr7 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+            len7 = WASM_VECTOR_LEN;
+            ptr8 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+            len8 = WASM_VECTOR_LEN;
+            ptr9 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+            len9 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr9) { wasm.__wbindgen_export3(ptr9, len9 * 1, 1); }
+            if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 4, 4); }
+            if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.ifcapi_processGeometryBatchPartitioned(this.__wbg_ptr, ptr0, len0, ptr1, len1, val11, val12, val13, val14, val15, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, !isLikeNone(plane_angle_to_radians), val16, ptr7, len7, ptr8, len8, ptr9, len9);
         return PartitionedBatch.__wrap(ret);
     }
     /**
-     * Like [`IfcAPI::process_geometry_batch_partitioned`] but reads the source
-     * bytes held by [`IfcAPI::set_source_bytes`] instead of taking `data`.
-     * Byte-for-byte identical output — it delegates to the legacy twin.
-     * @param {Uint32Array} jobs_flat
+     * `processGeometryBatchFromSource` over the sparse arena.
+     * @param {Uint32Array | number[]} jobs_flat
      * @param {number} unit_scale
      * @param {number} rtc_x
      * @param {number} rtc_y
      * @param {number} rtc_z
      * @param {boolean} needs_shift
-     * @param {Uint32Array} void_keys
-     * @param {Uint32Array} void_counts
-     * @param {Uint32Array} void_values
-     * @param {Uint32Array} style_ids
-     * @param {Uint8Array} style_colors
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
      * @param {number | null} [plane_angle_to_radians]
-     * @param {Uint32Array | null} [material_element_ids]
-     * @param {Uint32Array | null} [material_color_counts]
-     * @param {Uint8Array | null} [material_colors_rgba]
-     * @returns {PartitionedBatch}
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
+     * @returns {MeshCollection}
      */
-    processGeometryBatchPartitionedFromSource(jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
-        const ptr0 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
-        const len4 = WASM_VECTOR_LEN;
-        const ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
-        const len5 = WASM_VECTOR_LEN;
-        var ptr6 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
-        var len6 = WASM_VECTOR_LEN;
-        var ptr7 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
-        var len7 = WASM_VECTOR_LEN;
-        var ptr8 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
-        var len8 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_processGeometryBatchPartitionedFromSource(this.__wbg_ptr, ptr0, len0, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians, ptr6, len6, ptr7, len7, ptr8, len8);
-        return PartitionedBatch.__wrap(ret);
-    }
-    /**
-     * Fit bounded manual correspondences in source metres -> IFC world Z-up
-     * metres, reporting held-out errors separately. Does not load or move models.
-     * @param {string} request_json
-     * @returns {Uint8Array}
-     */
-    registerScanCorrespondences(request_json) {
+    processGeometryBatchSparse(jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_registerScanCorrespondences(retptr, this.__wbg_ptr, ptr0, len0);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val10 = +unit_scale;
+            const val11 = +rtc_x;
+            const val12 = +rtc_y;
+            const val13 = +rtc_z;
+            const val14 = +needs_shift;
+            const val15 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8;
+            try {
+                ptr0 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+                ptr5 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+                len5 = WASM_VECTOR_LEN;
+                ptr6 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+                len6 = WASM_VECTOR_LEN;
+                ptr7 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+                len7 = WASM_VECTOR_LEN;
+                ptr8 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+                len8 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 1, 1); }
+                if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+                if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 4, 4); }
+                if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 1, 1); }
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.ifcapi_processGeometryBatchSparse(retptr, this.__wbg_ptr, ptr0, len0, val10, val11, val12, val13, val14, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, !isLikeNone(plane_angle_to_radians), val15, ptr6, len6, ptr7, len7, ptr8, len8);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
-            if (r3) {
-                throw takeObject(r2);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
             }
-            var v2 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v2;
+            return MeshCollection.__wrap(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Process geometry for a subset of pre-scanned entities → flat
+     * MeshCollection. Takes raw bytes + pre-pass data from buildPrePassOnce.
+     * Thin wrapper over [`IfcAPI::produce_batch`]; converts each produced mesh
+     * to MeshDataJs (the IFC Z-up→WebGL Y-up rotation with preserved winding happens
+     * there). Flat indices preserve source order through this proper rotation.
+     * @param {Uint8Array | number[]} data
+     * @param {Uint32Array | number[]} jobs_flat
+     * @param {number} unit_scale
+     * @param {number} rtc_x
+     * @param {number} rtc_y
+     * @param {number} rtc_z
+     * @param {boolean} needs_shift
+     * @param {Uint32Array | number[]} void_keys
+     * @param {Uint32Array | number[]} void_counts
+     * @param {Uint32Array | number[]} void_values
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Uint8Array | number[]} style_colors
+     * @param {number | null} [plane_angle_to_radians]
+     * @param {Uint32Array | number[] | null} [material_element_ids]
+     * @param {Uint32Array | number[] | null} [material_color_counts]
+     * @param {Uint8Array | number[] | null} [material_colors_rgba]
+     * @returns {MeshCollection}
+     */
+    processGeometryBatch(data, jobs_flat, unit_scale, rtc_x, rtc_y, rtc_z, needs_shift, void_keys, void_counts, void_values, style_ids, style_colors, plane_angle_to_radians, material_element_ids, material_color_counts, material_colors_rgba) {
+        const val11 = +unit_scale;
+        const val12 = +rtc_x;
+        const val13 = +rtc_y;
+        const val14 = +rtc_z;
+        const val15 = +needs_shift;
+        const val16 = +(isLikeNone(plane_angle_to_radians) ? 0 : plane_angle_to_radians);
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9;
+        try {
+            ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(jobs_flat, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(void_keys, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArray32ToWasm0(void_counts, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArray32ToWasm0(void_values, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = passArray8ToWasm0(style_colors, wasm.__wbindgen_export);
+            len6 = WASM_VECTOR_LEN;
+            ptr7 = isLikeNone(material_element_ids) ? 0 : passArray32ToWasm0(material_element_ids, wasm.__wbindgen_export);
+            len7 = WASM_VECTOR_LEN;
+            ptr8 = isLikeNone(material_color_counts) ? 0 : passArray32ToWasm0(material_color_counts, wasm.__wbindgen_export);
+            len8 = WASM_VECTOR_LEN;
+            ptr9 = isLikeNone(material_colors_rgba) ? 0 : passArray8ToWasm0(material_colors_rgba, wasm.__wbindgen_export);
+            len9 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr9) { wasm.__wbindgen_export3(ptr9, len9 * 1, 1); }
+            if (ptr8) { wasm.__wbindgen_export3(ptr8, len8 * 4, 4); }
+            if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.ifcapi_processGeometryBatch(this.__wbg_ptr, ptr0, len0, ptr1, len1, val11, val12, val13, val14, val15, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, !isLikeNone(plane_angle_to_radians), val16, ptr7, len7, ptr8, len8, ptr9, len9);
+        return MeshCollection.__wrap(ret);
+    }
+    /**
+     * Resolve styled-item spans against the installed source and entity index.
+     * @param {Uint32Array | number[]} spans
+     * @returns {any}
+     */
+    resolveStyledItemsShardFromSource(spans) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passArray32ToWasm0(spans, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.ifcapi_resolveStyledItemsShardFromSource(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -2587,60 +1643,69 @@ export class IfcAPI {
      * Sharded pre-pass: resolve ONE contiguous (file-ordered) slice of the
      * styled-item span list on this worker, against the entity index installed
      * by `setEntityIndex`. Returns raw resolved maps as flat columns:
-     * `{ orphanIds, orphanColors (f32 rgba per id), geomIds, geomColors }`.
+     * `{ orphanIds, orphanColors (f32 rgba per id), geomIds, geomColors,
+     * geomFinishes }`, where `geomFinishes` is the #5582 `[metallic,
+     * roughness]` pair per `geomIds` entry (NaN when unauthored), from
+     * `resolve_geometry_finishes` over this slice.
      * The host merges shard results IN SHARD ORDER with first-wins per
      * geometry id, reproducing the serial resolver's file-order precedence,
      * then hands the merged columns to `finalizePrepassStyles`.
      * `spans` is `[id, start, len]` triples.
-     * @param {Uint8Array} data
-     * @param {Uint32Array} spans
+     * @param {Uint8Array | number[]} data
+     * @param {Uint32Array | number[]} spans
      * @returns {any}
      */
     resolveStyledItemsShard(data, spans) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(spans, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(spans, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
             wasm.ifcapi_resolveStyledItemsShard(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return takeObject(r0);
+            return takeFromExternrefTable0(r0);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
     /**
-     * Resolve styled-item spans against the installed source and entity index.
-     * @param {Uint32Array} spans
+     * Fast entity scanning from raw bytes (avoids TextDecoder.decode on JS side).
+     * Accepts Uint8Array directly — saves ~2-5s for 487MB files by skipping
+     * JS string creation and UTF-16→UTF-8 conversion.
+     *
+     * Carries the same `oversizedIdCount` / `malformedRecordCount` array
+     * properties as `scanEntitiesFast` (#7393).
+     * @param {Uint8Array | number[]} data
      * @returns {any}
      */
-    resolveStyledItemsShardFromSource(spans) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray32ToWasm0(spans, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.ifcapi_resolveStyledItemsShardFromSource(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
+    scanEntitiesFastBytes(data) {
+        const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.ifcapi_scanEntitiesFastBytes(this.__wbg_ptr, ptr0, len0);
+        return ret;
     }
     /**
      * Fast entity scanning using SIMD-accelerated Rust scanner
      * Returns array of entity references for data model parsing
      * Much faster than TypeScript byte-by-byte scanning (5-10x speedup)
+     *
+     * The returned array also carries two own properties describing what the
+     * scan refused (#7393): `oversizedIdCount` (records skipped because their
+     * express id does not fit u32, #3395) and `malformedRecordCount` (0 or 1:
+     * whether a record was dropped for having no terminating `;`, #3695).
      * @param {string} content
      * @returns {any}
      */
@@ -2648,20 +1713,17 @@ export class IfcAPI {
         const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.ifcapi_scanEntitiesFast(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
+        return ret;
     }
     /**
-     * Fast entity scanning from raw bytes (avoids TextDecoder.decode on JS side).
-     * Accepts Uint8Array directly — saves ~2-5s for 487MB files by skipping
-     * JS string creation and UTF-16→UTF-8 conversion.
-     * @param {Uint8Array} data
+     * Scan a shard of the source installed by `setSourceBytes`.
+     * @param {number} start
+     * @param {number} end
      * @returns {any}
      */
-    scanEntitiesFastBytes(data) {
-        const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_scanEntitiesFastBytes(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
+    scanEntityIndexShardFromSource(start, end) {
+        const ret = wasm.ifcapi_scanEntityIndexShardFromSource(this.__wbg_ptr, start, end);
+        return ret;
     }
     /**
      * SPIKE (sharded pre-pass): scan the entity index over a single byte range.
@@ -2679,12 +1741,19 @@ export class IfcAPI {
      * (`rust/processing/tests/issue_2053_shard_scan_parity.rs`), not by
      * delegation — edit one without the other and that test catches the drift.
      *
-     * Byte offsets returned are GLOBAL (relative to file start), so shards
-     * concatenate without rewriting. Returns a plain object:
+     * Byte offsets returned are GLOBAL (relative to file start), so the
+     * `ids`/`starts`/`lengths`/`classes` columns concatenate without
+     * rewriting; `typeIndices` index a per-shard `typeStrings` table, so a
+     * stitch remaps them. Returns a plain object:
      *   `{ ids: Uint32Array, starts: Uint32Array, lengths: Uint32Array,
      *      classes: Uint8Array, handoff: number,
-     *      oversizedIdStarts: Uint32Array }`
-     * where `classes` is the parallel per-record prepass class byte
+     *      oversizedIdStarts: Uint32Array, malformedStarts: Uint32Array,
+     *      typeIndices?: Uint16Array, typeStrings?: string[] }`
+     * where `typeIndices` / `typeStrings` carry scan-time interned STEP type
+     * names, present only when `with_types` is `true` (the out-of-core sparse
+     * pre-pass needs them; the whole-file sharded load does not pay for them)
+     * and omitted if a shard exceeds 65,536 distinct keywords, `classes`
+     * is the parallel per-record prepass class byte
      * (`PREPASS_CLASS_*`: named code in the low bits plus the geometry-job /
      * type-candidate flags) the host filters on to rebuild pre-pass span
      * lists, and `handoff` is the global start of the first entity at/after
@@ -2700,26 +1769,19 @@ export class IfcAPI {
      * retained boundary it computed for this shard and reports once, which is
      * what makes the number attributable to a record the stitch retained
      * (#3430).
-     * @param {Uint8Array} data
+     * @param {Uint8Array | number[]} data
      * @param {number} range_start
      * @param {number} range_end
+     * @param {boolean | null} [with_types]
      * @returns {any}
      */
-    scanEntityIndexShard(data, range_start, range_end) {
+    scanEntityIndexShard(data, range_start, range_end, with_types) {
+        const val2 = +range_start;
+        const val3 = +range_end;
         const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.ifcapi_scanEntityIndexShard(this.__wbg_ptr, ptr0, len0, range_start, range_end);
-        return takeObject(ret);
-    }
-    /**
-     * Scan a shard of the source installed by `setSourceBytes`.
-     * @param {number} start
-     * @param {number} end
-     * @returns {any}
-     */
-    scanEntityIndexShardFromSource(start, end) {
-        const ret = wasm.ifcapi_scanEntityIndexShardFromSource(this.__wbg_ptr, start, end);
-        return takeObject(ret);
+        const ret = wasm.ifcapi_scanEntityIndexShard(this.__wbg_ptr, ptr0, len0, val2, val3, isLikeNone(with_types) ? 0xFFFFFF : with_types ? 1 : 0);
+        return ret;
     }
     /**
      * Fast geometry-only entity scanning
@@ -2733,7 +1795,7 @@ export class IfcAPI {
         const ptr0 = passStringToWasm0(content, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.ifcapi_scanGeometryEntitiesFast(this.__wbg_ptr, ptr0, len0);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Enable or disable per-entity geometry fingerprinting in
@@ -2750,6 +1812,17 @@ export class IfcAPI {
      */
     setComputeGeometryHashes(tolerance) {
         wasm.ifcapi_setComputeGeometryHashes(this.__wbg_ptr, !isLikeNone(tolerance), isLikeNone(tolerance) ? 0 : tolerance);
+    }
+    /**
+     * Ask the serial streaming pre-pass to also emit
+     * `{ type: "sparse-facts", preamble, inverseTargets, inverseReferrers }`
+     * right after its `entity-index` event. The event carries `unsupported`
+     * (a reason) instead when the file cannot be meshed from a sparse arena:
+     * the host then keeps its workers on the whole-file path.
+     * @param {boolean} on
+     */
+    setEmitSparseFacts(on) {
+        wasm.ifcapi_setEmitSparseFacts(this.__wbg_ptr, on);
     }
     /**
      * Populate `cached_entity_index` from pre-extracted column arrays.
@@ -2779,35 +1852,100 @@ export class IfcAPI {
      * content-scoped caches and pipeline diagnostics are dropped before the
      * error is raised, and a rejected or empty index leaves no index, so the
      * next batch scans the bytes it is given.
-     * @param {Uint32Array} ids
-     * @param {Uint32Array} starts
-     * @param {Uint32Array} lengths
+     * @param {Uint32Array | number[]} ids
+     * @param {Uint32Array | number[]} starts
+     * @param {Uint32Array | number[]} lengths
      */
     setEntityIndex(ids, starts, lengths) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(starts, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArray32ToWasm0(lengths, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(starts, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(lengths, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
             wasm.ifcapi_setEntityIndex(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             if (r1) {
-                throw takeObject(r0);
+                throw takeFromExternrefTable0(r0);
             }
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
     /**
+     * Arm the global instance plan for this load. `source_ids` and `counts`
+     * are the pre-pass columns' `mappedInstancePlan` and
+     * `mappedInstanceCounts` (model-wide `IfcMappedItem` count per source);
+     * only sources at or above the instancing gate are kept. Mismatched
+     * lengths disarm the plan, which leaves the per-batch decision in charge.
+     * Installed after `setEntityIndex`, which clears it on a content swap.
+     * Arming starts the plan over, key plan included: call `addGlobalKeyPlan` after it.
+     * @param {Uint32Array | number[]} source_ids
+     * @param {Uint32Array | number[]} counts
+     */
+    setGlobalInstancePlan(source_ids, counts) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(source_ids, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(counts, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.ifcapi_setGlobalInstancePlan(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+    /**
+     * Plan content keys in the streaming pre-pass of THIS instance: emit a
+     * `global-key-plan` event before the first dispatch (the first wave's
+     * counts), each job's `planIndex` with its chunk, and a closing
+     * `global-key-plan-complete` event with the final counts. The jobs are hashed
+     * in doubling stages, so the first wave dispatches before the rest is
+     * hashed. A model with more than 200,000 occurrence jobs is not planned:
+     * its jobs are emitted as with key planning off, and its `prepass-columns`
+     * event carries `globalPlanSkipped: "job-cap"`. Off by default; off leaves
+     * the pre-pass events unchanged.
+     * @param {boolean} on
+     */
+    setGlobalKeyPlanning(on) {
+        wasm.ifcapi_setGlobalKeyPlanning(this.__wbg_ptr, on);
+    }
+    /**
+     * Select GPU tessellation classes by IFGP v1 kind bit. An element with any
+     * excluded solid stays on the normal CPU load path in its entirety.
+     * @param {number} mask
+     */
+    setGpuParametricClassMask(mask) {
+        wasm.ifcapi_setGpuParametricClassMask(this.__wbg_ptr, mask);
+    }
+    /**
+     * Enable or disable opt-in `IFGP` binary GPU parametric descriptor emission
+     * for standalone extrusions and sweeps (`IfcExtrudedAreaSolid`,
+     * `IfcSweptDiskSolid`, `IfcRevolvedAreaSolid`, `IfcSurfaceCurveSweptAreaSolid`).
+     * Default is `false` (CPU meshing byte-identical to prior releases).
+     * @param {boolean} enabled
+     */
+    setGpuParametricEnabled(enabled) {
+        wasm.ifcapi_setGpuParametricEnabled(this.__wbg_ptr, enabled);
+    }
+    /**
      * Install the pre-computed set of type ids that an `IfcRelDefinesByType`
      * instantiates (#957 follow-up), so the worker's first type-product batch
-     * skips the per-worker [`Self::get_or_build_instantiated_type_ids`]
-     * full-file walk. Same injection contract as [`Self::set_referenced_repmaps`].
-     * @param {Uint32Array} ids
+     * skips the full-file walk once both precomputed sets are installed. Same injection contract as [`Self::set_referenced_repmaps`].
+     * @param {Uint32Array | number[]} ids
      */
     setInstantiatedTypeIds(ids) {
         const ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
@@ -2818,7 +1956,7 @@ export class IfcAPI {
      * Install the pre-computed #1623 Phase 3 don't-bake plan: the flat list of
      * `IfcRepresentationMap` ids that an `IfcMappedItem` instantiates >= 2 times.
      * The streaming pre-pass tallies it in the SAME scan that builds the referenced-
-     * repmap set (`styling::build_mapped_instance_plan_from_spans`) and ships the id
+     * repmap set and ships the id
      * list here. The batch path arms its router with it (batch-local template mode),
      * so a repeated single-solid mapped source materializes ONCE per batch and the
      * rest ride as instances in the IFNS shard.
@@ -2828,7 +1966,7 @@ export class IfcAPI {
      * the batch path materializing every occurrence (byte-identical). Each id is
      * stored as `(2, id)` — the batch-local router only needs the eligibility set
      * (count >= 2); the min-id template slot is unused in batch-local mode.
-     * @param {Uint32Array} source_ids
+     * @param {Uint32Array | number[]} source_ids
      */
     setMappedInstancePlan(source_ids) {
         const ptr0 = passArray32ToWasm0(source_ids, wasm.__wbindgen_export);
@@ -2848,29 +1986,41 @@ export class IfcAPI {
      *
      * Same injection contract as [`Self::set_referenced_repmaps`]: installed
      * after `setEntityIndex`, and a no-op absence leaves the lazy build intact.
-     * @param {Uint32Array} element_ids
-     * @param {Uint32Array} axis
-     * @param {Uint32Array} layer_counts
-     * @param {Float64Array} direction_sense
-     * @param {Float64Array} offset
-     * @param {Uint32Array} layer_material_ids
-     * @param {Float64Array} layer_thicknesses
+     * @param {Uint32Array | number[]} element_ids
+     * @param {Uint32Array | number[]} axis
+     * @param {Uint32Array | number[]} layer_counts
+     * @param {Float64Array | number[]} direction_sense
+     * @param {Float64Array | number[]} offset
+     * @param {Uint32Array | number[]} layer_material_ids
+     * @param {Float64Array | number[]} layer_thicknesses
      */
     setMaterialLayerIndex(element_ids, axis, layer_counts, direction_sense, offset, layer_material_ids, layer_thicknesses) {
-        const ptr0 = passArray32ToWasm0(element_ids, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(axis, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        const ptr2 = passArray32ToWasm0(layer_counts, wasm.__wbindgen_export);
-        const len2 = WASM_VECTOR_LEN;
-        const ptr3 = passArrayF64ToWasm0(direction_sense, wasm.__wbindgen_export);
-        const len3 = WASM_VECTOR_LEN;
-        const ptr4 = passArrayF64ToWasm0(offset, wasm.__wbindgen_export);
-        const len4 = WASM_VECTOR_LEN;
-        const ptr5 = passArray32ToWasm0(layer_material_ids, wasm.__wbindgen_export);
-        const len5 = WASM_VECTOR_LEN;
-        const ptr6 = passArrayF64ToWasm0(layer_thicknesses, wasm.__wbindgen_export);
-        const len6 = WASM_VECTOR_LEN;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6;
+        try {
+            ptr0 = passArray32ToWasm0(element_ids, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(axis, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(layer_counts, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF64ToWasm0(direction_sense, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArrayF64ToWasm0(offset, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArray32ToWasm0(layer_material_ids, wasm.__wbindgen_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = passArrayF64ToWasm0(layer_thicknesses, wasm.__wbindgen_export);
+            len6 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 8, 8); }
+            if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 8, 8); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 8, 8); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
         wasm.ifcapi_setMaterialLayerIndex(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6);
     }
     /**
@@ -2891,6 +2041,30 @@ export class IfcAPI {
         wasm.ifcapi_setMergeLayers(this.__wbg_ptr, enabled);
     }
     /**
+     * Sharded pre-pass (#5582): stash the shard-merged geometry finishes —
+     * the `geomFinishes` columns `resolveStyledItemsShard` returns, merged
+     * first-wins like `geomColors` — for the next `finalizePrepassStyles` /
+     * `finalizePrepassStylesFromSource` call on this instance, which consumes
+     * them and emits the aligned `styleFinishes`. Without this call that
+     * finalize emits NaN finishes, as it always emitted colours only.
+     * @param {Uint32Array | number[]} geom_ids
+     * @param {Float32Array | number[]} geom_finishes
+     */
+    setPrepassGeometryFinishes(geom_ids, geom_finishes) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(geom_ids, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(geom_finishes, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.ifcapi_setPrepassGeometryFinishes(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+    /**
      * Enable or disable the PARAMETRIC rectangular-opening fast path (the
      * placement-frame, ground-truth-exact analytic cut) for `processGeometryBatch`.
      *
@@ -2909,17 +2083,15 @@ export class IfcAPI {
     /**
      * Install the pre-computed set of `IfcRepresentationMap` ids referenced by
      * an `IfcMappedItem` (issue #957), so the worker's first type-product batch
-     * SKIPS the per-worker [`Self::get_or_build_referenced_repmaps`] full-file
-     * walk. The streaming pre-pass built the same set once from the
-     * `IfcMappedItem` spans it already scanned (see
-     * `styling::build_referenced_representation_maps_from_spans`) and ships the
+     * skips the full-file walk once [`Self::set_instantiated_type_ids`] is also installed. The streaming pre-pass built
+     * the same set once from its `IfcMappedItem` spans and ships the
      * id list here — bit-identical to what each worker would compute, since a
      * set's membership is order-invariant and consumers only call `.contains`.
      *
      * Installed AFTER `setEntityIndex` (which clears this cache on content
      * swap), so the injected value survives. When this setter is never called
      * (native path, non-streaming callers), the lazy build path is unchanged.
-     * @param {Uint32Array} ids
+     * @param {Uint32Array | number[]} ids
      */
     setReferencedRepmaps(ids) {
         const ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
@@ -2941,6 +2113,14 @@ export class IfcAPI {
         wasm.ifcapi_setSkipSmallCuts(this.__wbg_ptr, on);
     }
     /**
+     * Generate gross hosts by skipping IfcRelVoidsElement subtraction only.
+     * Defaults to false. Set before processing; existing meshes are unchanged.
+     * @param {boolean} on
+     */
+    setSkipVoids(on) {
+        wasm.ifcapi_setSkipVoids(this.__wbg_ptr, on);
+    }
+    /**
      * Store the whole IFC source file ONCE per load so the `*FromSource` batch
      * variants can read it from the wasm heap instead of re-copying it per call.
      *
@@ -2954,12 +2134,43 @@ export class IfcAPI {
      *
      * Taking `Vec<u8>` (by value) means wasm-bindgen hands us ownership of the
      * single JS→wasm copy directly; we wrap it in `Arc` with no second copy.
-     * @param {Uint8Array} data
+     * @param {Uint8Array | number[]} data
      */
     setSourceBytes(data) {
         const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.ifcapi_setSourceBytes(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * Install the prepass's authored metallic/roughness per style (#5582):
+     * `styleFinishes` carries two floats per `styleIds` entry,
+     * `[metallic, roughness]`, NaN for an unauthored field — the
+     * `styleFinishes` array every prepass result carries beside `styleColors`.
+     * Call it with the same `styleIds` later passed to `processGeometryBatch*`;
+     * finishes set for a different style wire are ignored. Empty arrays clear
+     * them. Malformed lengths never throw: a style without a complete pair
+     * simply gets no finish.
+     *
+     * The batch stamps each returned `MeshDataJs` (`metallic` / `roughness`)
+     * from these, taking each mesh's finish from the style its colour came
+     * from (#5984). Occurrences that ride the instanced (IFNS) shard carry
+     * theirs in the shard's per-instance finish field (v3).
+     * @param {Uint32Array | number[]} style_ids
+     * @param {Float32Array | number[]} style_finishes
+     */
+    setStyleFinishes(style_ids, style_finishes) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(style_ids, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(style_finishes, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.ifcapi_setStyleFinishes(this.__wbg_ptr, ptr0, len0, ptr1, len1);
     }
     /**
      * Select the tessellation detail level applied by every subsequent
@@ -2979,83 +2190,241 @@ export class IfcAPI {
      */
     setTessellationQuality(level) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             var ptr0 = isLikeNone(level) ? 0 : passStringToWasm0(level, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             var len0 = WASM_VECTOR_LEN;
             wasm.ifcapi_setTessellationQuality(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             if (r1) {
-                throw takeObject(r0);
+                throw takeFromExternrefTable0(r0);
             }
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
     /**
-     * Simplify already-produced element meshes at per-element demesher
-     * levels (1-4 = cavity removal + clustering at 0.5/0.25/0.10/0.03
-     * triangle ratio, 5 = bounding box).
-     *
-     * One RECORD per input `MeshData` entry (an element may span several
-     * records — per-material submeshes; pass all of them, grouped or not).
-     * Per record `i`: `vertexCounts[i]` vertices from `positions` (and
-     * `normals` when non-empty), `indexCounts[i]` indices from `indices`
-     * (per-record local), `origins[i*3..]`, `localToWorld[i*16..]` valid
-     * only when `localToWorldPresent[i] != 0`, level `levels[i]` (records
-     * of one element must agree). Arrays are the boundary Y-up convention
-     * when `yUp` is true (the browser/SDK case).
-     *
-     * `rtcX/Y/Z` = `coordinateInfo.originShift` (IFC Z-up metres);
-     * `unitScale` = metres per project length unit.
-     * @param {Uint32Array} express_ids
-     * @param {Uint8Array} levels
-     * @param {Float32Array} positions
-     * @param {Float32Array} normals
-     * @param {Uint32Array} indices
-     * @param {Uint32Array} vertex_counts
-     * @param {Uint32Array} index_counts
-     * @param {Float64Array} origins
-     * @param {Float64Array} local_to_world
-     * @param {Uint8Array} local_to_world_present
-     * @param {number} rtc_x
-     * @param {number} rtc_y
-     * @param {number} rtc_z
-     * @param {number} unit_scale
-     * @param {boolean} y_up
-     * @returns {SimplifiedMeshes}
+     * Start an out-of-core session from the pre-pass preamble. Replaces any
+     * previous content, like `setEntityIndex`. `reserve_bytes` sizes the
+     * arena once (the host's budget plus headroom), so it never reallocates
+     * below that; 0 lets it grow on demand.
+     * @param {Uint8Array | number[]} preamble
+     * @param {number} reserve_bytes
      */
-    simplifyMeshes(express_ids, levels, positions, normals, indices, vertex_counts, index_counts, origins, local_to_world, local_to_world_present, rtc_x, rtc_y, rtc_z, unit_scale, y_up) {
+    sparseBegin(preamble, reserve_bytes) {
+        const val2 = +reserve_bytes;
+        const ptr0 = passArray8ToWasm0(preamble, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.ifcapi_sparseBegin(this.__wbg_ptr, ptr0, len0, val2);
+    }
+    /**
+     * Complete per-tile cleanup for unbounded tile meshers: drops ALL derived
+     * content slots and diagnostics while keeping only the sparse arena preamble.
+     */
+    sparseEndTile() {
+        wasm.ifcapi_sparseEndTile(this.__wbg_ptr);
+    }
+    /**
+     * End the session and free the arena.
+     */
+    sparseEnd() {
+        wasm.ifcapi_sparseEnd(this.__wbg_ptr);
+    }
+    /**
+     * Ids reachable from `ids` within `max_depth` hops (`0xFFFFFFFF` for the
+     * full closure) that are not installed yet, ascending.
+     * @param {Uint32Array | number[]} ids
+     * @param {number} max_depth
+     * @returns {Uint32Array}
+     */
+    sparseExpand(ids, max_depth) {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray32ToWasm0(express_ids, wasm.__wbindgen_export);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +max_depth;
+            const ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
             const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray8ToWasm0(levels, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArrayF32ToWasm0(positions, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            const ptr3 = passArrayF32ToWasm0(normals, wasm.__wbindgen_export);
-            const len3 = WASM_VECTOR_LEN;
-            const ptr4 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
-            const len4 = WASM_VECTOR_LEN;
-            const ptr5 = passArray32ToWasm0(vertex_counts, wasm.__wbindgen_export);
-            const len5 = WASM_VECTOR_LEN;
-            const ptr6 = passArray32ToWasm0(index_counts, wasm.__wbindgen_export);
-            const len6 = WASM_VECTOR_LEN;
-            const ptr7 = passArrayF64ToWasm0(origins, wasm.__wbindgen_export);
-            const len7 = WASM_VECTOR_LEN;
-            const ptr8 = passArrayF64ToWasm0(local_to_world, wasm.__wbindgen_export);
-            const len8 = WASM_VECTOR_LEN;
-            const ptr9 = passArray8ToWasm0(local_to_world_present, wasm.__wbindgen_export);
-            const len9 = WASM_VECTOR_LEN;
-            wasm.ifcapi_simplifyMeshes(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, rtc_x, rtc_y, rtc_z, unit_scale, y_up);
+            wasm.ifcapi_sparseExpand(retptr, this.__wbg_ptr, ptr0, len0, val2);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v3 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v3;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Install matching records from a complete STEP slice (at most 4 MiB).
+     * Pass the absolute byte offset of chunk[0] as low and high u32 words.
+     * Both ends must be record boundaries. A cut or oversized slice throws
+     * before installation. Returns the number of new records, excluding duplicates.
+     * @param {Uint8Array | number[]} chunk
+     * @param {Uint32Array | number[]} wanted_ids
+     * @param {number} offset_lo
+     * @param {number} offset_hi
+     * @returns {number}
+     */
+    sparseInstallFiltered(chunk, wanted_ids, offset_lo, offset_hi) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val3 = +offset_lo;
+            const val4 = +offset_hi;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(chunk, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(wanted_ids, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.ifcapi_sparseInstallFiltered(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, val4);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
             if (r2) {
-                throw takeObject(r1);
+                throw takeFromExternrefTable0(r1);
             }
-            return SimplifiedMeshes.__wrap(r0);
+            return r0 >>> 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Install records from one contiguous read. `spans` is flat
+     * `[id, offset, length]` triples into `chunk`.
+     * @param {Uint32Array | number[]} spans
+     * @param {Uint8Array | number[]} chunk
+     */
+    sparseInstall(spans, chunk) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(spans, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(chunk, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.ifcapi_sparseInstall(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+    /**
+     * Forget results derived while a dependency was missing, before the batch
+     * that reported the miss runs again.
+     */
+    sparseInvalidateDerived() {
+        wasm.ifcapi_sparseInvalidateDerived(this.__wbg_ptr);
+    }
+    /**
+     * Ids the file does not hold, so the walk stops asking for them.
+     * @param {Uint32Array | number[]} ids
+     */
+    sparseMarkAbsent(ids) {
+        const ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.ifcapi_sparseMarkAbsent(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * Unified sparse-arena pre-pass dispatcher (packed length-prefixed `u32`
+     * slices + `f64` scalars) to keep JS/WASM FFI glue minimal:
+     * - `stage = 0`: expand STEP attribute refs (`[ids, attrIndices]`) -> `Uint32Array`
+     * - `stage = 1`: meta & sparse facts (`[header(7), rtcCandidates, closureRoots, recordRoots, colourMaps, textureMaps]`)
+     * - `stage = 2`: styles & columns (`[flags(1), styled, colourMaps, matDefs, relMats, voids, fills, aggs, defByType, mappedItems]`, `[planeAngle]`)
+     * - `stage = 3`: orphan type jobs (`[typeCandidates, refRepmaps, instantiatedTypes]`, `[unitScale, planeAngle]`)
+     * @param {number} stage
+     * @param {Uint32Array | number[]} packed_u32
+     * @param {Float64Array | number[]} scalars_f64
+     * @returns {any}
+     */
+    sparsePrepass(stage, packed_u32, scalars_f64) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val3 = +stage;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray32ToWasm0(packed_u32, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArrayF64ToWasm0(scalars_f64, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 8, 8); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.ifcapi_sparsePrepass(retptr, this.__wbg_ptr, val3, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return takeFromExternrefTable0(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Drop every installed record but the preamble (the host's byte budget).
+     * Mesh caches survive: they are keyed by entity id, not by arena offset.
+     */
+    sparseReset() {
+        wasm.ifcapi_sparseReset(this.__wbg_ptr);
+    }
+    /**
+     * Declare records that reference a target and must travel with it
+     * (indexed colour and texture maps): `referrers[i]` references `targets[i]`.
+     * @param {Uint32Array | number[]} targets
+     * @param {Uint32Array | number[]} referrers
+     */
+    sparseSetInverseEdges(targets, referrers) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(targets, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(referrers, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.ifcapi_sparseSetInverseEdges(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+    /**
+     * `[arenaBytes, baseBytes, records, installedBytesTotal,
+     * installedRecordsTotal, resets]`.
+     * @returns {Float64Array}
+     */
+    sparseStats() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.ifcapi_sparseStats(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Ids a batch looked up and did not find since the last call.
+     * @returns {Uint32Array}
+     */
+    sparseTakeMisses() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.ifcapi_sparseTakeMisses(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
@@ -3068,7 +2437,7 @@ export class IfcAPI {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.ifcapi_version(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -3077,149 +2446,11 @@ export class IfcAPI {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
 }
 if (Symbol.dispose) IfcAPI.prototype[Symbol.dispose] = IfcAPI.prototype.free;
-
-export class LandXmlTinStreamSession {
-    static __wrap(ptr) {
-        const obj = Object.create(LandXmlTinStreamSession.prototype);
-        obj.__wbg_ptr = ptr;
-        LandXmlTinStreamSessionFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        LandXmlTinStreamSessionFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_landxmltinstreamsession_free(ptr, 0);
-    }
-    abort() {
-        wasm.landxmltinstreamsession_abort(this.__wbg_ptr);
-    }
-    /**
-     * @param {Uint8Array} data
-     */
-    advanceChunk(data) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.landxmltinstreamsession_advanceChunk(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            if (r1) {
-                throw takeObject(r0);
-            }
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Drain only after the renderer has credited this many transport bytes.
-     * @param {number} max_bytes
-     * @returns {any}
-     */
-    drain(max_bytes) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.landxmltinstreamsession_drain(retptr, this.__wbg_ptr, max_bytes);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {any}
-     */
-    finish() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.landxmltinstreamsession_finish(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Start the resumable metadata cursor. Consumers must continue draining
-     * until [`Self::output_pending`] is false, then abort/free the session.
-     */
-    finishCursor() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.landxmltinstreamsession_finishCursor(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            if (r1) {
-                throw takeObject(r0);
-            }
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {any}
-     */
-    header() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.landxmltinstreamsession_header(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Whether the host must grant more credited output drain capacity.
-     * @returns {boolean}
-     */
-    outputPending() {
-        const ret = wasm.landxmltinstreamsession_outputPending(this.__wbg_ptr);
-        return ret !== 0;
-    }
-    /**
-     * Exact serialized transport bytes currently retained by the Rust queue.
-     * @returns {number}
-     */
-    queuedBytes() {
-        const ret = wasm.landxmltinstreamsession_queuedBytes(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-    /**
-     * Complete credited transport records currently retained by the Rust queue.
-     * @returns {number}
-     */
-    queuedEvents() {
-        const ret = wasm.landxmltinstreamsession_queuedEvents(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-}
-if (Symbol.dispose) LandXmlTinStreamSession.prototype[Symbol.dispose] = LandXmlTinStreamSession.prototype.free;
 
 /**
  * Collection of mesh data for returning multiple meshes
@@ -3248,7 +2479,7 @@ export class MeshCollection {
      */
     get buildingRotation() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshcollection_buildingRotation(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r2 = getDataViewMemory0().getFloat64(retptr + 8 * 1, true);
@@ -3266,7 +2497,23 @@ export class MeshCollection {
      */
     get diagnostics() {
         const ret = wasm.meshcollection_diagnostics(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
+    }
+    /**
+     * Encode every eligible mesh into compact GPU records (see the module
+     * docs) and empty its vertex arrays. `cell_size` is the spatial cell size
+     * in metres at the base level (step 2^-10 m), snapped to that lattice;
+     * it must lie in [2^-9, 32] m so a window (65,535 steps) holds any mesh
+     * that starts in its cell and is narrower than the cell. Outside that
+     * range, or for a `format` other than [`RECORD_FORMAT`], nothing is encoded
+     * and the collection is left as it was.
+     * @param {number} cell_size
+     * @param {number | null} [format]
+     * @returns {CompactBatch}
+     */
+    encodeCompact(cell_size, format) {
+        const ret = wasm.meshcollection_encodeCompact(this.__wbg_ptr, cell_size, isLikeNone(format) ? Number.MAX_SAFE_INTEGER : (format) >>> 0);
+        return CompactBatch.__wrap(ret);
     }
     /**
      * Per-entity world-space AABBs as a `Float64Array`, SIX values per entry
@@ -3295,7 +2542,7 @@ export class MeshCollection {
      */
     get geometryAabbValues() {
         const ret = wasm.meshcollection_geometryAabbValues(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Per-entity topology verdict as a `Uint8Array`, one packed byte per entry
@@ -3315,7 +2562,7 @@ export class MeshCollection {
      */
     get geometryClosureFlags() {
         const ret = wasm.meshcollection_geometryClosureFlags(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Number of per-entity geometry fingerprints recorded.
@@ -3333,7 +2580,7 @@ export class MeshCollection {
      */
     get geometryHashIds() {
         const ret = wasm.meshcollection_geometryHashIds(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Per-entity geometry fingerprints as a `BigUint64Array`, parallel to
@@ -3344,7 +2591,7 @@ export class MeshCollection {
      */
     get geometryHashValues() {
         const ret = wasm.meshcollection_geometryHashValues(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Per-entity enclosed volume in CUBIC METRES as a `Float64Array`, one
@@ -3370,7 +2617,7 @@ export class MeshCollection {
      */
     get geometryVolumeValues() {
         const ret = wasm.meshcollection_geometryVolumeValues(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Get mesh at index (clones — non-destructive). Prefer `takeMesh` on the
@@ -3426,6 +2673,23 @@ export class MeshCollection {
         return ret;
     }
     /**
+     * Take the batch's compact `IFGP` binary GPU parametric descriptor blob (empty when disabled).
+     * @returns {Uint8Array}
+     */
+    takeGpuParametric() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.meshcollection_takeGpuParametric(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU8FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 1, 1);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * #1097 perf: MOVE the mesh at `index` out of the collection (the Vec
      * buffers are `std::mem::take`-n, leaving an empty stub). The streaming
      * worker reads each mesh exactly once, so moving avoids the full vertex-
@@ -3461,30 +2725,6 @@ export class MeshCollection {
 }
 if (Symbol.dispose) MeshCollection.prototype[Symbol.dispose] = MeshCollection.prototype.free;
 
-/**
- * Individual mesh data with express ID and color (matches MeshData interface)
- *
- * `Clone` is derived so the three sites that used to enumerate all 21 fields
- * by hand -- `get`, `takeMesh` and `MeshCollection`'s own `Clone` -- reduce to
- * `.cloned()`, `mem::take` and `.clone()`. Adding a field to #3199 meant
- * editing three literals in lockstep; the allowlist row for this file records
- * exactly that cost.
- *
- * To be precise about what this does and does not buy, because the obvious
- * claim is wrong: an exhaustive struct literal that OMITS a field is a compile
- * error, so those literals were never silently lossy. What they were is three
- * places to edit for one field, and `..Default::default()` is the shortcut a
- * hurried author reaches for when the compiler complains -- which WOULD be
- * silently lossy. `Default` is what makes `takeMesh` a one-liner, so the rule
- * is: TWO literals remain, `new` and `Default` below (both spelled
- * `Self { .. }`, which is why a grep for `MeshDataJs {` finds neither). Both
- * must stay exhaustive AND must agree on every field `new` does not take as an
- * argument. The compiler catches an omitted field in either; it cannot catch
- * the two DISAGREEING, which is the failure the pair exists to prevent, so
- * `default_agrees_with_new_on_the_fields_new_does_not_take` covers that.
- * Never spread `Default` into `new` -- `new` is the only place a field's
- * initial value is decided, so a field defaulted there is inert everywhere.
- */
 export class MeshDataJs {
     static __wrap(ptr) {
         const obj = Object.create(MeshDataJs.prototype);
@@ -3503,17 +2743,25 @@ export class MeshDataJs {
         wasm.__wbg_meshdatajs_free(ptr, 0);
     }
     /**
+     * Model-local representation item that supplied the winning style.
+     * @returns {number | undefined}
+     */
+    get appearanceStyleId() {
+        const ret = wasm.meshdatajs_appearanceStyleId(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
      * Get color as [r, g, b, a] array
      * @returns {Float32Array}
      */
     get color() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshdatajs_color(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var v1 = getArrayF32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
             return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
@@ -3562,7 +2810,7 @@ export class MeshDataJs {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshdatajs_ifcType(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -3571,7 +2819,7 @@ export class MeshDataJs {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -3580,7 +2828,7 @@ export class MeshDataJs {
      */
     get indices() {
         const ret = wasm.meshdatajs_indices(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Local (pre-placement, object-space) AABB (issue #1474), WebGL Y-up,
@@ -3590,14 +2838,14 @@ export class MeshDataJs {
      */
     get localBounds() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshdatajs_localBounds(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             let v1;
             if (r0 !== 0) {
                 v1 = getArrayF32FromWasm0(r0, r1).slice();
-                wasm.__wbindgen_export4(r0, r1 * 4, 4);
+                wasm.__wbindgen_export3(r0, r1 * 4, 4);
             }
             return v1;
         } finally {
@@ -3612,14 +2860,14 @@ export class MeshDataJs {
      */
     get localToWorld() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshdatajs_localToWorld(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             let v1;
             if (r0 !== 0) {
                 v1 = getArrayF64FromWasm0(r0, r1).slice();
-                wasm.__wbindgen_export4(r0, r1 * 8, 8);
+                wasm.__wbindgen_export3(r0, r1 * 8, 8);
             }
             return v1;
         } finally {
@@ -3635,12 +2883,20 @@ export class MeshDataJs {
         return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
     }
     /**
+     * IFC-authored metallic/roughness (#5582). `undefined` when unauthored.
+     * @returns {number | undefined}
+     */
+    get metallic() {
+        const ret = wasm.meshdatajs_metallic(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
      * Get normals as Float32Array (copy to JS)
      * @returns {Float32Array}
      */
     get normals() {
         const ret = wasm.meshdatajs_normals(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Per-element local-frame origin (Float64Array[3], WebGL Y-up, metres):
@@ -3650,7 +2906,7 @@ export class MeshDataJs {
      */
     get origin() {
         const ret = wasm.meshdatajs_origin(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Get positions as Float32Array (copy to JS)
@@ -3658,7 +2914,14 @@ export class MeshDataJs {
      */
     get positions() {
         const ret = wasm.meshdatajs_positions(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
+    }
+    /**
+     * @returns {number | undefined}
+     */
+    get roughness() {
+        const ret = wasm.meshdatajs_roughness(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
     }
     /**
      * Optional SurfaceColour for the "Shading" GLB-export choice — only
@@ -3668,14 +2931,14 @@ export class MeshDataJs {
      */
     get shadingColor() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshdatajs_shadingColor(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             let v1;
             if (r0 !== 0) {
                 v1 = getArrayF32FromWasm0(r0, r1).slice();
-                wasm.__wbindgen_export4(r0, r1 * 4, 4);
+                wasm.__wbindgen_export3(r0, r1 * 4, 4);
             }
             return v1;
         } finally {
@@ -3720,7 +2983,7 @@ export class MeshDataJs {
      */
     get textureRgba() {
         const ret = wasm.meshdatajs_textureRgba(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * External image reference (`IfcImageTexture.URLReference`, #1781) for the
@@ -3730,14 +2993,14 @@ export class MeshDataJs {
      */
     get textureUrl() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.meshdatajs_textureUrl(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             let v1;
             if (r0 !== 0) {
-                v1 = getStringFromWasm0(r0, r1).slice();
-                wasm.__wbindgen_export4(r0, r1 * 1, 1);
+                v1 = getStringFromWasm0(r0, r1);
+                wasm.__wbindgen_export3(r0, r1 * 1, 1);
             }
             return v1;
         } finally {
@@ -3766,7 +3029,7 @@ export class MeshDataJs {
      */
     get uvs() {
         const ret = wasm.meshdatajs_uvs(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Get vertex count
@@ -3778,69 +3041,6 @@ export class MeshDataJs {
     }
 }
 if (Symbol.dispose) MeshDataJs.prototype[Symbol.dispose] = MeshDataJs.prototype.free;
-
-/**
- * A mesh's projected footprint outline.
- *
- * Contours are closed rings in drawing 2D space (same basis as `projectTo2D`
- * in `@ifc-lite/drawing-2d`), WITHOUT a duplicated closing vertex.
- * `axisMin`/`axisMax` are the element's extent along the cut axis (world
- * units, not flip-adjusted) for band classification on the TS side.
- */
-export class MeshOutlineJs {
-    static __wrap(ptr) {
-        const obj = Object.create(MeshOutlineJs.prototype);
-        obj.__wbg_ptr = ptr;
-        MeshOutlineJsFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        MeshOutlineJsFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_meshoutlinejs_free(ptr, 0);
-    }
-    /**
-     * Element extent (max) along the cut axis, world units.
-     * @returns {number}
-     */
-    get axisMax() {
-        const ret = wasm.meshoutlinejs_axisMax(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * Element extent (min) along the cut axis, world units.
-     * @returns {number}
-     */
-    get axisMin() {
-        const ret = wasm.meshoutlinejs_axisMin(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * Ring `i` as a flat `[u0, v0, u1, v1, …]` array, or `undefined` if out of
-     * range. The ring is closed implicitly (connect the last point to the
-     * first).
-     * @param {number} index
-     * @returns {Float32Array | undefined}
-     */
-    contour(index) {
-        const ret = wasm.meshoutlinejs_contour(this.__wbg_ptr, index);
-        return takeObject(ret);
-    }
-    /**
-     * Number of boundary rings (outer + holes).
-     * @returns {number}
-     */
-    get contourCount() {
-        const ret = wasm.meshoutlinejs_contourCount(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-}
-if (Symbol.dispose) MeshOutlineJs.prototype[Symbol.dispose] = MeshOutlineJs.prototype.free;
 
 /**
  * Result of [`IfcAPI::process_geometry_batch_partitioned`]: the flat
@@ -3876,6 +3076,23 @@ export class PartitionedBatch {
         return ret >>> 0;
     }
     /**
+     * Compact `IFGP` binary GPU parametric descriptors emitted this batch. Moves out.
+     * @returns {Uint8Array}
+     */
+    takeGpuParametric() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.partitionedbatch_takeGpuParametric(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU8FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 1, 1);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The flat MeshCollection (transparent glass + type-product geometry).
      * Moves out — call once.
      * @returns {MeshCollection | undefined}
@@ -3890,12 +3107,12 @@ export class PartitionedBatch {
      */
     takeShard() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.partitionedbatch_takeShard(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var v1 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
+            wasm.__wbindgen_export3(r0, r1 * 1, 1);
             return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
@@ -3949,7 +3166,7 @@ export class ProfileCollection {
      */
     get skippedExpressIds() {
         const ret = wasm.profilecollection_skippedExpressIds(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
 }
 if (Symbol.dispose) ProfileCollection.prototype[Symbol.dispose] = ProfileCollection.prototype.free;
@@ -3999,7 +3216,7 @@ export class ProfileEntryJs {
      */
     get extrusionDir() {
         const ret = wasm.profileentryjs_extrusionDir(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * Number of points per hole.
@@ -4007,7 +3224,7 @@ export class ProfileEntryJs {
      */
     get holeCounts() {
         const ret = wasm.profileentryjs_holeCounts(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * All hole points concatenated: `[x0, y0, x1, y1, …]` (metres).
@@ -4015,7 +3232,7 @@ export class ProfileEntryJs {
      */
     get holePoints() {
         const ret = wasm.profileentryjs_holePoints(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * IFC type name (e.g., `"IfcWall"`).
@@ -4025,7 +3242,7 @@ export class ProfileEntryJs {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.profileentryjs_ifcType(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -4034,7 +3251,7 @@ export class ProfileEntryJs {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -4051,7 +3268,7 @@ export class ProfileEntryJs {
      */
     get outerPoints() {
         const ret = wasm.profileentryjs_outerPoints(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * 4 × 4 column-major transform in WebGL Y-up world space.
@@ -4060,734 +3277,10 @@ export class ProfileEntryJs {
      */
     get transform() {
         const ret = wasm.profileentryjs_transform(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
 }
 if (Symbol.dispose) ProfileEntryJs.prototype[Symbol.dispose] = ProfileEntryJs.prototype.free;
-
-/**
- * Flat result of `simplifyMeshes`: per surviving element `i`,
- * `vertexCounts[i]` vertices and `indexCounts[i]` indices taken in order
- * from the concatenated arrays (mirrors the `exportGlbFromMeshes` wire
- * convention). `localPositions` is 1:1 with `renderPositions` (f64, file
- * units, element object frame); `localIndices` is 1:1 with `renderIndices`
- * but in the IFC frame's winding. Skipped elements are reported in
- * `skippedIds` / `skippedReasons` and must keep their original geometry.
- */
-export class SimplifiedMeshes {
-    static __wrap(ptr) {
-        const obj = Object.create(SimplifiedMeshes.prototype);
-        obj.__wbg_ptr = ptr;
-        SimplifiedMeshesFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        SimplifiedMeshesFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_simplifiedmeshes_free(ptr, 0);
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get cavitiesDropped() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_cavitiesDropped(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get elementIds() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_elementIds(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get indexCounts() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_indexCounts(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint8Array}
-     */
-    get levels() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_levels(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU8FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 1, 1);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get localIndices() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_localIndices(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float64Array}
-     */
-    get localPositions() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_localPositions(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get renderIndices() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_renderIndices(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float32Array}
-     */
-    get renderNormals() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_renderNormals(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * xyz per element (frame matches the render positions' convention).
-     * @returns {Float64Array}
-     */
-    get renderOrigins() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_renderOrigins(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Float32Array}
-     */
-    get renderPositions() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_renderPositions(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get skippedIds() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_skippedIds(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Skip reason per `skippedIds` entry (stable slugs:
-     * `no-geometry` / `missing-placement` / `singular-placement` /
-     * `empty-result` / `invalid-unit-scale`).
-     * @returns {any[]}
-     */
-    get skippedReasons() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_skippedReasons(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayJsValueFromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get trisAfter() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_trisAfter(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get trisBefore() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_trisBefore(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * @returns {Uint32Array}
-     */
-    get vertexCounts() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.simplifiedmeshes_vertexCounts(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-}
-if (Symbol.dispose) SimplifiedMeshes.prototype[Symbol.dispose] = SimplifiedMeshes.prototype.free;
-
-/**
- * A persistent, editable floor-plate topology. See the module docs.
- */
-export class SpacePlateHandle {
-    static __wrap(ptr) {
-        const obj = Object.create(SpacePlateHandle.prototype);
-        obj.__wbg_ptr = ptr;
-        SpacePlateHandleFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        SpacePlateHandleFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_spaceplatehandle_free(ptr, 0);
-    }
-    /**
-     * Author a new room from a flat ring `[x0, y0, x1, y1, …]` (no repeated
-     * closing vertex). `source` `-1` marks a user-drawn room. Winding is
-     * normalised to CCW; returns the new room patch. The room is its own
-     * connected component — it does not merge into existing topology.
-     * @param {Float64Array} coords
-     * @param {number} source
-     * @returns {any}
-     */
-    addFace(coords, source) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.spaceplatehandle_addFace(retptr, this.__wbg_ptr, ptr0, len0, source);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Bounding half-edges of a face paired with their source element —
-     * `[{ edge, source }, …]` — for `IfcRelSpaceBoundary` at bake.
-     * @param {number} face
-     * @returns {any}
-     */
-    boundingElements(face) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_boundingElements(retptr, this.__wbg_ptr, face);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Dissolve a degree-2 vertex, welding its two edges into one straight
-     * edge between the neighbours — the inverse of `splitEdge`, and the
-     * "delete this corner / node" affordance. Returns the rooms it changed.
-     * Rejects a wall junction (degree ≥ 3) or a weld that would duplicate an
-     * edge.
-     * @param {number} v
-     * @returns {any}
-     */
-    dissolveVertex(v) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_dissolveVertex(retptr, this.__wbg_ptr, v);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Move a vertex; returns the rooms it changed. A shared wall is one edge
-     * whose endpoints are shared vertices, so one drag updates both rooms.
-     * @param {number} v
-     * @param {number} x
-     * @param {number} y
-     * @returns {any}
-     */
-    dragVertex(v, x, y) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_dragVertex(retptr, this.__wbg_ptr, v, x, y);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Deep-copy the plate for an undo/redo snapshot. The clone owns its own
-     * heap; the caller must `.free()` it like any handle.
-     * @returns {SpacePlateHandle}
-     */
-    duplicate() {
-        const ret = wasm.spaceplatehandle_duplicate(this.__wbg_ptr);
-        return SpacePlateHandle.__wrap(ret);
-    }
-    /**
-     * Absolute area (m²) of a face.
-     * @param {number} face
-     * @returns {number}
-     */
-    faceArea(face) {
-        const ret = wasm.spaceplatehandle_faceArea(this.__wbg_ptr, face);
-        return ret;
-    }
-    /**
-     * Flat outline `[x0, y0, x1, y1, …]` of a face (no repeated closing vertex).
-     * @param {number} face
-     * @returns {Float64Array}
-     */
-    faceOutline(face) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_faceOutline(retptr, this.__wbg_ptr, face);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Nearest live vertex id to `(x, y)` within `tol`, or `undefined`.
-     * @param {number} x
-     * @param {number} y
-     * @param {number} tol
-     * @returns {number | undefined}
-     */
-    findVertexNear(x, y, tol) {
-        const ret = wasm.spaceplatehandle_findVertexNear(this.__wbg_ptr, x, y, tol);
-        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
-    }
-    /**
-     * FACE-BASED build: rooms are the gaps between wall footprint rectangles.
-     * `rectCoords` is flat `[x0, y0, x1, y1, x2, y2, x3, y3, …]` — 8 f64 per wall
-     * (its 4 plan-rectangle corners, CCW). A bounded arrangement face is a room
-     * only if its centroid is outside every rectangle (a gap, not a wall
-     * interior). The room outline IS the net (inner-face) area; `gapBoundary`
-     * gives the centre axis (½ thickness) and the gross outer face.
-     * @param {Float64Array} rect_coords
-     * @param {number} snap_tolerance
-     * @param {number} min_area
-     * @returns {SpacePlateHandle}
-     */
-    static fromWallRects(rect_coords, snap_tolerance, min_area) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArrayF64ToWasm0(rect_coords, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.spaceplatehandle_fromWallRects(retptr, ptr0, len0, snap_tolerance, min_area);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return SpacePlateHandle.__wrap(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Face-based gap-room boundary as flat `[x0, y0, …]`: each edge pushed
-     * OUTWARD (into the wall) by `factor × the source wall's half-thickness`.
-     * `0` → net (the gap / inner faces); `1` → centre axis (½ thickness, the
-     * editable node line on the wall mid); `2` → gross outer face.
-     * @param {number} face
-     * @param {number} factor
-     * @returns {Float64Array}
-     */
-    gapBoundary(face, factor) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_gapBoundary(retptr, this.__wbg_ptr, face, factor);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Remove a shared wall, unioning the two rooms it separated. Returns the
-     * surviving room.
-     * @param {number} edge
-     * @returns {any}
-     */
-    mergeFaces(edge) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_mergeFaces(retptr, this.__wbg_ptr, edge);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * The room on the far side of a half-edge (its twin's face), or
-     * `undefined`. O(1) — the "who's across this wall" query.
-     * @param {number} edge
-     * @returns {number | undefined}
-     */
-    neighborAcross(edge) {
-        const ret = wasm.spaceplatehandle_neighborAcross(this.__wbg_ptr, edge);
-        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
-    }
-    /**
-     * The face outline offset to a wall boundary, as flat `[x0, y0, …]`: each
-     * edge is moved by its own wall's half-thickness — inward when `inset`
-     * (the net / inner face), outward otherwise (the gross / outer face).
-     * Shared room↔room edges are pinned when pushing outward. Falls back to the
-     * centreline outline when no offset applies — so it's always a sane ring.
-     * (For a `center` boundary just use `faceOutline`.)
-     * @param {number} face
-     * @param {boolean} inset
-     * @returns {Float64Array}
-     */
-    netOutline(face, inset) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_netOutline(retptr, this.__wbg_ptr, face, inset);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayF64FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 8, 8);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Build a plate from flat wall-axis segments.
-     *
-     * `segCoords`: `[ax, ay, bx, by, …]` (length a multiple of 4).
-     * `segSources`: one `i32` per segment, `-1` for none.
-     * `segHalfThickness`: one `f64` per segment — half the wall's thickness in
-     * metres, carried onto the derived edges for `netOutline`. Pass an empty
-     * array (or all zeros) when thickness is unknown (centreline only).
-     * `snapTolerance` / `minArea`: pass `<= 0` to take the defaults.
-     * @param {Float64Array} seg_coords
-     * @param {Int32Array} seg_sources
-     * @param {Float64Array} seg_half_thickness
-     * @param {number} snap_tolerance
-     * @param {number} min_area
-     */
-    constructor(seg_coords, seg_sources, seg_half_thickness, snap_tolerance, min_area) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passArrayF64ToWasm0(seg_coords, wasm.__wbindgen_export);
-            const len0 = WASM_VECTOR_LEN;
-            const ptr1 = passArray32ToWasm0(seg_sources, wasm.__wbindgen_export);
-            const len1 = WASM_VECTOR_LEN;
-            const ptr2 = passArrayF64ToWasm0(seg_half_thickness, wasm.__wbindgen_export);
-            const len2 = WASM_VECTOR_LEN;
-            wasm.spaceplatehandle_new(retptr, ptr0, len0, ptr1, len1, ptr2, len2, snap_tolerance, min_area);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            this.__wbg_ptr = r0;
-            SpacePlateHandleFinalization.register(this, this.__wbg_ptr, this);
-            return this;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Sweep the whole plate clean: remove dangling spur walls, isolated nodes,
-     * and redundant collinear nodes — the "clean up orphans" / eraser action.
-     * Area-neutral and idempotent. Returns how many topology elements were
-     * pruned (0 = the plate was already clean); the caller re-renders via
-     * `snapshot` like any other edit.
-     * @returns {number}
-     */
-    prune() {
-        const ret = wasm.spaceplatehandle_prune(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-    /**
-     * Remove a wall edge, choosing the right semantics from its two faces:
-     * two real rooms → union them; a bridge / spur / outer-only wall → delete
-     * it and auto-clean the orphaned inner lines and nodes it leaves; a real
-     * enclosing wall (room ↔ exterior) → rejected (`BordersExterior`). This is
-     * the "remove this wall and tidy up" affordance for the orphan cruft the
-     * non-destructive wall arrangement leaves behind. Returns the rooms it
-     * changed (empty if the edge bounded no room).
-     * @param {number} edge
-     * @returns {any}
-     */
-    removeEdge(edge) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_removeEdge(retptr, this.__wbg_ptr, edge);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Number of live rooms.
-     * @returns {number}
-     */
-    get roomCount() {
-        const ret = wasm.spaceplatehandle_roomCount(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-    /**
-     * Face ids of every live room.
-     * @returns {Uint32Array}
-     */
-    roomIds() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_roomIds(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
-            return v1;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Set a face's floor / ceiling planes (the vertical dimension that turns a
-     * 2D face into a prismatic space at bake).
-     * @param {number} face
-     * @param {number} floor_z
-     * @param {number} ceiling_z
-     * @param {boolean} non_planar
-     */
-    setFaceHeight(face, floor_z, ceiling_z, non_planar) {
-        wasm.spaceplatehandle_setFaceHeight(this.__wbg_ptr, face, floor_z, ceiling_z, non_planar);
-    }
-    /**
-     * All live rooms as `{ face, area, simple, outline }` patches.
-     * @returns {any}
-     */
-    snapshot() {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_snapshot(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Insert a new vertex at `(x, y)` on edge `edge`, subdividing it (no new
-     * face). Returns the new vertex id — use it as a `splitFace` endpoint to
-     * cut between points that weren't existing corners. Project `(x, y)` onto
-     * the edge to keep areas unchanged.
-     * @param {number} edge
-     * @param {number} x
-     * @param {number} y
-     * @returns {number}
-     */
-    splitEdge(edge, x, y) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_splitEdge(retptr, this.__wbg_ptr, edge, x, y);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return r0 >>> 0;
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-    /**
-     * Subdivide a face with a partition between two of its vertices. `source`
-     * `-1` marks a brand-new partition (materialised as a fresh wall at bake).
-     * Returns the kept face and the new face.
-     * @param {number} face
-     * @param {number} va
-     * @param {number} vb
-     * @param {number} source
-     * @returns {any}
-     */
-    splitFace(face, va, vb, source) {
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.spaceplatehandle_splitFace(retptr, this.__wbg_ptr, face, va, vb, source);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-            if (r2) {
-                throw takeObject(r1);
-            }
-            return takeObject(r0);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-        }
-    }
-}
-if (Symbol.dispose) SpacePlateHandle.prototype[Symbol.dispose] = SpacePlateHandle.prototype.free;
 
 /**
  * A 2D circle/arc for symbolic representations
@@ -4844,7 +3337,7 @@ export class SymbolicCircle {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symboliccircle_ifcType(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -4853,7 +3346,7 @@ export class SymbolicCircle {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -4878,7 +3371,7 @@ export class SymbolicCircle {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symboliccircle_repIdentifier(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -4887,7 +3380,7 @@ export class SymbolicCircle {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -4915,8 +3408,9 @@ if (Symbol.dispose) SymbolicCircle.prototype[Symbol.dispose] = SymbolicCircle.pr
  * rings (holes). Both rings are stored flat in `points` so the JS side can
  * view the buffer as one Float32Array. The optional `hatch_*` fields encode
  * IfcFillAreaStyleHatching (line spacing, primary/secondary angles, line
- * width) when the IfcStyledItem chain resolves to a hatching style; absent
- * styles render as a solid fill.
+ * width) when the IfcStyledItem chain resolves to a hatching style.
+ * `has_solid` marks an authored flat colour; a fill with neither flag has no
+ * style (outline only for a drawing; the overlay paints the default colour).
  *
  * `holes_offsets` is an inclusive-prefix array describing where each hole
  * begins. The outer ring is implicitly at `points[0..holes_offsets[0]]`
@@ -4939,6 +3433,34 @@ export class SymbolicFillArea {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_symbolicfillarea_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    get backgroundA() {
+        const ret = wasm.symbolicfillarea_backgroundA(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    get backgroundB() {
+        const ret = wasm.symbolicfillarea_backgroundB(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    get backgroundG() {
+        const ret = wasm.symbolicfillarea_backgroundG(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    get backgroundR() {
+        const ret = wasm.symbolicfillarea_backgroundR(this.__wbg_ptr);
+        return ret;
     }
     /**
      * @returns {number}
@@ -4983,6 +3505,15 @@ export class SymbolicFillArea {
         return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
     }
     /**
+     * True when a hatched fill also carries a background colour, painted
+     * under the lines (`backgroundR..backgroundA`).
+     * @returns {boolean}
+     */
+    get hasBackground() {
+        const ret = wasm.symbolicfillarea_hasBackground(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
      * @returns {boolean}
      */
     get hasHatching() {
@@ -4990,17 +3521,27 @@ export class SymbolicFillArea {
         return ret !== 0;
     }
     /**
-     * @returns {number}
+     * True when `fillR..fillA` is an authored solid colour; false for a
+     * hatched fill (the colour is then the line colour) and for an unstyled
+     * one (the colour is only a default).
+     * @returns {boolean}
      */
-    get hatchAngle() {
-        const ret = wasm.symbolicfillarea_hatchAngle(this.__wbg_ptr);
-        return ret;
+    get hasSolid() {
+        const ret = wasm.symbolicfillarea_hasSolid(this.__wbg_ptr);
+        return ret !== 0;
     }
     /**
      * @returns {number}
      */
     get hatchAngleSecondary() {
         const ret = wasm.symbolicfillarea_hatchAngleSecondary(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    get hatchAngle() {
+        const ret = wasm.symbolicfillarea_hatchAngle(this.__wbg_ptr);
         return ret;
     }
     /**
@@ -5030,7 +3571,7 @@ export class SymbolicFillArea {
      */
     get holesOffsets() {
         const ret = wasm.symbolicfillarea_holesOffsets(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * @returns {string}
@@ -5039,7 +3580,7 @@ export class SymbolicFillArea {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolicfillarea_ifcType(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5048,7 +3589,7 @@ export class SymbolicFillArea {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5064,7 +3605,7 @@ export class SymbolicFillArea {
      */
     get points() {
         const ret = wasm.symbolicfillarea_points(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
      * @returns {string}
@@ -5073,7 +3614,7 @@ export class SymbolicFillArea {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolicfillarea_repIdentifier(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5082,7 +3623,7 @@ export class SymbolicFillArea {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5132,7 +3673,7 @@ export class SymbolicPolyline {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolicpolyline_ifcType(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5141,7 +3682,7 @@ export class SymbolicPolyline {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5166,17 +3707,17 @@ export class SymbolicPolyline {
      */
     get points() {
         const ret = wasm.symbolicpolyline_points(this.__wbg_ptr);
-        return takeObject(ret);
+        return ret;
     }
     /**
-     * Get representation identifier ("Plan", "Annotation", "FootPrint", "Axis")
+     * Get representation identifier ("Plan", "Annotation", "FootPrint", "Axis", or e.g. "Body" for a Plan-context symbol)
      * @returns {string}
      */
     get repIdentifier() {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolicpolyline_repIdentifier(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5185,7 +3726,7 @@ export class SymbolicPolyline {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5251,12 +3792,12 @@ export class SymbolicRepresentationCollection {
      */
     getExpressIds() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolicrepresentationcollection_getExpressIds(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var v1 = getArrayU32FromWasm0(r0, r1).slice();
-            wasm.__wbindgen_export4(r0, r1 * 4, 4);
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
             return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
@@ -5349,14 +3890,14 @@ export class SymbolicRepresentationCollection {
      */
     get truncatedReason() {
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolicrepresentationcollection_truncatedReason(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             let v1;
             if (r0 !== 0) {
-                v1 = getStringFromWasm0(r0, r1).slice();
-                wasm.__wbindgen_export4(r0, r1 * 1, 1);
+                v1 = getStringFromWasm0(r0, r1);
+                wasm.__wbindgen_export3(r0, r1 * 1, 1);
             }
             return v1;
         } finally {
@@ -5401,7 +3942,7 @@ export class SymbolicText {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolictext_alignment(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5410,7 +3951,7 @@ export class SymbolicText {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5448,7 +3989,7 @@ export class SymbolicText {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolictext_content(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5457,7 +3998,7 @@ export class SymbolicText {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5495,7 +4036,7 @@ export class SymbolicText {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolictext_ifcType(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5504,7 +4045,7 @@ export class SymbolicText {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5514,7 +4055,7 @@ export class SymbolicText {
         let deferred1_0;
         let deferred1_1;
         try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
             wasm.symbolictext_repIdentifier(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5523,7 +4064,7 @@ export class SymbolicText {
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -5558,188 +4099,86 @@ export class SymbolicText {
 if (Symbol.dispose) SymbolicText.prototype[Symbol.dispose] = SymbolicText.prototype.free;
 
 /**
- * One closed solid of a split element.
+ * Stateful streaming STEP lexer & index extractor for unbounded IFC files.
  */
-export class ZonePieceJs {
-    static __wrap(ptr) {
-        const obj = Object.create(ZonePieceJs.prototype);
-        obj.__wbg_ptr = ptr;
-        ZonePieceJsFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
+export class UnboundedStreamScanner {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
-        ZonePieceJsFinalization.unregister(this);
+        UnboundedStreamScannerFinalization.unregister(this);
         return ptr;
     }
     free() {
         const ptr = this.__destroy_into_raw();
-        wasm.__wbg_zonepiecejs_free(ptr, 0);
+        wasm.__wbg_unboundedstreamscanner_free(ptr, 0);
     }
     /**
-     * Flat triangle indices into `positions`.
-     * @returns {Uint32Array}
+     * @returns {UnboundedScanChunk}
      */
-    get indices() {
-        const ret = wasm.zonepiecejs_indices(this.__wbg_ptr);
-        return takeObject(ret);
-    }
-    /**
-     * Flat `[x, y, z, ...]` in the caller's frame.
-     * @returns {Float64Array}
-     */
-    get positions() {
-        const ret = wasm.zonepiecejs_positions(this.__wbg_ptr);
-        return takeObject(ret);
-    }
-    /**
-     * Enclosed volume of this piece, cubic units of the caller's frame.
-     * @returns {number}
-     */
-    get volume() {
-        const ret = wasm.zonepiecejs_volume(this.__wbg_ptr);
+    finish() {
+        const ret = wasm.unboundedstreamscanner_finish(this.__wbg_ptr);
         return ret;
     }
     /**
-     * Index into the zone array that was passed in, or `-1` for the part of
-     * the element inside no zone.
-     * @returns {number}
+     * @param {boolean} start_in_data
      */
-    get zoneIndex() {
-        const ret = wasm.zonepiecejs_zoneIndex(this.__wbg_ptr);
-        return ret;
+    constructor(start_in_data) {
+        const ret = wasm.unboundedstreamscanner_new(start_in_data);
+        this.__wbg_ptr = ret;
+        UnboundedStreamScannerFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {Uint8Array | number[]} chunk
+     * @param {number} offset_lo
+     * @param {number} offset_hi
+     * @returns {UnboundedScanChunk}
+     */
+    pushChunk(chunk, offset_lo, offset_hi) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +offset_lo;
+            const val3 = +offset_hi;
+            const ptr0 = passArray8ToWasm0(chunk, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.unboundedstreamscanner_pushChunk(retptr, this.__wbg_ptr, ptr0, len0, val2, val3);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return takeFromExternrefTable0(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A successful seed overrides any previously scanned placement with the
+     * same ID until a later STEP definition or successful seed replaces it.
+     * @param {Uint32Array | number[]} ids
+     * @param {Uint32Array | number[]} parents
+     * @param {Float64Array | number[]} mats
+     */
+    seedSharedPlacements(ids, parents, mats) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArray32ToWasm0(ids, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(parents, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(mats, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.unboundedstreamscanner_seedSharedPlacements(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
     }
 }
-if (Symbol.dispose) ZonePieceJs.prototype[Symbol.dispose] = ZonePieceJs.prototype.free;
-
-/**
- * The result of splitting one element.
- */
-export class ZoneSplitJs {
-    static __wrap(ptr) {
-        const obj = Object.create(ZoneSplitJs.prototype);
-        obj.__wbg_ptr = ptr;
-        ZoneSplitJsFinalization.register(obj, obj.__wbg_ptr, obj);
-        return obj;
-    }
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        ZoneSplitJsFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_zonesplitjs_free(ptr, 0);
-    }
-    /**
-     * Piece `index`, or `undefined` when out of range. Each call COPIES the
-     * piece out, matching the rest of this API surface.
-     * @param {number} index
-     * @returns {ZonePieceJs | undefined}
-     */
-    piece(index) {
-        const ret = wasm.zonesplitjs_piece(this.__wbg_ptr, index);
-        return ret === 0 ? undefined : ZonePieceJs.__wrap(ret);
-    }
-    /**
-     * @returns {number}
-     */
-    get pieceCount() {
-        const ret = wasm.zonesplitjs_pieceCount(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-    /**
-     * The part of the element inside NO zone could not be built.
-     *
-     * Separate from `sumErrorRel` because the two have opposite fixes: a
-     * raised sum means the zones overlap and want redrawing, while this means
-     * real volume is MISSING from the result. A caller must refuse the split
-     * outright rather than publish the zone pieces alone.
-     * @returns {boolean}
-     */
-    get remainderFailed() {
-        const ret = wasm.zonesplitjs_remainderFailed(this.__wbg_ptr);
-        return ret !== 0;
-    }
-    /**
-     * How far the pieces are from summing to the whole, relative.
-     *
-     * The invariant #2508 puts above everything else here. Exposed rather than
-     * enforced: the caller decides what to do with a split that does not add
-     * up (the expected cause is zones that overlap each other), and a number
-     * it can show beats a silent refusal.
-     * @returns {number}
-     */
-    get sumErrorRel() {
-        const ret = wasm.zonesplitjs_sumErrorRel(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * Enclosed volume of the input element.
-     * @returns {number}
-     */
-    get wholeVolume() {
-        const ret = wasm.zonesplitjs_wholeVolume(this.__wbg_ptr);
-        return ret;
-    }
-}
-if (Symbol.dispose) ZoneSplitJs.prototype[Symbol.dispose] = ZoneSplitJs.prototype.free;
-
-/**
- * Compute the intersection solid of one clashing pair.
- *
- * `positionsA` / `positionsB` are flat world-space XYZ; `indicesA` /
- * `indicesB` are flat triangle indices into their own operand.
- *
- * ```javascript
- * const solid = clashIntersectionSolid(posA, idxA, posB, idxB);
- * if (solid.isSolid) {
- *   draw(solid.positions, solid.indices, solid.volumeM3);
- * } else {
- *   keepContactMarker(solid.degenerateReason); // e.g. "no-overlap"
- * }
- * solid.free();
- * ```
- * @param {Float32Array} positions_a
- * @param {Uint32Array} indices_a
- * @param {Float32Array} positions_b
- * @param {Uint32Array} indices_b
- * @returns {ClashIntersectionSolidJs}
- */
-export function clashIntersectionSolid(positions_a, indices_a, positions_b, indices_b) {
-    const ptr0 = passArrayF32ToWasm0(positions_a, wasm.__wbindgen_export);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passArray32ToWasm0(indices_a, wasm.__wbindgen_export);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passArrayF32ToWasm0(positions_b, wasm.__wbindgen_export);
-    const len2 = WASM_VECTOR_LEN;
-    const ptr3 = passArray32ToWasm0(indices_b, wasm.__wbindgen_export);
-    const len3 = WASM_VECTOR_LEN;
-    const ret = wasm.clashIntersectionSolid(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
-    return ClashIntersectionSolidJs.__wrap(ret);
-}
-
-/**
- * `a - b`, keeping EVERY disjoint remnant.
- *
- * This is the operation the existing `subtract_2d` could not stand in for: it
- * returns one shape per island, where `subtract_2d` collapses to the largest
- * (correct for a single extrusion profile, silent geometry loss anywhere else).
- *
- * `b` may hold any number of rings; they subtract as their union, so there is
- * no separate "difference against many" entry point.
- * @param {Contours2D} a
- * @param {Contours2D} b
- * @returns {Contours2D}
- */
-export function difference2d(a, b) {
-    _assertClass(a, Contours2D);
-    _assertClass(b, Contours2D);
-    const ret = wasm.difference2d(a.__wbg_ptr, b.__wbg_ptr);
-    return Contours2D.__wrap(ret);
-}
+if (Symbol.dispose) UnboundedStreamScanner.prototype[Symbol.dispose] = UnboundedStreamScanner.prototype.free;
 
 /**
  * Get WASM memory to allow JavaScript to create TypedArray views
@@ -5747,7 +4186,7 @@ export function difference2d(a, b) {
  */
 export function get_memory() {
     const ret = wasm.get_memory();
-    return takeObject(ret);
+    return ret;
 }
 
 /**
@@ -5762,159 +4201,14 @@ export function init() {
 }
 
 /**
- * `a ∩ b`.
- * @param {Contours2D} a
- * @param {Contours2D} b
- * @returns {Contours2D}
+ * Install (or, with `undefined`, remove) the callback invoked at most once a
+ * second while geometry work is in progress inside a WASM call. It runs
+ * synchronously inside that call, so it must only do something cheap such as
+ * `postMessage`, and must not call back into this module.
+ * @param {Function | null} [callback]
  */
-export function intersection2d(a, b) {
-    _assertClass(a, Contours2D);
-    _assertClass(b, Contours2D);
-    const ret = wasm.intersection2d(a.__wbg_ptr, b.__wbg_ptr);
-    return Contours2D.__wrap(ret);
-}
-
-/**
- * Compute the winding-robust 2D footprint outline of a triangle mesh.
- *
- * `positions` is flat XYZ; `indices` is flat triangle indices. `axis` is
- * 0/1/2 = x/y/z (the cut axis, WebGL Y-up). Returns `undefined` when the mesh
- * has no triangles or projects to nothing: the element has no footprint.
- *
- * THROWS when the outline was not computed: an `axis` outside 0..=2, or a
- * mesh with more valid projected triangles than the overlay budget (50 000).
- * The viewer's outline provider catches the throw and draws its TypeScript
- * silhouette for that mesh.
- *
- * ```javascript
- * const outline = meshOutline2d(positions, indices, 1, false); // axis 1 = y
- * if (outline) {
- *   for (let i = 0; i < outline.contourCount; i++) {
- *     const ring = outline.contour(i); // Float32Array of [u0, v0, u1, v1, ...]
- *   }
- *   outline.free();
- * }
- * ```
- * @param {Float32Array} positions
- * @param {Uint32Array} indices
- * @param {number} axis
- * @param {boolean} flipped
- * @returns {MeshOutlineJs | undefined}
- */
-export function meshOutline2d(positions, indices, axis, flipped) {
-    try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        const ptr0 = passArrayF32ToWasm0(positions, wasm.__wbindgen_export);
-        const len0 = WASM_VECTOR_LEN;
-        const ptr1 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
-        const len1 = WASM_VECTOR_LEN;
-        wasm.meshOutline2d(retptr, ptr0, len0, ptr1, len1, axis, flipped);
-        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
-        if (r2) {
-            throw takeObject(r1);
-        }
-        return r0 === 0 ? undefined : MeshOutlineJs.__wrap(r0);
-    } finally {
-        wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-}
-
-/**
- * Resolve a ring soup into disjoint outer/hole shapes without changing the
- * area it covers (a self-union). Use it to give a hand-built set — or a
- * `meshOutline2d` result — the shape grouping the operations produce.
- * @param {Contours2D} a
- * @returns {Contours2D}
- */
-export function resolve2d(a) {
-    _assertClass(a, Contours2D);
-    const ret = wasm.resolve2d(a.__wbg_ptr);
-    return Contours2D.__wrap(ret);
-}
-
-/**
- * Split a mesh into one closed solid per zone, plus the remainder.
- *
- * `positions` is flat XYZ (f64, caller's frame), `indices` flat triangle
- * indices. `zones` is flat, SEVEN numbers per zone:
- * `[cx, cy, cz, sx, sy, sz, rotationY]`, where the sizes are FULL extents
- * (matching the viewer's `Zone.size`) and the rotation is radians about the
- * vertical axis. A trailing partial zone is ignored rather than guessed at.
- *
- * A zone becomes a PRISM (#2508 item 4) when `footprint_counts[i]` is at
- * least 3: it then takes that many `[x, z]` pairs from `footprints`, in order,
- * and uses the 7-tuple only for its vertical extent (`cy +/- sy/2`). The
- * footprint must be CONVEX; the viewer gates that on import, because a concave
- * polygon fans into overlapping triangles and would cut wrong rather than
- * fail. A count of 1 or 2 is not a polygon: it still consumes its pairs, so
- * later zones stay aligned, and leaves that zone a box. Passing empty arrays
- * keeps every zone a box.
- *
- * The caller must have established that the mesh is a closed orientable solid
- * first, exactly as it must before quoting a volume at all (#1891/#1993): a
- * clip of an open shell produces pieces whose volumes are arbitrary rather
- * than approximate.
- *
- * A triangle with an out-of-range index or a non-finite coordinate is DROPPED
- * rather than reported, matching `kernel::mesh_bridge::mesh_to_tris`, which is
- * panic-free for the same reason: the alternative is a crash deep in the
- * predicates. It does mean a malformed caller can open the surface and get
- * meaningless volumes with a plausible `sumErrorRel`, so the closure proof
- * above is the caller's responsibility and not a formality.
- *
- * Returns `undefined` when the mesh encloses no volume (no triangles survive
- * the filter above, or the shell is degenerate): there is nothing to split,
- * and a result for it would report `pieceCount` 1, `sumErrorRel` 0 and
- * `remainderFailed` false, a perfect split of nothing. A caller that gates
- * on those numbers must treat `undefined` as "no split", not as "no error".
- *
- * ```javascript
- * const split = splitMeshByZones(positions, indices, new Float64Array([
- *   0, 0, 0, 10, 10, 10, 0,
- * ]));
- * if (!split) return; // the mesh encloses no volume
- * for (let i = 0; i < split.pieceCount; i++) {
- *   const piece = split.piece(i);
- *   // piece.zoneIndex, piece.positions, piece.indices, piece.volume
- *   piece.free();
- * }
- * split.free();
- * ```
- * @param {Float64Array} positions
- * @param {Uint32Array} indices
- * @param {Float64Array} zones
- * @param {Float64Array | null} [footprints]
- * @param {Uint32Array | null} [footprint_counts]
- * @returns {ZoneSplitJs | undefined}
- */
-export function splitMeshByZones(positions, indices, zones, footprints, footprint_counts) {
-    const ptr0 = passArrayF64ToWasm0(positions, wasm.__wbindgen_export);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passArrayF64ToWasm0(zones, wasm.__wbindgen_export);
-    const len2 = WASM_VECTOR_LEN;
-    var ptr3 = isLikeNone(footprints) ? 0 : passArrayF64ToWasm0(footprints, wasm.__wbindgen_export);
-    var len3 = WASM_VECTOR_LEN;
-    var ptr4 = isLikeNone(footprint_counts) ? 0 : passArray32ToWasm0(footprint_counts, wasm.__wbindgen_export);
-    var len4 = WASM_VECTOR_LEN;
-    const ret = wasm.splitMeshByZones(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
-    return ret === 0 ? undefined : ZoneSplitJs.__wrap(ret);
-}
-
-/**
- * `a ∪ b`.
- * @param {Contours2D} a
- * @param {Contours2D} b
- * @returns {Contours2D}
- */
-export function union2d(a, b) {
-    _assertClass(a, Contours2D);
-    _assertClass(b, Contours2D);
-    const ret = wasm.union2d(a.__wbg_ptr, b.__wbg_ptr);
-    return Contours2D.__wrap(ret);
+export function setGeometryProgressCallback(callback) {
+    wasm.setGeometryProgressCallback(isLikeNone(callback) ? 0 : addToExternrefTable0(callback));
 }
 
 /**
@@ -5935,7 +4229,7 @@ export function version() {
     let deferred1_0;
     let deferred1_1;
     try {
-        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
         wasm.version(retptr);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
@@ -5944,104 +4238,56 @@ export function version() {
         return getStringFromWasm0(r0, r1);
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
-        wasm.__wbindgen_export4(deferred1_0, deferred1_1, 1);
+        wasm.__wbindgen_export3(deferred1_0, deferred1_1, 1);
     }
 }
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg_Error_92b29b0548f8b746: function(arg0, arg1) {
+        __wbg_Error_208446807d0d1e30: function(arg0, arg1) {
             const ret = Error(getStringFromWasm0(arg0, arg1));
-            return addHeapObject(ret);
-        },
-        __wbg_Number_9a4e0ecb0fa16705: function(arg0) {
-            const ret = Number(getObject(arg0));
             return ret;
         },
-        __wbg_String_8564e559799eccda: function(arg0, arg1) {
-            const ret = String(getObject(arg1));
-            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
-            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
-        },
-        __wbg___wbindgen_bigint_get_as_i64_d968e41184ae354f: function(arg0, arg1) {
-            const v = getObject(arg1);
-            const ret = typeof(v) === 'bigint' ? v : undefined;
-            getDataViewMemory0().setBigInt64(arg0 + 8 * 1, isLikeNone(ret) ? BigInt(0) : ret, true);
-            getDataViewMemory0().setInt32(arg0 + 4 * 0, !isLikeNone(ret), true);
-        },
-        __wbg___wbindgen_boolean_get_fa956cfa2d1bd751: function(arg0) {
-            const v = getObject(arg0);
+        __wbg___wbindgen_boolean_get_4f1baf9a00be3c74: function(arg0) {
+            const v = arg0;
             const ret = typeof(v) === 'boolean' ? v : undefined;
             return isLikeNone(ret) ? 0xFFFFFF : ret ? 1 : 0;
         },
-        __wbg___wbindgen_debug_string_c25d447a39f5578f: function(arg0, arg1) {
-            const ret = debugString(getObject(arg1));
-            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_export, wasm.__wbindgen_export2);
-            const len1 = WASM_VECTOR_LEN;
-            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
-            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
-        },
-        __wbg___wbindgen_in_aca499c5de7ff5e5: function(arg0, arg1) {
-            const ret = getObject(arg0) in getObject(arg1);
+        __wbg___wbindgen_is_null_c22311b1cc228e3a: function(arg0) {
+            const ret = arg0 === null;
             return ret;
         },
-        __wbg___wbindgen_is_bigint_2f76dc55065b4273: function(arg0) {
-            const ret = typeof(getObject(arg0)) === 'bigint';
-            return ret;
-        },
-        __wbg___wbindgen_is_null_ea9085d691f535d3: function(arg0) {
-            const ret = getObject(arg0) === null;
-            return ret;
-        },
-        __wbg___wbindgen_is_object_a27215656b807791: function(arg0) {
-            const val = getObject(arg0);
+        __wbg___wbindgen_is_object_8b968c3ab8e96595: function(arg0) {
+            const val = arg0;
             const ret = typeof(val) === 'object' && val !== null;
             return ret;
         },
-        __wbg___wbindgen_is_string_ea5e6cc2e4141dfe: function(arg0) {
-            const ret = typeof(getObject(arg0)) === 'string';
+        __wbg___wbindgen_is_undefined_be5b34249ff1fc15: function(arg0) {
+            const ret = arg0 === undefined;
             return ret;
         },
-        __wbg___wbindgen_is_undefined_c05833b95a3cf397: function(arg0) {
-            const ret = getObject(arg0) === undefined;
-            return ret;
-        },
-        __wbg___wbindgen_jsval_eq_e659fcf7b0e32763: function(arg0, arg1) {
-            const ret = getObject(arg0) === getObject(arg1);
-            return ret;
-        },
-        __wbg___wbindgen_jsval_loose_eq_db4c3b15f63fc170: function(arg0, arg1) {
-            const ret = getObject(arg0) == getObject(arg1);
-            return ret;
-        },
-        __wbg___wbindgen_memory_de265df8aadd6273: function() {
+        __wbg___wbindgen_memory_17a1178bc3328ea3: function() {
             const ret = wasm.memory;
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbg___wbindgen_number_get_394265ed1e1b84ee: function(arg0, arg1) {
-            const obj = getObject(arg1);
+        __wbg___wbindgen_number_get_934b640d0889af78: function(arg0, arg1) {
+            const obj = arg1;
             const ret = typeof(obj) === 'number' ? obj : undefined;
-            getDataViewMemory0().setFloat64(arg0 + 8 * 1, isLikeNone(ret) ? 0 : ret, true);
-            getDataViewMemory0().setInt32(arg0 + 4 * 0, !isLikeNone(ret), true);
+            getDataViewMemory0().setFloat64((arg0 >>> 0) + 8 * 1, isLikeNone(ret) ? 0 : ret, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, !isLikeNone(ret), true);
         },
-        __wbg___wbindgen_string_get_b0ca35b86a603356: function(arg0, arg1) {
-            const obj = getObject(arg1);
+        __wbg___wbindgen_string_get_7ce8eee7fd327545: function(arg0, arg1) {
+            const obj = arg1;
             const ret = typeof(obj) === 'string' ? obj : undefined;
             var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             var len1 = WASM_VECTOR_LEN;
-            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
-            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
         },
-        __wbg___wbindgen_throw_344f42d3211c4765: function(arg0, arg1) {
+        __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
-        __wbg_call_a6e5c5dce5018821: function() { return handleError(function (arg0, arg1, arg2) {
-            const ret = getObject(arg0).call(getObject(arg1), getObject(arg2));
-            return addHeapObject(ret);
-        }, arguments); },
-        __wbg_error_a6fa202b58aa1cd3: function(arg0, arg1) {
+        __wbg_error_757e9472f8410341: function(arg0, arg1) {
             let deferred0_0;
             let deferred0_1;
             try {
@@ -6049,208 +4295,161 @@ function __wbg_get_imports() {
                 deferred0_1 = arg1;
                 console.error(getStringFromWasm0(arg0, arg1));
             } finally {
-                wasm.__wbindgen_export4(deferred0_0, deferred0_1, 1);
+                wasm.__wbindgen_export3(deferred0_0, deferred0_1, 1);
             }
         },
-        __wbg_get_78f252d074a84d0b: function() { return handleError(function (arg0, arg1) {
-            const ret = Reflect.get(getObject(arg0), getObject(arg1));
-            return addHeapObject(ret);
+        __wbg_hostCall0_b9d51dd698d925bb: function() { return handleError(function (arg0, arg1) {
+            hostCall0(arg0, arg1);
         }, arguments); },
-        __wbg_get_with_ref_key_6412cf3094599694: function(arg0, arg1) {
-            const ret = getObject(arg0)[getObject(arg1)];
-            return addHeapObject(ret);
+        __wbg_hostCall1_5e41710544eabb0b: function() { return handleError(function (arg0, arg1, arg2) {
+            hostCall1(arg0, arg1, arg2);
+        }, arguments); },
+        __wbg_hostReflectGet_9bcb5da3c3fac380: function() { return handleError(function (arg0, arg1) {
+            hostReflectGet(arg0, arg1);
+        }, arguments); },
+        __wbg_info_ef9e889444913d2f: function(arg0) {
+            console.info(arg0);
         },
-        __wbg_info_eadbe775a8e2e9eb: function(arg0) {
-            console.info(getObject(arg0));
-        },
-        __wbg_instanceof_ArrayBuffer_4480b9e0068a8adb: function(arg0) {
-            let result;
-            try {
-                result = getObject(arg0) instanceof ArrayBuffer;
-            } catch (_) {
-                result = false;
-            }
-            const ret = result;
+        __wbg_isArray_bcf1376d0d732d08: function(arg0) {
+            const ret = Array.isArray(arg0);
             return ret;
         },
-        __wbg_instanceof_Uint8Array_309b927aaf7a3fc7: function(arg0) {
-            let result;
-            try {
-                result = getObject(arg0) instanceof Uint8Array;
-            } catch (_) {
-                result = false;
-            }
-            const ret = result;
+        __wbg_length_5a8bb8abe1e54e15: function(arg0) {
+            const ret = arg0.length;
             return ret;
         },
-        __wbg_isArray_0677c962b281d01a: function(arg0) {
-            const ret = Array.isArray(getObject(arg0));
-            return ret;
-        },
-        __wbg_isSafeInteger_04f36e4056f1b851: function(arg0) {
-            const ret = Number.isSafeInteger(getObject(arg0));
-            return ret;
-        },
-        __wbg_length_1f0964f4a5e2c6d8: function(arg0) {
-            const ret = getObject(arg0).length;
-            return ret;
-        },
-        __wbg_new_227d7c05414eb861: function() {
-            const ret = new Error();
-            return addHeapObject(ret);
-        },
-        __wbg_new_32b398fb48b6d94a: function() {
+        __wbg_new_37eb45aaf5eeb820: function() {
             const ret = new Array();
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbg_new_7796ffc7ed656783: function() {
-            const ret = new Map();
-            return addHeapObject(ret);
+        __wbg_new_bb74001155cb8ca8: function() {
+            const ret = new Error();
+            return ret;
         },
-        __wbg_new_b667d279fd5aa943: function(arg0, arg1) {
-            const ret = new Error(getStringFromWasm0(arg0, arg1));
-            return addHeapObject(ret);
-        },
-        __wbg_new_cd45aabdf6073e84: function(arg0) {
-            const ret = new Uint8Array(getObject(arg0));
-            return addHeapObject(ret);
-        },
-        __wbg_new_da52cf8fe3429cb2: function() {
+        __wbg_new_cd4348290afae586: function() {
             const ret = new Object();
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbg_new_from_slice_36bac521fad54bb4: function(arg0, arg1) {
-            const ret = new BigUint64Array(getArrayU64FromWasm0(arg0, arg1));
-            return addHeapObject(ret);
+        __wbg_new_from_slice_1ed4a41a79189233: function(arg0, arg1) {
+            const ret = new Uint16Array(getArrayU16FromWasm0(arg0, arg1));
+            return ret;
         },
-        __wbg_new_from_slice_7568ba55b4a7e81f: function(arg0, arg1) {
+        __wbg_new_from_slice_3512352010266e02: function(arg0, arg1) {
             const ret = new Uint32Array(getArrayU32FromWasm0(arg0, arg1));
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbg_new_from_slice_77cdfb7977362f3c: function(arg0, arg1) {
-            const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
-            return addHeapObject(ret);
-        },
-        __wbg_new_from_slice_7e254b47c77fb8cc: function(arg0, arg1) {
-            const ret = new Float64Array(getArrayF64FromWasm0(arg0, arg1));
-            return addHeapObject(ret);
-        },
-        __wbg_new_from_slice_ddf8b82c4d6af38e: function(arg0, arg1) {
+        __wbg_new_from_slice_355c10c5d8f2addb: function(arg0, arg1) {
             const ret = new Float32Array(getArrayF32FromWasm0(arg0, arg1));
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbg_new_with_length_112583d83d0cb73c: function(arg0) {
+        __wbg_new_from_slice_4ebeaebaf10267f2: function(arg0, arg1) {
+            const ret = new BigUint64Array(getArrayU64FromWasm0(arg0, arg1));
+            return ret;
+        },
+        __wbg_new_from_slice_aaf85a9746711968: function(arg0, arg1) {
+            const ret = new Float64Array(getArrayF64FromWasm0(arg0, arg1));
+            return ret;
+        },
+        __wbg_new_from_slice_b8daf545a41c6aa0: function(arg0, arg1) {
+            const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
+            return ret;
+        },
+        __wbg_new_from_slice_e0c60a796e12bb7c: function(arg0, arg1) {
+            const ret = new Int32Array(getArrayI32FromWasm0(arg0, arg1));
+            return ret;
+        },
+        __wbg_new_with_length_07edd8a7019b8c30: function(arg0) {
             const ret = new Float64Array(arg0 >>> 0);
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbg_new_with_length_e1d8c8061ed4e317: function(arg0) {
-            const ret = new Float32Array(arg0 >>> 0);
-            return addHeapObject(ret);
+        __wbg_new_with_length_a3dc62dea6e2e158: function(arg0) {
+            const ret = new Array(arg0 >>> 0);
+            return ret;
         },
-        __wbg_new_with_length_f048f86e32f1515e: function(arg0) {
-            const ret = new Uint32Array(arg0 >>> 0);
-            return addHeapObject(ret);
-        },
-        __wbg_now_86c0d4ba3fa605b8: function() {
+        __wbg_now_463ac581d2fc7ea3: function() {
             const ret = Date.now();
             return ret;
         },
-        __wbg_prototypesetcall_4770620bbe4688a0: function(arg0, arg1, arg2) {
-            Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), getObject(arg2));
+        __wbg_push_c9f4893fc209f768: function(arg0, arg1) {
+            const ret = arg0.push(arg1);
+            return ret;
         },
-        __wbg_set_575dd786d51585f8: function(arg0, arg1, arg2) {
-            const ret = getObject(arg0).set(getObject(arg1), getObject(arg2));
-            return addHeapObject(ret);
-        },
-        __wbg_set_6be42768c690e380: function(arg0, arg1, arg2) {
-            getObject(arg0)[takeObject(arg1)] = takeObject(arg2);
-        },
-        __wbg_set_8535240470bf2500: function() { return handleError(function (arg0, arg1, arg2) {
-            const ret = Reflect.set(getObject(arg0), getObject(arg1), getObject(arg2));
+        __wbg_set_2793479888329cb6: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = Reflect.set(arg0, arg1, arg2);
             return ret;
         }, arguments); },
-        __wbg_set_8a16b38e4805b298: function(arg0, arg1, arg2) {
-            getObject(arg0)[arg1 >>> 0] = takeObject(arg2);
+        __wbg_set_59dc36dce85e2698: function(arg0, arg1, arg2) {
+            arg0.set(getArrayF64FromWasm0(arg1, arg2));
         },
-        __wbg_set_index_1edd196294cd6dbf: function(arg0, arg1, arg2) {
-            getObject(arg0)[arg1 >>> 0] = arg2 >>> 0;
+        __wbg_set_d2d33b52458e984a: function(arg0, arg1, arg2) {
+            arg0[arg1 >>> 0] = arg2;
         },
-        __wbg_set_index_2eba9e8997f36eb4: function(arg0, arg1, arg2) {
-            getObject(arg0)[arg1 >>> 0] = arg2;
-        },
-        __wbg_set_index_f15f4feb1d940b8c: function(arg0, arg1, arg2) {
-            getObject(arg0)[arg1 >>> 0] = arg2;
-        },
-        __wbg_set_name_3bbc583faefa4193: function(arg0, arg1, arg2) {
-            getObject(arg0).name = getStringFromWasm0(arg1, arg2);
-        },
-        __wbg_stack_3b0d974bbf31e44f: function(arg0, arg1) {
-            const ret = getObject(arg1).stack;
+        __wbg_stack_575c4e0918581b9c: function(arg0, arg1) {
+            const ret = arg1.stack;
             const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_export, wasm.__wbindgen_export2);
             const len1 = WASM_VECTOR_LEN;
-            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
-            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
         },
-        __wbg_static_accessor_GLOBAL_4ef717fb391d88b7: function() {
-            const ret = typeof global === 'undefined' ? null : global;
-            return isLikeNone(ret) ? 0 : addHeapObject(ret);
+        __wbg_static_accessor_GLOBAL_THIS_003ee833af9699fc: function() {
+            const ret = typeof globalThis === 'undefined' ? undefined : globalThis;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
-        __wbg_static_accessor_GLOBAL_THIS_8d1badc68b5a74f4: function() {
-            const ret = typeof globalThis === 'undefined' ? null : globalThis;
-            return isLikeNone(ret) ? 0 : addHeapObject(ret);
+        __wbg_static_accessor_GLOBAL_e4293fb22cbe77da: function() {
+            const ret = typeof global === 'undefined' ? undefined : global;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
-        __wbg_static_accessor_SELF_146583524fe1469b: function() {
-            const ret = typeof self === 'undefined' ? null : self;
-            return isLikeNone(ret) ? 0 : addHeapObject(ret);
+        __wbg_static_accessor_SELF_53bb20457401453d: function() {
+            const ret = typeof self === 'undefined' ? undefined : self;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
-        __wbg_static_accessor_WINDOW_f2829a2234d7819e: function() {
-            const ret = typeof window === 'undefined' ? null : window;
-            return isLikeNone(ret) ? 0 : addHeapObject(ret);
+        __wbg_static_accessor_WINDOW_b5e0810bfecb7feb: function() {
+            const ret = typeof window === 'undefined' ? undefined : window;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         },
-        __wbg_warn_b1370d804fa3e259: function(arg0) {
-            console.warn(getObject(arg0));
+        __wbg_warn_228ff2257384d295: function(arg0) {
+            console.warn(arg0);
         },
-        __wbindgen_cast_0000000000000001: function(arg0) {
+        __wbg_warn_42702744b2284b6f: function(arg0, arg1) {
+            console.warn(arg0, arg1);
+        },
+        __wbindgen_generic_0000000000000001: function(arg0) {
             // Cast intrinsic for `F64 -> Externref`.
             const ret = arg0;
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbindgen_cast_0000000000000002: function(arg0, arg1) {
+        __wbindgen_generic_0000000000000002: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbindgen_cast_0000000000000003: function(arg0) {
+        __wbindgen_generic_0000000000000003: function(arg0) {
             // Cast intrinsic for `U64 -> Externref`.
             const ret = BigInt.asUintN(64, arg0);
-            return addHeapObject(ret);
+            return ret;
         },
-        __wbindgen_object_clone_ref: function(arg0) {
-            const ret = getObject(arg0);
-            return addHeapObject(ret);
-        },
-        __wbindgen_object_drop_ref: function(arg0) {
-            takeObject(arg0);
+        __wbindgen_init_externref_table: function() {
+            const table = wasm.__wbindgen_externrefs;
+            table.set(0, undefined);
+            table.set(1024, undefined);
+            table.set(1025, null);
+            table.set(1026, true);
+            table.set(1027, false);
         },
     };
     return {
         __proto__: null,
         "./ifc-lite_bg.js": import0,
+        "./snippets/ifc-lite-wasm-cda0a9d637d1a30b/inline0.js": import1,
     };
 }
 
-const ClashIntersectionSolidJsFinalization = (typeof FinalizationRegistry === 'undefined')
+const AlignmentAxisJsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_clashintersectionsolidjs_free(ptr, 1));
-const ClashRunResultFinalization = (typeof FinalizationRegistry === 'undefined')
+    : new FinalizationRegistry(ptr => wasm.__wbg_alignmentaxisjs_free(ptr, 1));
+const CompactBatchFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_clashrunresult_free(ptr, 1));
-const ClashSessionFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_clashsession_free(ptr, 1));
-const Contours2DFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_contours2d_free(ptr, 1));
+    : new FinalizationRegistry(ptr => wasm.__wbg_compactbatch_free(ptr, 1));
 const GridAxisCollectionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_gridaxiscollection_free(ptr, 1));
@@ -6260,18 +4459,12 @@ const GridAxisJsFinalization = (typeof FinalizationRegistry === 'undefined')
 const IfcAPIFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_ifcapi_free(ptr, 1));
-const LandXmlTinStreamSessionFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_landxmltinstreamsession_free(ptr, 1));
 const MeshCollectionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_meshcollection_free(ptr, 1));
 const MeshDataJsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_meshdatajs_free(ptr, 1));
-const MeshOutlineJsFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_meshoutlinejs_free(ptr, 1));
 const PartitionedBatchFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_partitionedbatch_free(ptr, 1));
@@ -6281,12 +4474,6 @@ const ProfileCollectionFinalization = (typeof FinalizationRegistry === 'undefine
 const ProfileEntryJsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_profileentryjs_free(ptr, 1));
-const SimplifiedMeshesFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_simplifiedmeshes_free(ptr, 1));
-const SpacePlateHandleFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_spaceplatehandle_free(ptr, 1));
 const SymbolicCircleFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_symboliccircle_free(ptr, 1));
@@ -6302,103 +4489,14 @@ const SymbolicRepresentationCollectionFinalization = (typeof FinalizationRegistr
 const SymbolicTextFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_symbolictext_free(ptr, 1));
-const ZonePieceJsFinalization = (typeof FinalizationRegistry === 'undefined')
+const UnboundedStreamScannerFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_zonepiecejs_free(ptr, 1));
-const ZoneSplitJsFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_zonesplitjs_free(ptr, 1));
+    : new FinalizationRegistry(ptr => wasm.__wbg_unboundedstreamscanner_free(ptr, 1));
 
-function addHeapObject(obj) {
-    if (heap_next === heap.length) heap.push(heap.length + 1);
-    const idx = heap_next;
-    heap_next = heap[idx];
-
-    heap[idx] = obj;
+function addToExternrefTable0(obj) {
+    const idx = wasm.__wbindgen_export5();
+    wasm.__wbindgen_externrefs.set(idx, obj);
     return idx;
-}
-
-function _assertClass(instance, klass) {
-    if (!(instance instanceof klass)) {
-        throw new Error(`expected instance of ${klass.name}`);
-    }
-}
-
-function addBorrowedObject(obj) {
-    if (stack_pointer == 1) throw new Error('out of js stack');
-    heap[--stack_pointer] = obj;
-    return stack_pointer;
-}
-
-function debugString(val) {
-    // primitive types
-    const type = typeof val;
-    if (type == 'number' || type == 'boolean' || val == null) {
-        return  `${val}`;
-    }
-    if (type == 'string') {
-        return `"${val}"`;
-    }
-    if (type == 'symbol') {
-        const description = val.description;
-        if (description == null) {
-            return 'Symbol';
-        } else {
-            return `Symbol(${description})`;
-        }
-    }
-    if (type == 'function') {
-        const name = val.name;
-        if (typeof name == 'string' && name.length > 0) {
-            return `Function(${name})`;
-        } else {
-            return 'Function';
-        }
-    }
-    // objects
-    if (Array.isArray(val)) {
-        const length = val.length;
-        let debug = '[';
-        if (length > 0) {
-            debug += debugString(val[0]);
-        }
-        for(let i = 1; i < length; i++) {
-            debug += ', ' + debugString(val[i]);
-        }
-        debug += ']';
-        return debug;
-    }
-    // Test for built-in
-    const builtInMatches = /\[object ([^\]]+)\]/.exec(toString.call(val));
-    let className;
-    if (builtInMatches && builtInMatches.length > 1) {
-        className = builtInMatches[1];
-    } else {
-        // Failed to match the standard '[object ClassName]'
-        return toString.call(val);
-    }
-    if (className == 'Object') {
-        // we're a user defined class or Object
-        // JSON.stringify avoids problems with cycles, and is generally much
-        // easier than looping through ownProperties of `val`.
-        try {
-            return 'Object(' + JSON.stringify(val) + ')';
-        } catch (_) {
-            return 'Object';
-        }
-    }
-    // errors
-    if (val instanceof Error) {
-        return `${val.name}: ${val.message}\n${val.stack}`;
-    }
-    // TODO we could test for more things here, like `Set`s and `Map`s.
-    return className;
-}
-
-function dropObject(idx) {
-    if (idx < 1028) return;
-    heap[idx] = heap_next;
-    heap_next = idx;
 }
 
 function getArrayF32FromWasm0(ptr, len) {
@@ -6411,14 +4509,14 @@ function getArrayF64FromWasm0(ptr, len) {
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
 }
 
-function getArrayJsValueFromWasm0(ptr, len) {
+function getArrayI32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
-    const mem = getDataViewMemory0();
-    const result = [];
-    for (let i = ptr; i < ptr + 4 * len; i += 4) {
-        result.push(takeObject(mem.getUint32(i, true)));
-    }
-    return result;
+    return getInt32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
+function getArrayU16FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint16ArrayMemory0().subarray(ptr / 2, ptr / 2 + len);
 }
 
 function getArrayU32FromWasm0(ptr, len) {
@@ -6468,8 +4566,25 @@ function getFloat64ArrayMemory0() {
     return cachedFloat64ArrayMemory0;
 }
 
+let cachedInt32ArrayMemory0 = null;
+function getInt32ArrayMemory0() {
+    if (cachedInt32ArrayMemory0 === null || cachedInt32ArrayMemory0.byteLength === 0) {
+        cachedInt32ArrayMemory0 = new Int32Array(wasm.memory.buffer);
+    }
+    return cachedInt32ArrayMemory0;
+}
+
 function getStringFromWasm0(ptr, len) {
-    return decodeText(ptr >>> 0, len);
+    ptr = ptr >>> 0;
+    return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+}
+
+let cachedUint16ArrayMemory0 = null;
+function getUint16ArrayMemory0() {
+    if (cachedUint16ArrayMemory0 === null || cachedUint16ArrayMemory0.byteLength === 0) {
+        cachedUint16ArrayMemory0 = new Uint16Array(wasm.memory.buffer);
+    }
+    return cachedUint16ArrayMemory0;
 }
 
 let cachedUint32ArrayMemory0 = null;
@@ -6488,20 +4603,14 @@ function getUint8ArrayMemory0() {
     return cachedUint8ArrayMemory0;
 }
 
-function getObject(idx) { return heap[idx]; }
-
 function handleError(f, args) {
     try {
         return f.apply(this, args);
     } catch (e) {
-        wasm.__wbindgen_export3(addHeapObject(e));
+        const idx = addToExternrefTable0(e);
+        wasm.__wbindgen_export4(idx);
     }
 }
-
-let heap = new Array(1024).fill(undefined);
-heap.push(undefined, null, true, false);
-
-let heap_next = heap.length;
 
 function isLikeNone(x) {
     return x === undefined || x === null;
@@ -6537,9 +4646,9 @@ function passArrayF64ToWasm0(arg, malloc) {
 
 function passArrayJsValueToWasm0(array, malloc) {
     const ptr = malloc(array.length * 4, 4) >>> 0;
-    const mem = getDataViewMemory0();
     for (let i = 0; i < array.length; i++) {
-        mem.setUint32(ptr + 4 * i, addHeapObject(array[i]), true);
+        const add = addToExternrefTable0(array[i]);
+        getDataViewMemory0().setUint32(ptr + 4 * i, add, true);
     }
     WASM_VECTOR_LEN = array.length;
     return ptr;
@@ -6582,26 +4691,24 @@ function passStringToWasm0(arg, malloc, realloc) {
     return ptr;
 }
 
-let stack_pointer = 1024;
-
-function takeObject(idx) {
-    const ret = getObject(idx);
-    dropObject(idx);
-    return ret;
+function takeFromExternrefTable0(idx) {
+    const value = wasm.__wbindgen_externrefs.get(idx);
+    wasm.__wbindgen_export6(idx);
+    return value;
 }
 
-let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 cachedTextDecoder.decode();
 const MAX_SAFARI_DECODE_BYTES = 2146435072;
 let numBytesDecoded = 0;
-function decodeText(ptr, len) {
-    numBytesDecoded += len;
+function decodeText(bytes) {
+    numBytesDecoded += bytes.length;
     if (numBytesDecoded >= MAX_SAFARI_DECODE_BYTES) {
-        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
         cachedTextDecoder.decode();
-        numBytesDecoded = len;
+        numBytesDecoded = bytes.length;
     }
-    return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+    return cachedTextDecoder.decode(bytes);
 }
 
 const cachedTextEncoder = new TextEncoder();
@@ -6628,6 +4735,8 @@ function __wbg_finalize_init(instance, module) {
     cachedDataViewMemory0 = null;
     cachedFloat32ArrayMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
+    cachedInt32ArrayMemory0 = null;
+    cachedUint16ArrayMemory0 = null;
     cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
@@ -6636,11 +4745,15 @@ function __wbg_finalize_init(instance, module) {
 
 async function __wbg_load(module, imports) {
     if (typeof Response === 'function' && module instanceof Response) {
+        if (!module.ok) {
+            throw new Error(`failed to fetch Wasm: ${module.status} ${module.statusText} fetching '${module.url}'`);
+        }
+
         if (typeof WebAssembly.instantiateStreaming === 'function') {
             try {
                 return await WebAssembly.instantiateStreaming(module, imports);
             } catch (e) {
-                const validResponse = module.ok && expectedResponseType(module.type);
+                const validResponse = expectedResponseType(module.type);
 
                 if (validResponse && module.headers.get('Content-Type') !== 'application/wasm') {
                     console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve Wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e);
@@ -6689,9 +4802,17 @@ function initSync(module) {
     return __wbg_finalize_init(instance, module);
 }
 
+let __wbg_init_promise;
 async function __wbg_init(module_or_path) {
     if (wasm !== undefined) return wasm;
+    if (__wbg_init_promise === undefined) {
+        __wbg_init_promise = __wbg_init_once(module_or_path);
+        __wbg_init_promise.catch(() => { __wbg_init_promise = undefined; });
+    }
+    return __wbg_init_promise;
+}
 
+async function __wbg_init_once(module_or_path) {
 
     if (module_or_path !== undefined) {
         if (Object.getPrototypeOf(module_or_path) === Object.prototype) {
@@ -6716,3 +4837,202 @@ async function __wbg_init(module_or_path) {
 }
 
 export { initSync, __wbg_init as default };
+
+// ifc-lite lazy extras bridge (scripts/lib/stitch-wasm-extras.mjs)
+let __extrasMod = null;
+let __extrasReady = null;
+let __extrasInitKey;
+const __FN_PROPS = new Set(['length', 'toString', 'valueOf', 'call', 'apply', 'bind', 'constructor']);
+function __unwrapExtrasInput(module_or_path) {
+  if (typeof module_or_path === 'object' && module_or_path !== null && 'module_or_path' in module_or_path) {
+    return module_or_path.module_or_path;
+  }
+  return module_or_path;
+}
+function __resolveNodeExtrasPaths() {
+  const proc = globalThis.process;
+  if (!proc || typeof proc.getBuiltinModule !== 'function' || !import.meta.url.startsWith('file:')) return null;
+  const nodeModule = proc.getBuiltinModule('node:module');
+  const nodeFs = proc.getBuiltinModule('node:fs');
+  const nodePath = proc.getBuiltinModule('node:path');
+  const nodeUrl = proc.getBuiltinModule('node:url');
+  if (!nodeModule || !nodeFs || !nodePath || !nodeUrl) return null;
+  const baseDir = nodePath.dirname(nodeUrl.fileURLToPath(import.meta.url));
+  const extrasJs = nodePath.join(baseDir, '..', 'pkg-extras', 'ifc-lite-extras.js');
+  const extrasWasm = extrasJs.replace(/\.js$/, '_bg.wasm');
+  return { nodeModule, nodeFs, extrasJs, extrasWasm };
+}
+async function __readNodeExtrasBytesAsync() {
+  const proc = globalThis.process;
+  if (!proc || !proc.versions || !proc.versions.node || !import.meta.url.startsWith('file:')) return undefined;
+  const fsMod = 'node:fs/promises';
+  const pathMod = 'node:path';
+  const urlMod = 'node:url';
+  const [{ readFile }, { dirname, join }, { fileURLToPath }] = await Promise.all([
+    import(/* @vite-ignore */ fsMod),
+    import(/* @vite-ignore */ pathMod),
+    import(/* @vite-ignore */ urlMod),
+  ]);
+  return readFile(
+    join(dirname(fileURLToPath(import.meta.url)), '..', 'pkg-extras', 'ifc-lite-extras.js').replace(/\.js$/, '_bg.wasm'),
+  );
+}
+function __resolveNodeExtras() {
+  const ctx = __resolveNodeExtrasPaths();
+  if (!ctx) return null;
+  let mod;
+  try {
+    const req = ctx.nodeModule.createRequire(import.meta.url);
+    mod = req(ctx.extrasJs);
+  } catch (err) {
+    if (err && (err.code === 'ERR_REQUIRE_ESM' || err.code === 'ERR_UNSUPPORTED_ESM_URL_SCHEME')) {
+      return null;
+    }
+    throw err;
+  }
+  mod.initSync({ module: ctx.nodeFs.readFileSync(ctx.extrasWasm) });
+  __extrasMod = mod;
+  return mod;
+}
+export function initExtras(module_or_path) {
+  const key = __unwrapExtrasInput(module_or_path);
+  // Observe promised inputs synchronously so Node never raises an unhandled rejection before await/dedup.
+  if (key && typeof key.then === 'function') key.then(() => {}, () => {});
+  if (__extrasMod) return Promise.resolve();
+  if (__extrasReady) {
+    if (key === undefined || key === __extrasInitKey) return __extrasReady;
+    return __extrasReady.then(
+      () => undefined,
+      () => initExtras(module_or_path),
+    );
+  }
+  __extrasInitKey = key;
+  let pending;
+  pending = (async () => {
+    try {
+      const mod = await import('../pkg-extras/ifc-lite-extras.js');
+      if (__extrasMod) return;
+      let initInput = key;
+      if (initInput === undefined) {
+        const ctx = __resolveNodeExtrasPaths();
+        initInput = ctx ? ctx.nodeFs.readFileSync(ctx.extrasWasm) : await __readNodeExtrasBytesAsync();
+      }
+      const arg = initInput === undefined ? undefined : { module_or_path: initInput };
+      await mod.default(arg);
+      __extrasMod = mod;
+    } finally {
+      if (__extrasReady === pending) {
+        __extrasReady = null;
+        __extrasInitKey = undefined;
+      }
+    }
+  })();
+  __extrasReady = pending;
+  return pending;
+}
+function __requireExtras(name) {
+  if (__extrasMod) return __extrasMod;
+  if (__extrasReady) {
+    throw new Error(`@ifc-lite/wasm extras initialization is in progress; await initExtras() before using ${name}.`);
+  }
+  const nodeMod = __resolveNodeExtras();
+  if (nodeMod) return nodeMod;
+  throw new Error(`@ifc-lite/wasm extras module not initialized; await initExtras() before using ${name}.`);
+}
+function __wrapExtrasClass(name) {
+  const earlyPrototype = {};
+  // A bound function is constructable without an own prototype slot.
+  const target = (function() {}).bind(null);
+  delete target.name;
+  delete target.length;
+  const wrapper = new Proxy(target, {
+    apply() { throw new TypeError(`Class constructor ${name} cannot be invoked without 'new'`); },
+    construct(t, args, newTarget) {
+      const cls = __requireExtras(name)[name];
+      const prototype = newTarget === wrapper ? null : newTarget.prototype;
+      const instance = new cls(...args);
+      if (prototype && (typeof prototype === 'object' || typeof prototype === 'function')) {
+        // A subclass declared before init extends the placeholder prototype.
+        Object.setPrototypeOf(earlyPrototype, cls.prototype);
+        Object.setPrototypeOf(instance, prototype);
+      }
+      return instance;
+    },
+    get(t, prop) {
+      if (prop === Symbol.hasInstance) {
+        return function(inst) {
+          if (this === wrapper) return __extrasMod !== null && inst instanceof __extrasMod[name];
+          return Function.prototype[Symbol.hasInstance].call(this, inst);
+        };
+      }
+      if (prop === 'prototype') return __extrasMod ? __extrasMod[name].prototype : earlyPrototype;
+      if (prop === 'name') return name;
+      if (__extrasMod === null) {
+        if (prop === 'then' || prop === '$$typeof' || prop === '__esModule' || typeof prop === 'symbol') {
+          return undefined;
+        }
+        if (__FN_PROPS.has(prop)) {
+          const val = Reflect.get(t, prop, t);
+          // Bind function methods to the proxy so they still run its call and construction traps.
+          return typeof val === 'function' && prop !== 'constructor' ? val.bind(wrapper) : val;
+        }
+      }
+      const cls = __requireExtras(name)[name];
+      return Reflect.get(cls, prop, cls);
+    },
+  });
+  return wrapper;
+}
+for (const __m of ["calibrateAppearancePlane","catalogAppearance","createLandXmlTinStreamSession","diagnoseGeometry","doorTopology","exportCsv","exportDfjson","exportGlb","exportGlbFromMeshes","exportGlbNamedByGlobalId","exportHbjson","exportHbjsonWithStats","exportIfcx","exportJson","exportJsonld","exportKmzFromMeshes","exportLandXmlTerrain","exportMerged","exportObj","exportStep","exportUsd","extractSweptDiskDescriptions","extrusionDefinitions","inspectLandXmlAlignmentAtDistance","parseLandXmlSourceBytes","parseLandXmlSourceBytesWithOptions","parseLandXmlTinBytes","planAnnotationPlane","planAppearance","planCapturedMesh","planMapConversionNormalization","planMeshTransfer","planPageAppearance","planPdfFillAnnotation","planPointTransfer","planSectionExport","preparePdfVectorPage","probeLandXmlAlignmentAtDistance","probeLandXmlAlignmentAtStation","proposeScanElements","registerScanCorrespondences","segmentScanPoints","simplifyMeshes"]) {
+  IfcAPI.prototype[__m] = function(...args) {
+    if (!this || !this.__wbg_ptr) throw new Error('Attempt to use a moved value');
+    const ext = new (__requireExtras(__m).IfcAPI)();
+    let __async = false;
+    let __threw = false;
+    try {
+      const res = ext[__m](...args);
+      if (res && typeof res.then === 'function') {
+        __async = true;
+        return Promise.resolve(res).then(
+          (val) => { ext.free(); return val; },
+          (err) => { try { ext.free(); } catch { /* swallow-ok: preserve original WASM trap/error */ } throw err; },
+        );
+      }
+      return res;
+    } catch (err) {
+      __threw = true;
+      throw err;
+    } finally {
+      if (!__async) {
+        if (__threw) {
+          try { ext.free(); } catch { /* swallow-ok: preserve original WASM trap/error */ }
+        } else {
+          ext.free();
+        }
+      }
+    }
+  };
+}
+export function clashIntersectionSolid(...args) { return __requireExtras("clashIntersectionSolid").clashIntersectionSolid(...args); }
+export function difference2d(...args) { return __requireExtras("difference2d").difference2d(...args); }
+export function intersection2d(...args) { return __requireExtras("intersection2d").intersection2d(...args); }
+export function meshOutline2d(...args) { return __requireExtras("meshOutline2d").meshOutline2d(...args); }
+export function resolve2d(...args) { return __requireExtras("resolve2d").resolve2d(...args); }
+export function splitMeshByZones(...args) { return __requireExtras("splitMeshByZones").splitMeshByZones(...args); }
+export function traceScanOutline(...args) { return __requireExtras("traceScanOutline").traceScanOutline(...args); }
+export function union2d(...args) { return __requireExtras("union2d").union2d(...args); }
+export const ClashChunkWorker = __wrapExtrasClass("ClashChunkWorker");
+export const ClashIntersectionSolidJs = __wrapExtrasClass("ClashIntersectionSolidJs");
+export const ClashRunResult = __wrapExtrasClass("ClashRunResult");
+export const ClashSession = __wrapExtrasClass("ClashSession");
+export const Contours2D = __wrapExtrasClass("Contours2D");
+export const LandXmlTinStreamSession = __wrapExtrasClass("LandXmlTinStreamSession");
+export const MeshOutlineJs = __wrapExtrasClass("MeshOutlineJs");
+export const ScanOutlineJs = __wrapExtrasClass("ScanOutlineJs");
+export const SimplifiedMeshes = __wrapExtrasClass("SimplifiedMeshes");
+export const SpacePlateHandle = __wrapExtrasClass("SpacePlateHandle");
+export const ZonePieceJs = __wrapExtrasClass("ZonePieceJs");
+export const ZoneSplitJs = __wrapExtrasClass("ZoneSplitJs");
+
+// ifc-lite engine-binary marker (scripts/build-wasm.sh)
+export const ENGINE_BINARY_URL = null;
