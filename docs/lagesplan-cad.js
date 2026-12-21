@@ -385,7 +385,7 @@ async function addDxfFile(file, opts = {}, siblings = []) {
       unitNote = `Filen anger ${unitName(declared)} men hamnade ${Math.round(distOf(declared) / 1000)} km bort – tolkas som ${unitName(best)}.`;
     } else if (!declared) unitNote = `Ingen enhet i filen – tolkas som ${unitName(best)}.`;
     const dist = distOf(factor);
-    if (dist > 20000 && !await uiConfirm(`${file.name}: CAD-ritningen ligger ${Math.round(dist / 1000)} km från planens kalibreringspunkter. Ligger den verkligen i samma koordinatsystem som modellen? Lägg till ändå?`)) return false;
+    if (dist > 20000 && !(typeof l3farBusy !== "undefined" && l3farBusy) && !await uiConfirm(`${file.name}: CAD-ritningen ligger ${Math.round(dist / 1000)} km från planens kalibreringspunkter. Ligger den verkligen i samma koordinatsystem som modellen? Lägg till ändå?`)) return false;
     // Kompakt lagring: mm-heltal relativt ett origo.
     const origin = [Math.round(cx * factor), Math.round(cy * factor)];
     const q = v => Math.round(v * factor * 1000);

@@ -229,7 +229,7 @@ function l3bRemembered() { return l3bRememberedAll().filter(x => x.on !== false)
 function l3bRemember(w, on) {
   if (!w || !w.id || (String(w.id).startsWith("v:") && !w.keep)) return;
   const list = l3bRememberedAll().filter(x => x.id !== w.id);
-  list.push({ id: w.id, fileId: w.fileId || null, versionId: w.versionId || null, keep: !!w.keep, expectBytes: w.expectBytes || 0, plName: w.plName || null, name: w.name || "", version: w.version || "", parentId: w.parentId || null, pl: w.pl || null, adj: w.adj || null, on: !!on });
+  list.push({ id: w.id, fileId: w.fileId || null, versionId: w.versionId || null, keep: !!w.keep, expectBytes: w.expectBytes || 0, plName: w.plName || null, name: w.name || "", version: w.version || "", parentId: w.parentId || null, pl: w.pl || null, adj: w.adj || null, ...(w.farOk ? { farOk: true } : {}), on: !!on });
   try { localStorage.setItem(l3bRememberKey(), JSON.stringify(list.slice(-30))); } catch (e) { /* privat läge */ }
 }
 /* Soptunnan: bort ur listan och ur vyn. Bara här i webbläsaren – inget i Trimble Connect ändras. */
