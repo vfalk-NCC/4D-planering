@@ -1792,6 +1792,7 @@ function l3Key(e) {
   if (typeof l3dayKey === "function" && l3dayKey(e)) return; // dagsplaneringen (Delete, Esc)
   if (typeof l3spKey === "function" && l3spKey(e)) return; // ritningspanelen (Esc avbryter höjdhämtning)
   if (typeof l3clKey === "function" && l3clKey(e)) return; // hjälplinjer: Esc avbryter/avslutar
+  if (typeof l3sqKey === "function" && l3sqKey(e)) return; // montagesekvens: Esc avbryter, Enter avslutar körvägen
   if (typeof l3rbKey === "function" && l3rbKey(e)) return; // armering: rita stav (Enter, Esc, Backspace)
   if (typeof l3wKey === "function" && l3wKey(e)) return; // gå-läget (WASD) har tangenterna
   if (typeof l3HandleKey === "function" && l3HandleKey(e)) return; // drag i ett handtag pågår

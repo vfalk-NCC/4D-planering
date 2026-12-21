@@ -159,10 +159,12 @@ function l3mtApply(opts = {}) {
   l3mtMarkPaint();
   if (recolor && typeof l3bRecolor === "function") l3bRecolor(); // något återgick till modellens egen färg
   idxDirty.forEach(mesh => l3bApplyHidden(mesh));
+  if (typeof l3sqShow === "function") l3sqShow(i); // händelserna i steget: kranar och laster (lagesplan-3dmontseq.js)
   if (l3mt.follow && !opts.noCam && C.per[i] && C.per[i].length) { const b = l3mtBox(C.per[i]); if (!b.isEmpty()) { const d = Math.max(6, b.getSize(new THREE.Vector3()).length() * 1.7); l3FlyTo(b.getCenter(new THREE.Vector3()), d, null, opts.instant ? 0 : 600); } }
   l3Render();
 }
 function l3mtRestore() {
+  if (typeof l3sqRestore === "function") l3sqRestore();
   if (!l3mt.snap.size) return; const meshes = new Set(), idx = new Set();
   l3mt.snap.forEach(s => { const u = s.mesh.userData.l3b; if (u.tint) { if (s.t) u.tint.set(s.ri, s.t); else u.tint.delete(s.ri); } if (u.alpha) { if (s.a && s.a < 1) u.alpha.set(s.ri, s.a); else u.alpha.delete(s.ri); } if (u.mtHide && u.mtHide.has(s.ri)) u.mtHide.delete(s.ri); meshes.add(s.mesh); });
   meshes.forEach(m => { const u = m.userData.l3b; u.mtHide = new Set(); idx.add(m); });
@@ -172,7 +174,9 @@ function l3mtRestore() {
 function l3mtGo(i) {
   const s = l3mt.cur; if (!s || !s.steps.length) return; const old = l3mt.i; l3mt.i = Math.max(0, Math.min(s.steps.length - 1, i)); l3mt.sel = l3mt.i; l3mtApply(); l3mtRender(true, old);
 }
-function l3mtPlay(on) { l3mt.play = on; clearInterval(l3mt.timer); l3mt.timer = null; if (on && l3mt.cur) { if (l3mt.i >= l3mt.cur.steps.length - 1) l3mt.i = 0; l3mt.timer = setInterval(() => { if (!l3mt.cur || l3mt.i >= l3mt.cur.steps.length - 1) { l3mtPlay(false); return; } l3mtGo(l3mt.i + 1); }, 1500); l3mtGo(l3mt.i); } else l3mtBvhDefer && (l3mt.bvhT = setTimeout(() => { const list = [...l3mt.bvh]; l3mt.bvh.clear(); list.forEach(m => { if (m.parent && m.geometry && !m.geometry.boundsTree) l3BvhSchedule(m); }); }, 900)); l3mtRender(true); }
+/* Steg med händelser spelas upp innan nästa steg (lagesplan-3dmontseq.js). */
+function l3mtPlaySeq() { if (typeof l3sqRun !== "function" || !l3mt.play) return; const st = l3mt.cur && l3mt.cur.steps[l3mt.i]; if (st && (st.ev || []).length) { l3sq.u = 0; l3sqRun(l3mt.i, () => { l3sq.runEnd = performance.now(); if (typeof l3sqBarSync === "function") l3sqBarSync(); }); } }
+function l3mtPlay(on) { l3mt.play = on; clearInterval(l3mt.timer); l3mt.timer = null; if (on && l3mt.cur) { if (l3mt.i >= l3mt.cur.steps.length - 1) l3mt.i = 0; l3mt.timer = setInterval(() => { if (typeof l3sq !== "undefined" && (l3sq.run || performance.now() - (l3sq.runEnd || 0) < 900)) return; if (!l3mt.cur || l3mt.i >= l3mt.cur.steps.length - 1) { l3mtPlay(false); return; } l3mtGo(l3mt.i + 1); l3mtPlaySeq(); }, 1500); l3mtGo(l3mt.i); l3mtPlaySeq(); } else l3mtBvhDefer && (l3mt.bvhT = setTimeout(() => { const list = [...l3mt.bvh]; l3mt.bvh.clear(); list.forEach(m => { if (m.parent && m.geometry && !m.geometry.boundsTree) l3BvhSchedule(m); }); }, 900)); l3mtRender(true); }
 
 
 /* ---- Objektstatus (Victor 2026-10-24: "alla verktyg som jag har i TC-montageordningen"): monterad / skadad / försenad + kommentar per objekt och steg ----------------------------- */
@@ -278,6 +282,7 @@ function l3mtRender(soft, oldI) {
     d.querySelectorAll("[data-mtrow]").forEach(r => { const k = Number(r.dataset.mtrow); r.classList.toggle("on", k === l3mt.sel); r.classList.toggle("cur", k === l3mt.i); });
     d.querySelectorAll("[data-gbar]").forEach(r => { const k = Number(r.dataset.gbar); r.classList.toggle("on", k === l3mt.sel); r.classList.remove("done", "curp", "fut"); r.classList.add(k < l3mt.i ? "done" : k === l3mt.i ? "curp" : "fut"); });
     const row = d.querySelector(`[data-mtrow="${l3mt.sel}"]`); if (row && l3mt.play) row.scrollIntoView({ block: "nearest" });
+    if (typeof l3sqBarHtml === "function") { const ob = d.querySelector(".v3-sq-bar"), nb = l3sqBarHtml(); if (ob || nb) { const t = document.createElement("div"); t.innerHTML = nb; if (ob) ob.replaceWith(...t.childNodes); else { const pl = d.querySelector(".v3-mt-play"); if (pl && t.firstChild) pl.after(t.firstChild); } } }
     if (d.dataset.sel !== String(l3mt.sel)) l3mtRenderEd(d, views); return;
   }
   const hasModelsMsg = hasModels ? "" : "Läs in byggnadens IFC-modell först (Lager → 3D-modeller).";
@@ -288,7 +293,7 @@ function l3mtRender(soft, oldI) {
   const cur = views[l3mt.i];
   const play = `<div class="v3-mt-play"><button type="button" data-mt="first" title="Första steget">⏮</button><button type="button" data-mt="prev" title="Föregående">◀</button><button type="button" data-mt="play" class="${l3mt.play ? "on" : ""}">${l3mt.play ? "❚❚ Paus" : "▶ Spela"}</button><button type="button" data-mt="next" title="Nästa">▶</button><button type="button" data-mt="last" title="Sista steget">⏭</button>
     <input type="range" id="mtSlider" min="0" max="${Math.max(0, views.length - 1)}" value="${l3mt.i}"${views.length ? "" : " disabled"}><span class="v3-mt-cur">${cur ? `Steg ${l3mt.i + 1} av ${views.length} · <b>${E(cur.st.name)}</b> · ${l3mtSd(cur.s)} – ${l3mtSd(cur.e)}` : "Inga steg än"}</span>
-    <label class="v3-chk"><input type="checkbox" id="mtFollow"${l3mt.follow ? " checked" : ""}> Följ kamera</label><label class="v3-chk" title="Monterade objekt gröna, skadade röda och försenade orange i 3D"><input type="checkbox" id="mtStat"${l3mt.statCol !== false ? " checked" : ""}> Färga efter status</label>${l3mtProg(C)}</div>${l3mtVisHtml()}`;
+    <label class="v3-chk"><input type="checkbox" id="mtFollow"${l3mt.follow ? " checked" : ""}> Följ kamera</label><label class="v3-chk" title="Monterade objekt gröna, skadade röda och försenade orange i 3D"><input type="checkbox" id="mtStat"${l3mt.statCol !== false ? " checked" : ""}> Färga efter status</label>${l3mtProg(C)}</div>${typeof l3sqBarHtml === "function" ? l3sqBarHtml() : ""}${l3mtVisHtml()}`;
   const list = views.map((x, i) => { const n = C.per[i].length, tot = C.tot[i]; return `<div class="v3-mt-row${i === l3mt.sel ? " on" : ""}${i === l3mt.i ? " cur" : ""}" data-mtrow="${i}"><span class="n">${i + 1}</span><span class="t"><b>${E(x.st.name)}</b><small>${l3mtSd(x.s)} – ${l3mtSd(x.e)}${x.st.kind === "act" ? (x.missing ? " · aktiviteten finns inte längre" : " · tidplan") : ""}${x.st.temp ? " · temporär" : ""}</small></span><span class="o${tot && n < tot ? " warn" : ""}" title="${n} av ${tot} objekt finns i de inlästa modellerna">${n}${tot && n < tot ? "/" + tot : ""} obj</span></div>`; }).join("");
   const left = l3mt.view === "obj" ? l3mtObjHtml(C) : l3mt.view === "gantt" ? `<div class="v3-mt-gantt" id="mtGantt">${l3mtGanttHtml(views)}</div>` : `<div class="v3-mt-list">${list}<button type="button" class="v3-mt-add" data-mt="addstep">＋ Steg från markering${l3bs.sel.length ? ` (${l3bs.sel.length} objekt)` : ""}</button><button type="button" class="v3-mt-add2" data-mt="addfree">＋ Tomt steg</button></div>`;
   const keep = d.querySelector(".v3-mt-list, .v3-mt-gantt"), top = keep ? keep.scrollTop : 0, lft = keep ? keep.scrollLeft : 0;
@@ -303,6 +308,7 @@ function l3mtRenderEd(d, views) {
   host.innerHTML = `<div class="v3-mt-ed"><label>Namn<input data-f="name" value="${E(st.name)}"></label>
       ${isAct ? `<div class="v3-mt-hint">Kopplat till aktiviteten i tidplanen (${l3mtSd(selv.ppS) || "?"} – ${l3mtSd(selv.ppE) || "?"}). Eget förslag på datum:</div><div class="v3-mt-two"><label>Start<input type="date" data-f="pS" value="${E(st.pS || "")}"></label><label>Slut<input type="date" data-f="pE" value="${E(st.pE || "")}"></label></div>`
       : `<div class="v3-mt-two"><label>Start<input type="date" data-f="start" value="${E(st.start || "")}" title="Tomt = sekvensens start eller efter föregående"></label><label>Längd (dagar)<input type="number" min="1" data-f="dur" value="${E(st.dur || 1)}"></label></div>`}
+      ${typeof l3sqEdHtml === "function" ? l3sqEdHtml(st, l3mt.sel) : ""}
       <label>Väntar på<span class="v3-mt-deps">${others.length ? others.map(o => `<label class="v3-chk"><input type="checkbox" data-dep="${E(o.st.id)}"${(st.deps || []).includes(o.st.id) ? " checked" : ""}> ${o.i + 1}. ${E(o.st.name).slice(0, 28)}</label>`).join("") : "<em>inga andra steg</em>"}</span></label>
       <label>Anteckning<textarea data-f="note" rows="2">${E(st.note || "")}</textarea></label>
       <div class="v3-mt-objs"><b>${tg}</b> objekt <button type="button" data-mt="setobj" title="Byt stegets objekt mot markeringen i 3D">Sätt från markering</button><button type="button" data-mt="addobj" title="Lägg markeringen till stegets objekt">Lägg till</button><button type="button" data-mt="showobj">Markera i 3D</button>${(st.objs || []).length ? `<button type="button" data-mt="clrobj">Rensa egna</button>` : ""}</div>
@@ -351,6 +357,7 @@ async function l3mtClick(e) {
     if (tr && !t.closest("input")) { const k = tr.dataset.ok, C = l3mtCache(); if (!C) return; if (e.ctrlKey || e.metaKey || e.shiftKey) { if (l3mt.osel.has(k)) l3mt.osel.delete(k); else l3mt.osel.add(k); } else { l3mt.osel = new Set([k]); }
       const r = l3mtObjRows(C).filter(x => l3mt.osel.has(x.key)), ents = r.flatMap(x => x.ents); if (ents.length && typeof l3bsSet === "function") l3bsSet(ents.map(x => ({ mesh: x.mesh, ri: x.ri })));
       const w = document.getElementById("mtObjBody"); if (w) w.innerHTML = l3mtObjBody(C); const bb = document.querySelector(".v3-mt-bulk"); if (bb) { bb.querySelector("b").textContent = l3mt.osel.size ? l3mt.osel.size + " valda" : "Markera rader"; bb.querySelectorAll("button[data-mt]").forEach(b => { if (b.dataset.mt !== "ball") b.disabled = !l3mt.osel.size; }); } return; } }
+  if (typeof l3sqClick === "function" && e.target.closest && e.target.closest("[data-sq]")) { await l3sqClick(e); return; }
   const t = e.target, b = t.closest("[data-mt]"), s = l3mt.cur;
   const row = t.closest("[data-mtrow]"); if (row && !b && !t.closest("[data-gbar]")) { l3mtGo(Number(row.dataset.mtrow)); return; }
   if (!b) return; const k = b.dataset.mt, st = s && s.steps[l3mt.sel];
@@ -383,6 +390,7 @@ async function l3mtClick(e) {
 }
 function l3mtChange(e) {
   const t = e.target, s = l3mt.cur;
+  if (typeof l3sqField === "function" && (t.dataset.sqf || t.id === "sqSpd")) { if (t.id === "sqSpd") l3sqInput(t); else l3sqField(t); return; }
   if (t.id === "mtSel") { l3mtOpen(t.value || null); return; }
   if (t.id === "mtFollow") { l3mt.follow = t.checked; return; }
   if (t.id === "mtStat") { l3mt.statCol = t.checked; try { l3SetPref("mtStat", t.checked); } catch (x) { /* */ } l3mtApply({ noCam: true, full: true }); return; }
@@ -396,6 +404,7 @@ function l3mtChange(e) {
 }
 function l3mtInput(e) {
   const t = e.target, s = l3mt.cur;
+  if (typeof l3sqInput === "function" && (t.id === "sqSlider" || t.dataset.sqf === "name")) { l3sqInput(t); return; }
   if (t.id === "mtSlider") { l3mtGo(Number(t.value)); return; }
   if (t.id === "mtQ") { l3mt.q = t.value; const C = l3mtCache(), w = document.getElementById("mtObjBody"); if (w && C) w.innerHTML = l3mtObjBody(C); return; }
   if (t.dataset.oc !== undefined) { const M = l3mtMarks(), k = t.dataset.oc, m = M[k] || (M[k] = {}); m.c = t.value; if (!(m.m || m.s || m.f || m.c)) delete M[k]; l3mt.dirty = true; return; }
