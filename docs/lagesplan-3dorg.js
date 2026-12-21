@@ -155,22 +155,27 @@ async function l3tcLoadProjects() {
     const ps = await tclProjects();
     const cur = l3tcProj(), hit = cur && ps.find(x => x.id === cur.id);
     if (hit) l3tcProjSet(hit); // namn och region från listan
-    else if (!cur) { const nsv = ps.find(x => /NSV/i.test(x.name)); if (nsv) l3tcProjSet(nsv); }
+    else if (!cur) { const nsv = ps.find(x => /NSV/i.test(x.name)); if (nsv) { l3tcProjSet(nsv); l3tcProjChanged(); } }
     if (!ps.length) l3tc.err = "Hittade inga projekt i Trimble Connect för inloggningen.";
   } catch (e) { l3tc.err = e.message; }
   l3tc.busy = false; l3tcRerender();
 }
-function l3tcRerender() { l3orgRender(); if (typeof l3plRenderTab === "function") l3plRenderTab(); }
+/* Nytt projekt: mapparna i Lager läses om från det. */
+function l3tcProjChanged() {
+  if (typeof l3lay !== "undefined" && l3lay) { l3lay.root = null; l3lay.folders && l3lay.folders.clear(); l3lay.open && l3lay.open.clear(); l3lay.err = ""; l3lay.rootTried = false; }
+  if (typeof tcd !== "undefined") tcd.baseFor = "";
+}
+function l3tcRerender() { l3orgRender(); if (typeof l3plRenderTab === "function") l3plRenderTab(); if (typeof l3LayersRender === "function") l3LayersRender(); }
 function l3tcBind(host) {
   const lb = host.querySelector("#v3TcLogin");
   if (lb) lb.onclick = async () => {
-    if (tclLoggedIn()) { tclLogout(); l3tc.err = ""; l3tc.tried = false; l3tcRerender(); return; }
+    if (tclLoggedIn()) { tclLogout(); l3tc.err = ""; l3tc.tried = false; l3tcProjChanged(); l3tcRerender(); return; }
     l3tc.busy = true; l3tc.err = ""; l3tcRerender();
     try { await tclLogin(); l3Status("Inloggad i Trimble Connect."); l3tc.busy = false; await l3tcLoadProjects(); if (l3tcProj()) l3orgFetch(); }
     catch (e) { l3tc.busy = false; l3tc.err = e.message; l3tcRerender(); }
   };
   const ps = host.querySelector("#v3TcProj");
-  if (ps) ps.onchange = () => { const p = (tcl.projects || []).find(x => x.id === ps.value); if (!p) return; l3tcProjSet(p); l3Status(`Trimble Connect-projekt: ${p.name}. Hämtar Organizer…`); l3orgFetch(); };
+  if (ps) ps.onchange = () => { const p = (tcl.projects || []).find(x => x.id === ps.value); if (!p) return; l3tcProjSet(p); l3tcProjChanged(); l3Status(`Trimble Connect-projekt: ${p.name}. Hämtar Organizer…`); l3orgFetch(); };
 }
 
 /* Organizer som JSON-fil (Victor 2026-11-23: "Går det att importera uppdelning jag har gjort i organizer … in i
