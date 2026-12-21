@@ -182,8 +182,30 @@ const G = i => ('3' + String(i).padStart(21, 'B')).slice(0, 22);
     await page.evaluate(() => { l3SetPref('laySort', 'tree'); l3SetPref('layBrowse', 'models'); l3lay.root = null; l3lay.rootTried = false; l3LayersRender(); });
     await page.waitForFunction(() => /Hus\.ifc/.test(document.body.textContent) && document.querySelector('#v3TcProj'), null, { timeout: 6000 }).catch(async () => fail('Mappträdet: ' + await page.evaluate(() => JSON.stringify({ err: l3lay.err, root: l3lay.root }))));
     if (process.env.ORGPLANPNG) { const el = await page.$('#v3PalLayers') || await page.$('.v3-pal'); if (el) await el.screenshot({ path: process.env.ORGPLANPNG.replace(/\.png$/, '-lager.png') }); }
+    // Sparade modeller i Lager som inte finns här hämtas via TC med inloggningen (Victor 2026-12-21)
+    const sv = await page.evaluate(async () => {
+      const calls = [], orig = askOpener;
+      askOpener = function (type, x) { calls.push([type, x && (x.fileId || x.modelId)]); return orig.apply(this, arguments); };
+      l3bRemember({ id: 'TCMOD1', name: 'Tänd.ifc', version: '', pl: { position: { x: 1, y: 2, z: 3 } } }, true);
+      await l3bLoad([{ id: 'TCMOD1', name: 'Tänd.ifc', pl: null }]);
+      const tand = calls.slice();
+      // Efter inloggning: de som saknas lämnas till l3bLoad
+      const real = l3bLoad; let got = null; l3bLoad = async list => { got = list.map(w => w.id); return { missing: [] }; };
+      l3bRemember({ id: 'f:f1', fileId: 'f1', name: 'Hus.ifc', parentId: 'R0' }, true);
+      await l3bAfterTcLogin(); l3bLoad = real;
+      // Utloggad: modellen ligger kvar som tänd (ingen kontakt), inte släckt
+      tclLogout(); l3tcProjChanged(); calls.length = 0;
+      await l3bLoad([{ id: 'f:f1', fileId: 'f1', name: 'Hus.ifc' }]);
+      const kept = l3bRememberedAll().find(x => x.id === 'f:f1');
+      askOpener = orig;
+      return { tand, got, kept: kept && kept.on, st: (document.getElementById('v3Status') || {}).textContent || '' };
+    });
+    if (JSON.stringify(sv.tand[0]) !== JSON.stringify(['tcFile', 'TCMOD1'])) fail('Tänd modell hämtas som fil via inloggningen: ' + JSON.stringify(sv));
+    if (!sv.got || !sv.got.includes('f:f1')) fail('Efter inloggning hämtas de sparade modellerna: ' + JSON.stringify(sv));
+    if (sv.kept !== true) fail('Utan kontakt ska modellen ligga kvar som tänd: ' + JSON.stringify(sv));
+    console.log('OK: sparade modeller i Lager hämtas via TC med inloggningen (även tända TC-modeller), utan kontakt ligger de kvar tända');
     // Utloggad: ＋ erbjuder inloggning i stället
-    const out = await page.evaluate(() => { tclLogout(); l3tcProjChanged(); l3SetPref('laySort', 'list'); l3LayersRender(); return [...document.querySelectorAll('[data-l3l-tclogin]')].length; });
+    const out = await page.evaluate(() => { l3SetPref('laySort', 'list'); l3LayersRender(); return [...document.querySelectorAll('[data-l3l-tclogin]')].length; });
     if (!out) fail('Utloggad: ＋ ska ha Hämta från Trimble Connect (logga in)');
     if (errors.length) fail('Sidfel: ' + errors.join(' | '));
     console.log('OK: Lager › 3D-modeller – mappar, filer och versioner från TC med egen inloggning, inloggning i ＋-menyn');
