@@ -156,6 +156,7 @@ window.addEventListener("message", ev => {
 });
 function l3tgOnMsg(m, pop) {
   if (m.t === "popupClosed") { l3tgPopBack(); return; }
+  if (m.t === "dragAct" || m.t === "dragActEnd") { if (typeof l3adFromGantt === "function") l3adFromGantt(m); return; }
   if (m.t === "ready") { l3tg.ready = true; l3tgSend({ t: "init", ...l3tgInit() }); }
   else if (m.t === "loaded") { l3tg.loaded = true; l3tgSend({ t: "compact", on: pop ? false : !l3tgTools() }); l3tgSelSync(); clearTimeout(l3tg.wd); const f = document.querySelector("#v3PlanDock .v3-tg-fail"); if (f) f.remove(); l3tgSig(); }
   else if (m.t === "changed") { clearTimeout(l3tg.dt); l3tg.dt = setTimeout(async () => { l3pl.rows = null; await l3plLoad(true); if (typeof l3gmApply === "function") l3gmApply(true); l3tgSig(); }, 700); }
