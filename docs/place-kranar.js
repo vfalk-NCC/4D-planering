@@ -37,3 +37,11 @@ function placeKranPartPts(pt, slewDeg) {
   for (let i = 0; i < pt.p.length; i += 3) { const x = pt.p[i], y = pt.p[i + 1]; out[i] = x * c - y * s; out[i + 1] = x * s + y * c; out[i + 2] = pt.p[i + 2]; }
   return out;
 }
+
+/* Kranens radie och spetshöjd i det ställda läget (bomvinkel, jibb, utskjut via place-rigg.js), annars bibliotekets värden.
+   Meter från svängaxeln, utan överdelens sväng. */
+function placeKranSpets(p) {
+  const s = typeof placeRiggPunkt === "function" ? placeRiggPunkt(p, "spets", { slew: false }) : null;
+  if (s) return { R: Math.round(Math.hypot(s[0], s[1]) * 100) / 100, z: s[2], rigg: true };
+  const k = placeKranOf(p && p.type); return k ? { R: Number(k.R) || 0, z: k.bbox ? k.bbox.max[2] - 1.5 : 0, rigg: false } : null;
+}

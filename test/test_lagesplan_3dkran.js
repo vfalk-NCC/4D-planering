@@ -84,6 +84,20 @@ const PP = [
     if (B.type !== 'model:kran-lr1300-crane-2-s6-r34p6' || !/R34,6/.test(B.name) || B.slew !== 90 || !B.x || Math.abs(B.rz - Math.PI / 2) > 1e-6) fail('Byte av arbetsläge: ' + J(B));
     console.log('OK: arbetsläget bytt till ' + B.name + ', vridningen behölls');
 
+    // 4b) bomvinkeln i rutan Rörliga delar: ringen och montagesekvensens spets följer radien
+    const RG = await page.evaluate(async id => {
+      const p = placements.find(q => q.id === id); l3SelectIds([id]); l3RenderSide();
+      const ring = document.querySelector('[data-kran="ring"]'); if (ring && !ring.checked) { ring.checked = true; ring.dispatchEvent(new Event('change')); }
+      const r0 = p.R, sq0 = l3sqCraneOf(p);
+      const bom = document.querySelector('[data-rigg="bom"]'); if (!bom) return { err: 'inget bomreglage' };
+      bom.value = '60'; bom.dispatchEvent(new Event('input')); bom.dispatchEvent(new Event('change'));
+      const sq = l3sqCraneOf(p), g = l3.placeMeshes.get(id); let ringR = 0;
+      g.traverse(o => { if (o.userData && o.userData.reach && o.isLineLoop) { const a = o.geometry.getAttribute('position'); ringR = Math.hypot(a.getX(0), a.getY(0)); } });
+      return { r0, r1: p.R, led: p.led, ringR, sqR0: sq0.R, sqR: sq.R, sqTop: sq.top, lbl: (document.querySelector('[data-kran-r]') || {}).textContent };
+    }, P.id);
+    if (RG.err || !(RG.r1 > RG.r0 + 10) || Math.abs(RG.ringR - RG.r1) > 0.05 || Math.abs(RG.sqR - RG.r1) > 0.05 || !(RG.sqTop > 20) || RG.lbl !== String(Math.round(RG.r1 * 10) / 10).replace('.', ',')) fail('Ringen ska följa bomvinkeln: ' + J(RG));
+    console.log(`OK: bomvinkel 60° – radien ${RG.r0} → ${RG.r1} m, ringen och montagesekvensen följer (spets ${RG.sqTop.toFixed(1)} m)`);
+
     // 5) IFC-exporten: överdelen vriden även i filen, kranens data som egenskaper
     const I = await page.evaluate(async id => { const r = await placeIfcTextFor([id]); return { n: r.n, len: r.text.length, slew: /Överdelens vridning grader/.test(decodeURIComponent(escape(r.text))) || /\\X2\\00D6\\X0\\verdelens/.test(r.text), kran: /'Kran'/.test(r.text) || /IFCTEXT\('Kran'\)/.test(r.text) || r.text.includes('LR 1300 kran 2') }; }, P.id);
     if (I.n !== 1 || !I.kran) fail('IFC-exporten: ' + J(I));

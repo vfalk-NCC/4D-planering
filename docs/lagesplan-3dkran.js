@@ -18,14 +18,14 @@ function l3kranHtml(p) {
   const k = placeKranOf(p.type); if (!k) return "";
   if (typeof L3SF_OPEN !== "undefined" && !L3SF_OPEN.includes("Kran")) L3SF_OPEN.push("Kran");   // avsnittet är öppet från början (lagesplan-3dpin.js)
   const esc = typeof escHtml === "function" ? escHtml : s => String(s), sl = placeKranSlew(p), fam = placeKranFamily(k);
-  const ringOn = Number(p.R) > 0 && p.reachMode && p.reachMode !== "off";
+  const ringOn = Number(p.R) > 0 && p.reachMode && p.reachMode !== "off", R = (placeKranSpets(p) || {}).R || k.R;
   return `<div class="v3-sec">Kran</div>
     <label class="v3-field" style="display:block;margin:6px 0;" title="Vrider överdelen (bom, jibb, linor och motvikt) kring svängaxeln. Undervagnen står kvar. Grader moturs sett ovanifrån."><span>Vrid överdelen</span>
       <div style="display:flex;gap:6px;align-items:center;"><input type="range" data-kran="slew" min="-180" max="180" step="1" value="${sl}" style="flex:1;" />
       <div class="v3-in" style="width:76px;"><input type="text" inputmode="decimal" data-kran="slewN" value="${l3kranFmt(sl)}" /><em>°</em></div></div></label>
     <div class="v3-kran-btns" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 8px;"><button type="button" data-kran-step="-15" title="Vrid överdelen 15° medurs">↻ −15°</button><button type="button" data-kran-step="0" title="Överdelen rakt fram längs undervagnen (som i IFC:n)">0°</button><button type="button" data-kran-step="15" title="Vrid överdelen 15° moturs">↺ +15°</button><button type="button" data-kran-step="180" title="Vänd överdelen ett halvt varv">180°</button></div>
     ${fam.length > 1 ? `<label class="v3-field"><span>Arbetsläge</span><select data-kran="state">${fam.map(x => `<option value="${esc(x.id)}"${x.id === k.id ? " selected" : ""}>${esc(x.state)}</option>`).join("")}</select></label>` : ""}
-    ${k.R ? `<label class="v3-chk" style="display:block;margin:6px 0;" title="Visar arbetsradien (${l3kranFmt(k.R)} m från svängaxeln) som en ring på marken. Färg och form ställs under Räckvidd."><input type="checkbox" data-kran="ring" ${ringOn ? "checked" : ""} /> Visa arbetsradien ${l3kranFmt(k.R)} m som ring</label>` : ""}
+    ${R ? `<label class="v3-chk" style="display:block;margin:6px 0;" title="Visar arbetsradien (${l3kranFmt(R)} m från svängaxeln till spetsen i kranens läge) som en ring på marken. Ringen följer bommen och jibben när de ställs. Färg och form ställs under Räckvidd."><input type="checkbox" data-kran="ring" ${ringOn ? "checked" : ""} /> Visa arbetsradien <span data-kran-r>${l3kranFmt(R)}</span> m som ring</label>` : ""}
     <div class="v3-sub" data-kran-info style="line-height:1.5;">${(typeof placeRiggInfo === "function" ? placeRiggInfo(p, k.info) : k.info).map(([a, b]) => `${esc(a)} <b>${esc(b)}</b>`).join(" · ")}</div>
     <div class="v3-sub" style="opacity:.75;">Källa: ${esc(k.src || k.ifc + ".ifc")} · samordningsmodell, inte lyftplan</div>`;
 }
@@ -46,8 +46,9 @@ function l3kranBind(side, p) {
     const nk = placeKranById.get(st.value); if (!nk || nk.id === k.id) return;
     start();
     const oldName = p.name;
-    if (Number(p.R) > 0 && Math.abs(Number(p.R) - (k.R || 0)) < 0.01) p.R = nk.R || p.R;   // ringen följer med till det nya läget
-    p.type = `model:${nk.id}`;
+    const folj = l3kranRingFoljer(p, k);
+    p.type = `model:${nk.id}`; delete p.led;   // det nya läget har egna leder och utgångsvärden
+    if (folj) { p.R = nk.R || p.R; p.Rkran = 1; }   // ringen följer med till det nya läget
     if (!oldName || oldName.startsWith(k.name)) p.name = nk.name + (oldName || "").slice(k.name.length);   // "… R19,5 1" → "… R34,6 1"
     if (typeof placeTouch === "function") placeTouch(p);
     if (typeof l3RebuildOne === "function") l3RebuildOne(p);
@@ -58,10 +59,24 @@ function l3kranBind(side, p) {
   const ring = side.querySelector('[data-kran="ring"]');
   if (ring) ring.onchange = () => {
     start();
-    if (ring.checked) { p.R = k.R; p.reachMode = p.reachMode === "cyl" ? "cyl" : "ring"; } else p.reachMode = "off";
+    if (ring.checked) { p.R = (placeKranSpets(p) || {}).R || k.R; p.Rkran = 1; p.reachMode = p.reachMode === "cyl" ? "cyl" : "ring"; } else p.reachMode = "off";
     if (typeof placeTouch === "function") placeTouch(p);
     if (typeof l3RebuildOne === "function") l3RebuildOne(p);
     if (typeof l3Changed === "function") l3Changed();
     snap = false; side.dataset.id = ""; if (typeof l3RenderSide === "function") l3RenderSide();
   };
+}
+
+/* Ringen följer kranens radie om den slogs på här (p.Rkran) eller står på bibliotekets radie (äldre placeringar). */
+function l3kranRingFoljer(p, k) {
+  if (!(Number(p.R) > 0) || !p.reachMode || p.reachMode === "off") return false;
+  return !!p.Rkran || (k && Math.abs(Number(p.R) - (Number(k.R) || 0)) < 0.01);
+}
+/* Anropas av rutan Rörliga delar (lagesplan-3drigg.js) när bommen, jibben eller utskjutet ställts: ringen och radien följer med. */
+function l3kranRiggMoved(p, side) {
+  const k = placeKranOf(p.type), sp = k && placeKranSpets(p); if (!sp || !sp.rigg) return;
+  const el = side && side.querySelector("[data-kran-r]"); if (el) el.textContent = l3kranFmt(sp.R);
+  if (!l3kranRingFoljer(p, k) || Math.abs(Number(p.R) - sp.R) < 0.005) return;
+  p.R = sp.R; p.Rkran = 1;
+  const g = l3kranGrp(p); if (g && typeof l3reachApply === "function") l3reachApply(g, p);
 }
