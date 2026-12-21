@@ -197,7 +197,9 @@ function l3ssRenderSide(side) {
       <div class="v3-ss-op"><span>Färg</span><div class="v3-segs"><button type="button" data-ssc="orig" class="${r.colorMode === "mono" ? "" : "on"}">Original</button><button type="button" data-ssc="mono" class="${r.colorMode === "mono" ? "on" : ""}">Enfärgad</button></div><input type="color" id="v3SsCol" value="${esc(r.color || "#1d4ed8")}" title="Färg på hela ritningen" /></div>
       <div class="v3-ss-h">Läge <em>dra i pilarna (X, Y, Z) eller skriv in – förskjutningen i plan gäller både 2D och 3D</em></div>
       <div class="v3-grid">${f("dx", "Flytta X", l3ssFmt(sh[0]), "m", "Förskjutning österut/västerut från DXF:ens egna koordinater")}${f("dy", "Flytta Y", l3ssFmt(sh[1]), "m", "Förskjutning norrut/söderut")}${f("z3", "Höjd i 3D", l3ssFmt(Number(r.z3) || 0), "m", "Lyft linjerna över marken – bara i 3D")}</div>
-      <div class="v3-grp-acts"><button type="button" id="v3SsApply">Verkställ läget</button><button type="button" id="v3SsReset" ${sh[0] || sh[1] || r.z3 ? "" : "disabled"}>Tillbaka till DXF:ens läge</button></div>`;
+      <div class="v3-grp-acts"><button type="button" id="v3SsApply">Verkställ läget</button><button type="button" id="v3SsReset" ${sh[0] || sh[1] || r.z3 ? "" : "disabled"}>Tillbaka till DXF:ens läge</button></div>
+      <div class="v3-ss-h">Handtaget <em>flytta pilarna närmare det du vill finjustera – ritningen rörs inte</em></div>
+      <div class="v3-grp-acts"><button type="button" id="v3SsPivPick" title="Klicka på en punkt i modellen (fäster mot linjer)">⌖ Sätt handtaget här…</button><button type="button" id="v3SsPivMode" class="${l3ss.pivMode ? "on" : ""}" aria-pressed="${l3ss.pivMode ? "true" : "false"}" title="På: pilarna flyttar bara handtaget. Av: pilarna flyttar ritningen.">${l3ss.pivMode ? "✓ Flyttar bara handtaget" : "Flytta bara handtaget"}</button><button type="button" id="v3SsPivReset" ${l3ss.piv && l3ss.piv[r.id] ? "" : "disabled"} title="Tillbaka till där linjerna ligger tätast">Återställ</button></div>`;
     const on2 = (id, fn) => { const x = side.querySelector("#" + id); if (x) x.onclick = fn; };
     on2("v3SsClose", () => l3ssSelect(null));
     on2("v3SsZoom", () => { if (b) { const c = new THREE.Vector3((b.x0 + b.x1) / 2 - l3.O[0], (b.y0 + b.y1) / 2 - l3.O[1], l3sZ()); l3FlyTo(c, Math.max(10, Math.hypot(b.x1 - b.x0, b.y1 - b.y0) * 0.9)); } });
@@ -226,6 +228,9 @@ function l3ssRenderSide(side) {
     on2("v3SsApply", apply);
     side.querySelectorAll("[data-ssf]").forEach(inp => { inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") apply(); }; });
     on2("v3SsReset", () => l3ssCadMove(r, [0, 0], 0));
+    on2("v3SsPivPick", () => l3ssPivPick(r));
+    on2("v3SsPivMode", () => { l3ss.pivMode = !l3ss.pivMode; l3RenderSide(); l3Status(l3ss.pivMode ? "Pilarna flyttar nu bara handtaget – tryck igen när det sitter rätt." : "Pilarna flyttar ritningen igen."); });
+    on2("v3SsPivReset", () => { if (l3ss.piv) delete l3ss.piv[r.id]; l3ssCadGizmo(r); l3RenderSide(); });
     l3ssCadGizmo(r);
     return;
   }
@@ -259,16 +264,42 @@ function l3ssRenderSide(side) {
 
 /* ---- Flytthandtaget på en markerad DXF/DWG (samma pilar som för IFC-modellerna, lagesplan-3dmovegz.js) ---- */
 const l3ssCadObjs = id => { const out = []; if (typeof l3s === "undefined") return out; if (l3s.cad) l3s.cad.forEach(o => { if (o.userData.cadId === id) out.push(o); }); const t = l3s.text && l3s.text.get(id); if (t && t.meshes) t.meshes.forEach(m => out.push(m)); return out; };
-/* Handtagets läge (SWEREF-meter): ritningens mitt i plan, på den höjd där linjerna ligger. */
+/* Handtagets läge (SWEREF-meter). Standard: där linjerna faktiskt ligger (medianen av punkterna, inte lådans mitt – ett par
+   långt bortkomna linjer drar annars iväg handtaget, Victor 2026-12-21). Eget läge (Sätt handtaget här / Flytta bara handtaget)
+   sparas i l3ss.piv relativt ritningens origo, så det följer med när ritningen flyttas. */
+function l3ssCadMedian(r) {
+  const g = cadGeom.get(r.id); if (!g) return null;
+  const xs = [], ys = []; let n = 0; g.groups.forEach(gr => (gr.raw || []).forEach(a => { n += a.length >> 1; }));
+  const step = Math.max(1, Math.floor(n / 20000)); let k = 0;
+  g.groups.forEach(gr => (gr.raw || []).forEach(a => { for (let j = 0; j + 1 < a.length; j += 2) { if (k++ % step) continue; xs.push(a[j]); ys.push(a[j + 1]); } }));
+  if (!xs.length) return null;
+  const med = v => { v.sort((p, q) => p - q); return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2; };
+  return [g.origin[0] + med(xs) / 1000, g.origin[1] + med(ys) / 1000];
+}
 function l3ssCadGizmoAt(r) {
-  const b = l3ssCadBox(r); if (!b) return null;
+  const g = cadGeom.get(r.id); if (!g) return null;
   const z3 = Number(r.z3) || 0; let z = l3sZ() + l3.O[2] + z3;
   if (r.stats && r.stats.has3d) {   // 3D-ritning: linjernas egen underkant (sparas, eftersom linjerna byggs om efter en flytt)
     const box = new THREE.Box3(); l3ssCadObjs(r.id).forEach(o => { if (o.visible && o.geometry) box.expandByObject(o); });
     if (!box.isEmpty()) { l3ss.z3d = l3ss.z3d || {}; l3ss.z3d[r.id] = box.min.z + l3.O[2] - z3; }
     if (l3ss.z3d && l3ss.z3d[r.id] != null) z = l3ss.z3d[r.id] + z3;
   }
-  return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, z];
+  const pv = l3ss.piv && l3ss.piv[r.id];
+  if (pv) return [g.origin[0] + pv[0], g.origin[1] + pv[1], pv[2] + z3];
+  const m = l3ssCadMedian(r); return m ? [m[0], m[1], z] : null;
+}
+/* Eget läge för handtaget (absoluta koordinater). */
+function l3ssPivSet(r, at) {
+  const g = cadGeom.get(r.id); if (!g || !at) return;
+  l3ss.piv = l3ss.piv || {}; l3ss.piv[r.id] = [at[0] - g.origin[0], at[1] - g.origin[1], at[2] - (Number(r.z3) || 0)];
+}
+function l3ssPivPick(r) {
+  if (typeof l3DlgPick !== "function") return;
+  l3DlgPick(1, ["Klicka där handtaget ska sitta – på en linje i ritningen eller var som helst i modellen"], pts => {
+    const p = pts[0], rec = cads().find(x => x.id === r.id) || r; l3ssPivSet(rec, [p.x, p.y, p.z]);
+    if (l3ss.sel && l3ss.sel.kind === "cad" && l3ss.sel.id === rec.id) { l3ssCadGizmo(rec); l3RenderSide(); }
+    l3Status(`${rec.name}: handtaget flyttat. Dra i pilarna för att flytta ritningen.`);
+  });
 }
 function l3ssCadGizmo(r) {
   if (typeof l3mgShow !== "function" || !l3 || !r) return;
@@ -278,6 +309,7 @@ function l3ssCadGizmo(r) {
     owner: "cadmove",
     move: (dx, dy, dz) => {
       const rec = cads().find(x => x.id === r.id) || r;
+      if (l3ss.pivMode) { const P = l3mg.proxy.position; l3ssPivSet(rec, [P.x + l3.O[0], P.y + l3.O[1], P.z + l3.O[2]]); l3Render(); return; }   // bara handtaget flyttas
       if (!l3ss.drag || l3ss.drag.id !== rec.id) l3ss.drag = { id: rec.id, d: [0, 0, 0], sh: cadShiftOf(rec).slice(), z3: Number(rec.z3) || 0 };
       const D = l3ss.drag; D.d[0] += dx; D.d[1] += dy; D.d[2] += dz;
       l3ssCadObjs(rec.id).forEach(o => { o.position.x += dx; o.position.y += dy; o.position.z += dz; });
@@ -293,7 +325,7 @@ function l3ssCadGizmo(r) {
     }
   });
 }
-function l3ssCadGizmoOff() { l3ss.drag = null; if (typeof l3mgHide === "function" && typeof l3 !== "undefined" && l3) l3mgHide("cadmove"); }
+function l3ssCadGizmoOff() { l3ss.drag = null; l3ss.pivMode = false; if (typeof l3mgHide === "function" && typeof l3 !== "undefined" && l3) l3mgHide("cadmove"); }
 
 /* ---- Flytta en DXF (förskjutning i plan + höjd i 3D), sparas i lagret; Ctrl+Z ångrar ------------------ */
 function l3ssCadMove(r, shift, z3, noUndo) {
