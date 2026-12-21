@@ -199,7 +199,7 @@ function l3ssRenderSide(side) {
       <div class="v3-grid">${f("dx", "Flytta X", l3ssFmt(sh[0]), "m", "Förskjutning österut/västerut från DXF:ens egna koordinater")}${f("dy", "Flytta Y", l3ssFmt(sh[1]), "m", "Förskjutning norrut/söderut")}${f("z3", "Höjd i 3D", l3ssFmt(Number(r.z3) || 0), "m", "Lyft linjerna över marken – bara i 3D")}</div>
       <div class="v3-grp-acts"><button type="button" id="v3SsApply">Verkställ läget</button><button type="button" id="v3SsReset" ${sh[0] || sh[1] || r.z3 ? "" : "disabled"}>Tillbaka till DXF:ens läge</button></div>
       <div class="v3-ss-h">Handtaget <em>flytta pilarna närmare det du vill finjustera – ritningen rörs inte</em></div>
-      <div class="v3-grp-acts"><button type="button" id="v3SsPivPick" title="Klicka på en punkt i modellen (fäster mot linjer)">⌖ Sätt handtaget här…</button><button type="button" id="v3SsPivMode" class="${l3ss.pivMode ? "on" : ""}" aria-pressed="${l3ss.pivMode ? "true" : "false"}" title="På: pilarna flyttar bara handtaget. Av: pilarna flyttar ritningen.">${l3ss.pivMode ? "✓ Flyttar bara handtaget" : "Flytta bara handtaget"}</button><button type="button" id="v3SsPivReset" ${l3ss.piv && l3ss.piv[r.id] ? "" : "disabled"} title="Tillbaka till där linjerna ligger tätast">Återställ</button></div>`;
+      <div class="v3-grp-acts"><button type="button" id="v3SsPivPick" title="Klicka på en punkt i modellen (fäster mot linjer)">⌖ Sätt handtaget här…</button><button type="button" id="v3SsPivMode" class="${l3ss.pivMode ? "on" : ""}" aria-pressed="${l3ss.pivMode ? "true" : "false"}" title="Nästa drag i pilarna flyttar bara handtaget – sedan flyttar pilarna ritningen igen.">${l3ss.pivMode ? "✓ Dra nu i pilarna för att flytta handtaget" : "Flytta bara handtaget"}</button><button type="button" id="v3SsPivReset" ${l3ss.piv && l3ss.piv[r.id] ? "" : "disabled"} title="Tillbaka till där linjerna ligger tätast (eller närmast det du tittar på om det är utanför bilden)">Återställ</button></div>`;
     const on2 = (id, fn) => { const x = side.querySelector("#" + id); if (x) x.onclick = fn; };
     on2("v3SsClose", () => l3ssSelect(null));
     on2("v3SsZoom", () => { if (b) { const c = new THREE.Vector3((b.x0 + b.x1) / 2 - l3.O[0], (b.y0 + b.y1) / 2 - l3.O[1], l3sZ()); l3FlyTo(c, Math.max(10, Math.hypot(b.x1 - b.x0, b.y1 - b.y0) * 0.9)); } });
@@ -286,7 +286,26 @@ function l3ssCadGizmoAt(r) {
   }
   const pv = l3ss.piv && l3ss.piv[r.id];
   if (pv) return [g.origin[0] + pv[0], g.origin[1] + pv[1], pv[2] + z3];
-  const m = l3ssCadMedian(r); return m ? [m[0], m[1], z] : null;
+  const m = l3ssCadMedian(r); if (!m) return null;
+  // Ligger den punkten utanför bilden eller långt bortom det man tittar på (Victor 2026-12-21: handtaget hamnade vid horisonten,
+  // blev jättestort när det drogs och ritningen gick inte att flytta): närmaste linjepunkt till det man tittar på i stället.
+  if (!l3ssInView([m[0], m[1], z])) { const n = l3ssCadNearest(r); if (n) return [n[0], n[1], z]; }
+  return [m[0], m[1], z];
+}
+/* Syns punkten (absoluta koordinater) i bilden och ligger den inte mycket längre bort än det man tittar på? */
+function l3ssInView(a) {
+  if (!l3 || !l3.camera) return true;
+  const v = new THREE.Vector3(a[0] - l3.O[0], a[1] - l3.O[1], a[2] - l3.O[2]), d = l3.camera.position.distanceTo(v), t = l3.orbit ? l3.camera.position.distanceTo(l3.orbit.target) : d;
+  const q = v.clone().project(l3.camera);
+  return q.z < 1 && Math.abs(q.x) < 0.9 && Math.abs(q.y) < 0.9 && d < Math.max(30, t * 3);
+}
+/* Ritningens punkt närmast det man tittar på (orbitens mittpunkt). */
+function l3ssCadNearest(r) {
+  const g = cadGeom.get(r.id); if (!g || !l3 || !l3.orbit) return null;
+  const T = l3.orbit.target, tx = (T.x + l3.O[0] - g.origin[0]) * 1000, ty = (T.y + l3.O[1] - g.origin[1]) * 1000;
+  let best = null, bd = Infinity;
+  g.groups.forEach(gr => (gr.raw || []).forEach(a => { for (let j = 0; j + 1 < a.length; j += 2) { const dx = a[j] - tx, dy = a[j + 1] - ty, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = [a[j], a[j + 1]]; } } }));
+  return best ? [g.origin[0] + best[0] / 1000, g.origin[1] + best[1] / 1000] : null;
 }
 /* Eget läge för handtaget (absoluta koordinater). */
 function l3ssPivSet(r, at) {
@@ -309,7 +328,11 @@ function l3ssCadGizmo(r) {
     owner: "cadmove",
     move: (dx, dy, dz) => {
       const rec = cads().find(x => x.id === r.id) || r;
-      if (l3ss.pivMode) { const P = l3mg.proxy.position; l3ssPivSet(rec, [P.x + l3.O[0], P.y + l3.O[1], P.z + l3.O[2]]); l3Render(); return; }   // bara handtaget flyttas
+      { // Handtaget får inte rusa förbi kameran (ett handtag långt bort flyttar kilometervis per pixel och blev "jättestort")
+        const P = l3mg.proxy.position, q = P.clone().project(l3.camera);
+        if (q.z >= 1 || l3.camera.position.distanceTo(P) < 1) { P.set(P.x - dx, P.y - dy, P.z - dz); if (l3mg.last) l3mg.last.copy(P); l3Render(); return; }
+      }
+      if (l3ss.pivMode) { const P = l3mg.proxy.position; l3ssPivSet(rec, [P.x + l3.O[0], P.y + l3.O[1], P.z + l3.O[2]]); l3ss.pivMoved = true; l3Render(); return; }   // bara handtaget flyttas
       if (!l3ss.drag || l3ss.drag.id !== rec.id) l3ss.drag = { id: rec.id, d: [0, 0, 0], sh: cadShiftOf(rec).slice(), z3: Number(rec.z3) || 0 };
       const D = l3ss.drag; D.d[0] += dx; D.d[1] += dy; D.d[2] += dz;
       l3ssCadObjs(rec.id).forEach(o => { o.position.x += dx; o.position.y += dy; o.position.z += dz; });
@@ -318,6 +341,8 @@ function l3ssCadGizmo(r) {
       l3Render();
     },
     end: () => {
+      // Flytta bara handtaget gäller ett drag – sedan flyttar pilarna ritningen igen (Victor 2026-12-21: "det gick inte att flytta när jag flyttade gizmon").
+      if (l3ss.pivMode && l3ss.pivMoved) { l3ss.pivMode = false; l3ss.pivMoved = false; l3RenderSide(); l3Status("Handtaget flyttat – dra i pilarna igen för att flytta ritningen."); return; }
       const D = l3ss.drag; l3ss.drag = null; if (!D) return;
       const rec = cads().find(x => x.id === D.id); if (!rec) return;
       if (Math.abs(D.d[0]) < 5e-4 && Math.abs(D.d[1]) < 5e-4 && Math.abs(D.d[2]) < 5e-4) { l3ssCadObjs(rec.id).forEach(o => { o.position.x -= D.d[0]; o.position.y -= D.d[1]; o.position.z -= D.d[2]; }); l3Render(); return; }
