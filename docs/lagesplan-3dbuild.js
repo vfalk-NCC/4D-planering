@@ -337,7 +337,7 @@ function l3bDb() {
   });
 }
 const l3bPlaceSig = w => { if (!w || !(w.fileId || w.adj)) return ""; const s = JSON.stringify([w.pl || null, w.adj || null]); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return "|p" + (h >>> 0).toString(36); };
-const l3bCacheKey = w => (w && w.version ? `v3|${projectId}|${w.fileId ? "f:" + w.fileId : w.id}|${w.version}${l3bPlaceSig(w)}|${l3bVoids() ? "u" : "s"}${l3bDetails() ? "d" : ""}${l3bRebar() ? "r" : ""}${l3bEngine() === "lite" ? "L" : ""}` : null);
+const l3bCacheKey = w => (w && w.version ? `v3|${projectId}|${w.fileId ? "f:" + w.fileId : w.id}|${w.version}${l3bPlaceSig(w)}|${l3bVoids() ? "u" : "s"}${l3bDetails() ? "d" : ""}${l3bRebar() ? "r" : ""}${l3bEngine() === "lite" ? "L17" : ""}` : null);
 async function l3bCacheGet(w) {
   const key = l3bCacheKey(w);
   if (!key) return null;
