@@ -25,7 +25,8 @@ const l3sqClock = (t0, m) => { const [h, mi] = String(t0 || "07:00").split(":").
 function l3sqCraneOf(p) {
   if (!p) return null; const L = (typeof placeLib === "function" ? placeLib(p.type) : null) || {}, k = typeof placeKranOf === "function" ? placeKranOf(p.type) : null;
   if (!(k || L.mach === "crane" || Number(L.R) > 0 || Number(p.R) > 0) || L.fence) return null;
-  const R = (k && Number(k.R)) || Number(p.R) || Number(L.R) || 30, top = k && k.bbox ? k.bbox.max[2] - 1.5 : p.type === "tornkran" ? (Number(p.H) || Number(L.H) || 40) : Math.max(Number(p.H) || Number(L.H) || 0, 25);
+  const sp = k && typeof placeKranSpets === "function" ? placeKranSpets(p) : null;   // spetsen följer bomvinkel, jibb och utskjut (place-rigg.js)
+  const R = (sp && sp.R) || (k && Number(k.R)) || Number(p.R) || Number(L.R) || 30, top = sp && sp.z ? sp.z : k && k.bbox ? k.bbox.max[2] - 1.5 : p.type === "tornkran" ? (Number(p.H) || Number(L.H) || 40) : Math.max(Number(p.H) || Number(L.H) || 0, 25);
   return { p, k, R, top: Math.max(10, top), name: p.name || (k && k.name) || L.label || "Kran" };
 }
 const l3sqCranes = () => (typeof placements === "undefined" ? [] : placements).map(l3sqCraneOf).filter(Boolean);

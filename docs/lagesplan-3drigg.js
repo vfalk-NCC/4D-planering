@@ -56,10 +56,10 @@ function l3riggBind(side, p) {
     start();
     if (id === "slew") { p.slew = Math.round(placeKranSlew({ slew: v }) * 10) / 10; if (!p.slew) delete p.slew; }
     else { const l = leder.find(x => x.id === id), r = Math.round(Math.max(l.min ?? -Infinity, Math.min(l.max ?? Infinity, v)) * 100) / 100, n = { ...(p.led || {}), [id]: r }; if (r === l.v0) delete n[id]; if (Object.keys(n).length) p.led = n; else delete p.led; }
-    l3riggApply(p); l3Render(); show(); save();
+    l3riggApply(p); if (typeof l3kranRiggMoved === "function") l3kranRiggMoved(p, side); l3Render(); show(); save();
   };
   side.querySelectorAll("[data-rigg]").forEach(i => { i.oninput = () => set(i.dataset.rigg, Number(i.value)); i.onchange = () => { snap = false; }; });
   side.querySelectorAll("[data-rigg-n]").forEach(i => { i.onchange = () => { const v = Number(String(i.value).replace(",", ".")); if (isFinite(v)) set(i.dataset.riggN, v); snap = false; i.blur(); show(); }; });
   const z = side.querySelector("[data-rigg-0]");
-  if (z) z.onclick = () => { snap = false; start(); delete p.led; if (leder.some(l => l.id === "slew")) delete p.slew; l3riggApply(p); l3Render(); show(); save(); snap = false; };
+  if (z) z.onclick = () => { snap = false; start(); delete p.led; if (leder.some(l => l.id === "slew")) delete p.slew; l3riggApply(p); if (typeof l3kranRiggMoved === "function") l3kranRiggMoved(p, side); l3Render(); show(); save(); snap = false; };
 }
