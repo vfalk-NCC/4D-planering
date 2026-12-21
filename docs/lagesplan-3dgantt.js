@@ -564,8 +564,11 @@ function l3gaEdit(key) {
 }
 /* Ta bort ETT objekt ur en aktivitet (✕ i redigeringsdialogen). Frågar först, kontrollerar att ingen annan hunnit ändra raden
    och kan ångras med Ångra. Aktiviteten och de andra objekten finns kvar. */
+/* Tidplanen från Organizer (lagesplan-3dorgplan.js) är bara läsning här. */
+const l3gaOrgRO = () => { l3Status("Tidplanen kommer från Organizer i Trimble Connect och ändras inte härifrån – ändra i Powerproject och skicka filen till Organizer igen från 4D-planering.", true); return false; };
 async function l3gaRemoveRow(a, mIn, n) {
   const ms = Array.isArray(mIn) ? mIn : [mIn], m = ms[0], many = ms.length > 1;
+  if (ms.some(x => x && x.org)) return l3gaOrgRO();
   if (ms.length >= n) { l3Status("Minst ett objekt måste vara kvar i aktiviteten – ta bort hela aktiviteten i stället.", true); return false; }
   if (l3ga.busy) { l3Status("Väntar på förra sparningen…", true); return false; }
   const nm = many ? `${ms.length} objekt` : (m.object_name || m.object_id || "objektet");
@@ -629,6 +632,7 @@ function l3gaDescribe(plan) {
   return { n: byAct.size, rows: plan.size, text: lines.join("\n") + (byAct.size > 6 ? `\n… och ${byAct.size - 6} aktiviteter till` : "") };
 }
 async function l3gaCommit(plan, label, opts = {}) {
+  if ([...plan.keys()].some(id => String(id).startsWith("org:"))) return l3gaOrgRO();
   if (l3ga.busy) { l3Status("Väntar på förra sparningen…", true); return false; }
   const desc = l3gaDescribe(plan);
   const ok = await uiConfirm(`${opts.undo ? "Ångra i 4D-planeringen?" : "Spara i 4D-planeringen?"}\n\n${label}\n${desc.text}\n\n${desc.n} ${desc.n === 1 ? "aktivitet" : "aktiviteter"} (${desc.rows} rader) ändras i Powerproject-tidplanen i Trimble Connect-projektets 4D-planering – det syns för alla i 4D-planering, dashboarden och 3D. Kan ångras här efteråt.`, { ok: opts.undo ? "Ångra och spara" : "Spara i 4D-planeringen" });
@@ -715,6 +719,12 @@ async function l3gaCoupleLocal(a, add) {
 }
 async function l3gaCouple(a) {
   const sel = (typeof l3bs !== "undefined" ? l3bs.sel : []);
+  // Organizer-tidplanen: de markerade läggs i aktivitetens grupp i Organizer (samma som ＋ under Grupper › Organizer).
+  if (a && a.rows[0] && a.rows[0].org) {
+    if (!a.rows[0].org_node || typeof l3oaAddSel !== "function") return l3gaOrgRO();
+    if (!(await uiConfirm(`Lägga de markerade objekten i ${a.name} i Organizer i Trimble Connect?\n\n${a.area ? a.area + " · " : ""}${a.start} – ${a.end}\n\nDe skrivs till aktivitetens grupp i Organizer-trädet.`, { ok: "Lägg i Organizer" }))) { l3Status("Inget kopplades."); return; }
+    await l3oaAddSel(a.rows[0].org_node); if (typeof l3opChanged === "function") l3opChanged(); return;
+  }
   const noBridge = typeof bridgeOk === "function" && !bridgeOk(); // utan Trimble Connect (offline/fristående): kopplingen skrivs direkt i tidplanen här
   const objs = [], seen = new Set();
   sel.forEach(e => { const u = e.mesh.userData.l3b, r = u.ranges[e.ri]; if (!r.guid || seen.has(r.guid) || e.mesh.userData.bcopy) return; seen.add(r.guid); objs.push({ modelId: l3gaTcModelId(u.model) || (noBridge ? l3gaLocalModelId(u.model) : null), objectId: r.guid, name: r.name }); });
