@@ -933,7 +933,9 @@ function l3PlacementGroup(p) {
       const rigL = mesh.rig && typeof placeRiggLos === "function" ? placeRiggLos(p, { slew: false }) : null;   // rörliga delar (place-rigg.js)
       const slewG = lib.kran || (rigL && placeRiggHarSlew(mesh.rig)) ? new THREE.Group() : null;
       if (slewG) { slewG.userData.kranSlew = true; slewG.rotation.z = placeKranSlew(p) * Math.PI / 180; grp.add(slewG); }
+      if (rigL && typeof l3riggDolda === "function") grp.userData.riggDolda = l3riggDolda(mesh.rig, rigL);
       mesh.parts.forEach(pt => {
+        if (rigL && rigL.dold(pt.d)) return;   // hör till ett annat redskap eller en våning som inte finns i ställningen
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(pt.p.map(v => v / 1000 * k), 3));
         g.setIndex(pt.i); g.computeVertexNormals();

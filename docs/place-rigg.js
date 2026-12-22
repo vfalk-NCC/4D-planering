@@ -15,6 +15,11 @@
    – mellan: linor och stag töjs mellan två punkter ("toj"), hydraulcylinderns rör siktar från A ("a") och kolvstången från B ("b").
    – kors: en punkt som bestäms av två stänger med fast längd (skopans länkage).
    – Ett delnamn som inte finns i delar men är namnet på en led sitter på den leden; övriga delar står still.
+   – typ "val": en valslista (val: ["Gafflar", "Korg"]), värdet är numret i listan. typ "skala": töjer delen längs a från p, värdet är måttet.
+   – per: meter per steg för en skjutled (antal våningar · våningshöjd). steg: reglagets steg. tak: { led, marg } = aldrig över en annan leds värde.
+   – nar (på leder och delar): { led: tal | [tal] | { min, max } } = syns bara vid de värdena (redskap, antal sektioner). dold: inget reglage.
+   – Bredvid leder: lagen [{ namn, varden }] = knappar med färdiga ställningar, visa [[punkt, namn, nar, "h"]] = mått som visas,
+     rackvidd (m) = ring på marken, start = ställningen modellen hade när den kopierades.
    – Leden "slew" är överdelens sväng kring origo. Den sparas som p.slew (som för kranarna), de andra i p.led = { id: värde }.
    Räknaren (riggBerakna) används oförändrad i Victors artefakt "Mitt 3D-bibliotek" – ändra på båda ställena. */
 
@@ -37,6 +42,8 @@ function riggBerakna(rig, varden, { upp = [0, 0, 1], skala = 1000 } = {}) {
     if (l.id in V) return V[l.id];
     if (l.folj) { const f = leder.get(l.folj.led); return V[l.id] = l.v0 + (l.folj.faktor ?? 1) * (varde(f) - f.v0); }
     let v = varden && varden[l.id] !== undefined && varden[l.id] !== null && isFinite(varden[l.id]) ? Number(varden[l.id]) : l.v0;
+    if (l.typ === "val") v = Math.round(v);
+    if (l.tak) v = Math.min(v, varde(leder.get(l.tak.led)) - (l.tak.marg || 0));   // t.ex. hisskorgen stannar under masttoppen
     if (l.id !== "slew") v = Math.max(l.min ?? -Infinity, Math.min(l.max ?? Infinity, v));
     return V[l.id] = v;
   };
@@ -53,7 +60,12 @@ function riggBerakna(rig, varden, { upp = [0, 0, 1], skala = 1000 } = {}) {
       m = { r: y.r, t: [0, 0, 0] }; m.t = sub(add(p, upp, h0 - h + (v - l.v0) * skala), rot(m, p0)); Y.set(id, y); T.set(id, 0);
     } else {
       const far = led(l.par), tf = T.get(l.par) || 0, v = varde(l) - l.v0;
-      if (l.typ === "skjut") { m = mul(far, { r: I.r, t: norm(l.a).map(x => x * v * skala) }); T.set(id, tf); Y.set(id, sving(l.par)); }
+      if (l.typ === "val") { m = far; T.set(id, tf); Y.set(id, sving(l.par)); }
+      else if (l.typ === "skala") {   // töjer delen längs a, från punkten p: värdet är måttet, v0 måttet i utgångsläget
+        const u = norm(l.a), k = varde(l) / l.v0 - 1, S = { r: I.r.map(e => add(e, u, dot(u, e) * k)), t: [0, 0, 0] };
+        S.t = sub(l.p, rot(S, l.p)); m = mul(far, S); T.set(id, tf); Y.set(id, sving(l.par));
+      }
+      else if (l.typ === "skjut") { m = mul(far, { r: I.r, t: norm(l.a).map(x => x * v * (l.per ?? 1) * skala) }); T.set(id, tf); Y.set(id, sving(l.par)); }
       else {
         const d = l.abs ? v - tf : v, k = kring(l.p, l.a, d * G); m = mul(far, k);
         if (lodrat(l)) { T.set(id, tf); Y.set(id, mul(sving(l.par), k)); } else { T.set(id, tf + d); Y.set(id, sving(l.par)); }
@@ -88,12 +100,15 @@ function riggBerakna(rig, varden, { upp = [0, 0, 1], skala = 1000 } = {}) {
     if (x.hang) { const y = sving(punktLed(x.hang)); return { r: y.r, t: sub(punkt(x.hang), rot(y, P[x.hang].p)) }; }
     return led(x.led);
   };
+  // nar: { led: tal | [tal, …] | { min, max } } = syns bara när ledens värde stämmer (redskap, antal sektioner)
+  const galler = nar => Object.entries(nar || {}).every(([id, k]) => { const v = varde(leder.get(id)); return typeof k === "number" ? Math.abs(v - k) < 1e-6 : Array.isArray(k) ? k.includes(v) : v >= (k.min ?? -Infinity) - 1e-6 && v <= (k.max ?? Infinity) + 1e-6; });
+  const dold = d => { const x = (rig.delar || {})[d]; return !!(x && x.nar && !galler(x.nar)); };
   // Följer delen med i svängen?
   const svangd = id => { for (let l = leder.get(id); l; l = leder.get(l.typ === "krok" ? punktLed(l.hang) : l.par)) if (l.id === "slew") return true; return false; };
   const delSvangd = d => { const x = (rig.delar || {})[d] || (leder.has(d) ? { led: d } : null); return !!x && svangd(x.mellan ? punktLed(x.mellan[0]) : x.hang ? punktLed(x.hang) : x.led); };
   (rig.leder || []).forEach(l => { varde(l); led(l.id); });
   // matris(): 16 tal kolumnvis (som THREE.Matrix4.elements)
-  return { del, punkt, delSvangd, varden: V, flytta: ap, matris: (m, k = 1) => [...m.r[0], 0, ...m.r[1], 0, ...m.r[2], 0, m.t[0] * k, m.t[1] * k, m.t[2] * k, 1] };
+  return { del, punkt, dold, galler, delSvangd, varden: V, flytta: ap, matris: (m, k = 1) => [...m.r[0], 0, ...m.r[1], 0, ...m.r[2], 0, m.t[0] * k, m.t[1] * k, m.t[2] * k, 1] };
 }
 /* ==== SLUT PÅ RIGG-KÄRNAN ==== */
 
@@ -114,6 +129,22 @@ function placeRiggPunkt(p, namn, o) {
   const rig = placeRiggOf(p); if (!rig || !(rig.punkter || {})[namn]) return null;
   const k = (typeof placeScale === "function" ? placeScale(p) : 1) / 1000; return placeRiggLos(p, o).punkt(namn).map(v => v * k);
 }
+/* Modellens synliga delar (mm) i ställningen den kom in med – för omslutande låda och konturbild. Delar som är dolda där räknas inte. */
+function placeRiggStartDelar(mesh) {
+  if (!mesh.rig) return mesh.parts;
+  const L = riggBerakna(mesh.rig, mesh.rig.start || {}); return mesh.parts.filter(q => !L.dold(q.d)).map(q => ({ ...q, p: placeRiggPartPts(q, L) }));
+}
+/* Höjden (m) på en placerad modell i den ställning den har nu. */
+function placeRiggHojd(p) {
+  const L = placeRiggLos(p); if (!L) return null;
+  let a = Infinity, b = -Infinity; placeMeshCache.get(String(p.type).slice(6)).parts.forEach(q => { if (L.dold(q.d)) return; const P = placeRiggPartPts(q, L); for (let i = 2; i < P.length; i += 3) { if (P[i] < a) a = P[i]; if (P[i] > b) b = P[i]; } });
+  return b > a ? (b - a) / 1000 * placeScale(p) : null;
+}
+/* Ledens värde som text: "4 st", "62°", "Korg". */
+function placeRiggText(l, v) {
+  if (l.typ === "val") return String((l.val || [])[v] ?? v);
+  const t = String(Math.round(v * 10) / 10).replace(".", ","), e = l.typ === "krok" ? "m" : l.enhet ?? "°"; return e === "°" || !e ? t + e : `${t} ${e}`;
+}
 /* Delens punkter (mm) i aktuell ställning – för IFC-exporten. */
 function placeRiggPartPts(pt, L) {
   const m = L.del(pt.d), out = new Array(pt.p.length);
@@ -124,7 +155,7 @@ function placeRiggPartPts(pt, L) {
 function placeRiggInfo(p, info = []) {
   const L = placeRiggLos(p); if (!L) return info;
   const f = v => String(Math.round(v * 10) / 10).replace(".", ","), ut = [], bort = /^(Bomvinkel|Jibbvinkel|Bomlängd|Radie|Spetsradie|Krokradie|Spetshöjd)$/;
-  placeRiggOf(p).leder.forEach(l => { if (!l.folj && l.id !== "slew") ut.push([l.namn || l.id, `${f(L.varden[l.id])}${l.enhet === "m" ? " m" : "°"}`]); });
+  placeRiggOf(p).leder.forEach(l => { if (!l.folj && !l.dold && l.id !== "slew" && L.galler(l.nar)) ut.push([l.namn || l.id, placeRiggText(l, L.varden[l.id])]); });
   const s = placeRiggPunkt(p, "spets"); if (s) ut.push(["Radie", `${f(Math.hypot(s[0], s[1]))} m`], ["Spetshöjd", `${f(s[2])} m`]);
   return [...info.filter(([k]) => !bort.test(k)), ...ut];
 }

@@ -93,7 +93,7 @@ const PP = [
 
     // 6) kranarna ur biblioteket är inbyggda, och alla riggar går att räkna
     const K = await page.evaluate(async () => { const ut = []; for (const k of PLACE_KRANAR.filter(x => x.rig)) { const m = await placeKranMesh(k), L = riggBerakna(m.rig, {}); let e = 0; m.parts.forEach(q => { const M = L.del(q.d), a = q.p.slice(0, 3), b = L.flytta(M, a); e = Math.max(e, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }); ut.push([k.id, e]); } return { ut, bib: PLACE_KRANAR.filter(k => k.src).map(k => k.family) }; });
-    if (K.bib.length !== 4 || K.ut.some(x => !(x[1] < 1))) fail('Kranarna: ' + J(K));
+    if (K.bib.length !== 5 || K.ut.some(x => !(x[1] < 1))) fail('Kranarna: ' + J(K));
     console.log(`OK: ${K.ut.length} kranar med rörliga delar, varav ur biblioteket ${K.bib.join(', ')}`);
 
     // 7) gemensamt bibliotek: modellen finns i ett annat projekt, tas den bort där står den kvar här, och en ny inklistring tar tillbaka den

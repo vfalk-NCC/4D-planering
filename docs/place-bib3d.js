@@ -20,10 +20,10 @@ const bib3dText = async t => { const b = atob(String(t).trim().slice(BIB3D_PREFI
 function bib3dKolla(m) {
   const namn = String(m.namn || "Modell").trim().slice(0, 120), parts = ((m.mesh && m.mesh.parts) || []).filter(q => Array.isArray(q.p) && Array.isArray(q.i) && q.i.length >= 3);
   if (!parts.length) throw new Error(`"${namn}" innehåller ingen geometri.`);
-  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; let tris = 0;
+  let tris = 0;
   const rena = parts.map(q => {
     const n = q.p.length / 3; tris += q.i.length / 3;
-    for (let k = 0; k < q.p.length; k++) { const v = q.p[k], j = k % 3; if (!Number.isFinite(v)) throw new Error(`"${namn}" har trasig geometri.`); if (v < mn[j]) mn[j] = v; if (v > mx[j]) mx[j] = v; }
+    for (let k = 0; k < q.p.length; k++) { if (!Number.isFinite(q.p[k])) throw new Error(`"${namn}" har trasig geometri.`); }
     if (q.i.some(i => !(i >= 0 && i < n))) throw new Error(`"${namn}" har trasig geometri.`);
     return { c: /^#[0-9a-f]{6}$/i.test(q.c) ? q.c : "#bfbfbf", t: Math.max(0, Math.min(0.95, Number(q.t) || 0)), ...(q.s ? { s: 1 } : {}), ...(q.d ? { d: String(q.d) } : {}), p: q.p, i: q.i };
   });
@@ -33,7 +33,10 @@ function bib3dKolla(m) {
     try { const L = riggBerakna(m.mesh.rig, {}); rena.forEach(q => L.del(q.d)); mesh.rig = m.mesh.rig; }
     catch (e) { throw new Error(`De rörliga delarna i "${namn}" är fel beskrivna: ${e.message}`); }
   }
-  return { name: namn, kind: "mesh", source: "Mitt 3D-bibliotek", uid: "bib3d:" + namn, delad: true, grupp: m.grupp || null, tris, mesh, bbox: { min: mn.map(v => v / 1000), max: mx.map(v => v / 1000) } };
+  // lådan runt modellen gäller ställningen den kopierades i, utan delar som är dolda där
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], start = (mesh.rig && mesh.rig.start) || null;
+  placeRiggStartDelar(mesh).forEach(q => q.p.forEach((v, k) => { const j = k % 3; if (v < mn[j]) mn[j] = v; if (v > mx[j]) mx[j] = v; }));
+  return { name: namn, kind: "mesh", start, source: "Mitt 3D-bibliotek", uid: "bib3d:" + namn, delad: true, grupp: m.grupp || null, tris, mesh, bbox: { min: mn.map(v => v / 1000), max: mx.map(v => v / 1000) } };
 }
 /* Sparar en modell i det gemensamma biblioteket (alla projekt). Finns den redan byts geometrin på samma id.
    Ligger den kvar i projektets egen lista flyttas den över till den gemensamma. */
@@ -44,7 +47,7 @@ async function bib3dSpara(pd, skala = 1) {
   if (!old) { const a = await pmSaveAsset(pd, skala); return { a, ny: true }; }
   const path = `${pmFilesPath(pd)}/${ghNewId()}.json`, body = JSON.stringify(pd.mesh), egen = !old.delad, var_borta = !!old.borta;
   await ghUploadBinary(settings.githubToken, path, new File([body], path.split("/").pop()), `Ny version av modellen ${old.name}`);
-  const upd = { path, size: body.length, bbox: pd.bbox, tris: pd.tris, grupp: pd.grupp, outline: pmOutline(pd.mesh, pd.bbox), delad: true, borta: false, updated_at: new Date().toISOString() };
+  const upd = { path, size: body.length, bbox: pd.bbox, tris: pd.tris, grupp: pd.grupp, start: pd.start, outline: pmOutline(pd.mesh, pd.bbox), delad: true, borta: false, updated_at: new Date().toISOString() };
   const { _meshFailed, ...post } = { ...old, ...upd };
   await ghWriteJSON(settings.githubToken, PM_DELAD_PATH, arr => ((arr || []).some(x => x.id === old.id) ? arr.map(x => (x.id === old.id ? { ...x, ...upd } : x)) : [...(arr || []), post]), `Ny version av modellen ${old.name}`);
   if (egen) await ghWriteJSON(settings.githubToken, pmAssetsPath(), arr => (arr || []).filter(x => x.id !== old.id), `${old.name} flyttad till det gemensamma biblioteket`);
