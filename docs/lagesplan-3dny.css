@@ -765,3 +765,9 @@ body.ny-ui > #l3pmDlg label:has(> select) > select { flex: 0 0 180px; width: 180
 
 #view3d.v3-nordic.v3-ny #v3PcTools label.f:has(> select) { grid-template-columns: 104px minmax(0, 1fr); } #view3d.v3-nordic.v3-ny #v3PcTools label.f:not(:has(> select, > input[type="checkbox"])) { grid-template-columns: minmax(0, 1fr) 84px; } #view3d.v3-nordic.v3-ny #v3PcTools > h4 > span { flex: 1; display: flex; align-items: center; gap: 8px; } #view3d.v3-nordic.v3-ny #v3PcTools .r > button.p { border-color: var(--n-line) !important; background: #fff !important; color: #1c2126 !important; } #view3d.v3-nordic.v3-ny #v3PcTools button.bad { background: #fff !important; border-color: var(--n-line) !important; }
 #view3d.v3-nordic.v3-ny .v3-dock-body > :is(#v3Rb, #v3PcTools) > h4 > button[title="Stäng"] { width: 26px !important; height: 26px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; display: grid; place-items: center; }
+/* ---- Sista småsakerna ---- */
+body.ny-ui #busy { border-radius: 5px !important; }
+#view3d.v3-nordic.v3-ny #v3PalPlan .v3-n4 [data-galm], #view3d.v3-nordic.v3-ny #v3PalPlan .v3-n4 .v3-n4-snabb > button { justify-content: center !important; text-align: center !important; }
+#view3d.v3-nordic.v3-ny #v3PalGroups button { justify-content: center !important; text-align: center !important; }
+#view3d.v3-nordic.v3-ny #v3PalGroups .v3-gnew-row { display: grid !important; grid-template-columns: 1fr; gap: 6px !important; } #view3d.v3-nordic.v3-ny #v3PalGroups .v3-gnew-row > button { width: 100% !important; height: 28px !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny #v3Views summary button, #view3d.v3-nordic.v3-ny #v3Views .v3-mn-ref { border: 0 !important; background: none !important; }

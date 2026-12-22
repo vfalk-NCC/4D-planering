@@ -6,7 +6,7 @@ $url = "http://localhost:47832/"
 $typ = @{ ".html"="text/html; charset=utf-8"; ".js"="application/javascript; charset=utf-8"; ".mjs"="application/javascript; charset=utf-8"; ".css"="text/css; charset=utf-8"; ".json"="application/json"; ".wasm"="application/wasm"; ".svg"="image/svg+xml"; ".png"="image/png"; ".jpg"="image/jpeg"; ".woff2"="font/woff2"; ".pdf"="application/pdf" }
 $srv = New-Object Net.HttpListener; $srv.Prefixes.Add($url)
 try { $srv.Start() } catch { Write-Host "Editorn verkar redan vara igang - oppnar den."; Start-Process ($url + "index.html"); exit 0 }
-Start-Process ($url + "index.html")
+try { Start-Process ($url + "index.html") } catch { Write-Host "Oppna $url i webblasaren." }
 Write-Host "3D-editorn kor pa $url  Stang fonstret nar du ar klar."
 while ($srv.IsListening) {
   $c = $srv.GetContext(); $r = $c.Response

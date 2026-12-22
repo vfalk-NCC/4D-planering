@@ -113,8 +113,6 @@ function l3nySet(pa, spara) {
   l3nySet(l3ny.on, !!q);
   new MutationObserver(ms => { if (!l3ny.on) return; for (const m of ms) for (const n of m.addedNodes) if (n.tagName === "STYLE") l3nyMall(n); }).observe(document.documentElement, { childList: true, subtree: true });
   const t = setInterval(() => { if (l3nySkal()) { clearInterval(t); setTimeout(l3nySkal, 1500); } }, 200);
-  document.addEventListener("click", e => {
-    const b = e.target.closest && e.target.closest("#v3UiLayBtn"); if (!b) return;
-    setTimeout(() => { const p = document.getElementById("v3UiPop"); if (!p || p.classList.contains("hidden") || p.querySelector("#v3NyVal")) return; const k = document.createElement("button"); k.type = "button"; k.id = "v3NyVal"; k.innerHTML = uiIcon("palette") + `<span>${l3ny.on ? "Byt till gamla utseendet" : "Byt till nya utseendet"}</span>`; k.onclick = () => { l3HideMenus(); l3nySet(!l3ny.on, true); }; p.prepend(k); }, 0);
-  });
+  const val = () => { const p = document.getElementById("v3UiPop"); if (!p || p.classList.contains("hidden") || p.querySelector("#v3NyVal")) return; const k = document.createElement("button"); k.type = "button"; k.id = "v3NyVal"; k.innerHTML = uiIcon("palette") + `<span>${l3ny.on ? "Byt till gamla utseendet" : "Byt till nya utseendet"}</span>`; k.onclick = () => { l3HideMenus(); l3nySet(!l3ny.on, true); }; p.append(k); };
+  window.addEventListener("click", e => { if (e.target.closest && e.target.closest("#v3UiLayBtn")) [0, 60, 250].forEach(t => setTimeout(val, t)); }, true);   // i fångstfasen: knappen stoppar själv klicket
 })();
