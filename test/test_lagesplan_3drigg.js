@@ -25,13 +25,16 @@ const PP = [
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); localStorage.setItem('lagesplan-3d-prefs', JSON.stringify({ plan: true })); localStorage.setItem('4dplan-settings', JSON.stringify({ githubToken: 't', userName: 'Victor' })); });
     await page.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: PDFJS }));
-    await page.route('https://api.github.com/**', r => {
+    const lager = new Map(), github = r => {   // lager: det som skrivs går att läsa igen, även från ett annat projekt
       const f = decodeURIComponent(new URL(r.request().url()).pathname.replace('/repos/vfalk-NCC/4D-data/contents/', ''));
       if (global.__mockWrite && r.request().method() === 'PUT' && f === 'projects/p1/pp/plan_items.json') { try { const nw = JSON.parse(Buffer.from(JSON.parse(r.request().postData()).content, 'base64').toString()); PP.splice(0, PP.length, ...nw); } catch (e) { /* ignoreras */ } }
+      if (r.request().method() === 'PUT') lager.set(f, JSON.parse(r.request().postData()).content);
       if (r.request().method() !== 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: { sha: 'x' } }) });
+      if (lager.has(f) && /raw/.test(r.request().headers().accept || '')) return r.fulfill({ status: 200, body: Buffer.from(lager.get(f), 'base64') });
+      if (lager.has(f)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: lager.get(f), sha: 's', size: Buffer.from(lager.get(f), 'base64').length }) });
       const data = { 'projects/p1/pp/plan_items.json': PP, 'projects/p1/plan_items.json': [{ id: 'x1', object_id: 'X1', object_name: 'Bod', activity: 'Etablering bodar', area: 'Etablering', start_date: '2026-10-10', end_date: '2026-10-15' }], 'projects/p1/plan_milestones.json': [{ id: 'm1', name: 'Stomme klar', target_date: '2026-10-14', done: false }] }[f];
       r.fulfill(data ? { status: 200, contentType: 'application/json', body: JSON.stringify({ content: Buffer.from(JSON.stringify(data)).toString('base64'), sha: 's' }) } : { status: 404, body: '{}' });
-    });
+    }; await page.route('https://api.github.com/**', github);
     await page.goto(`http://localhost:${PORT}/lagesplan.html?project=p1`); await page.waitForTimeout(900);
     await page.evaluate(async () => {
       plans = [{ id: 'A', name: 'Plan 1', file_path: 'a.pdf', calib: { model: [[6512300, 150100, 0], [6512400, 150100, 0]], pdf: [[0, 0], [1000, 0]] }, zones: [] }];
@@ -45,7 +48,7 @@ const PP = [
     const J = v => JSON.stringify(v); await page.evaluate(() => { window.showSaveFilePicker = undefined; });
 
 
-    // 1) Ctrl+V med en modell från Mitt 3D-bibliotek: sparas i projektet och är redo att placeras
+    // 1) Ctrl+V med en modell från Mitt 3D-bibliotek: sparas i det gemensamma biblioteket och är redo att placeras
     const kub = (x, y, z, s) => { const p = []; for (const c of [0, 1]) for (const b of [0, 1]) for (const a of [0, 1]) p.push(x + a * s, y + b * s, z + c * s); return { p, i: [0,2,1,1,2,3,4,5,6,5,7,6,0,1,4,1,5,4,2,6,3,3,6,7,0,4,2,2,4,6,1,3,5,3,7,5] }; };
     const modell = s => ({ format: 'nsv3d', v: 1, modeller: [{ namn: 'Testkran', grupp: 'Kranar', mesh: { v: 1, parts: [{ c: '#e0a010', t: 0, ...kub(-500, -500, 0, 1000) }, { c: '#e0a010', t: 0, d: 'bom', s: 1, ...kub(9000, -100, 1000, s) }, { c: '#333333', t: 0, d: 'krok', s: 1, ...kub(9900, -100, 400, 200) }, { c: '#333333', t: 0, d: 'lina', s: 1, ...kub(9950, -50, 600, 400) }],
       rig: { leder: [{ id: 'slew', namn: 'Vrid', typ: 'vrid', p: [0, 0, 0], a: [0, 0, 1], min: -180, max: 180, v0: 0, enhet: '°' }, { id: 'bom', namn: 'Bomvinkel', par: 'slew', typ: 'vrid', p: [0, 0, 1000], a: [0, -1, 0], min: 0, max: 85, v0: 0, enhet: '°' }, { id: 'krok', namn: 'Krokhöjd', typ: 'krok', hang: 'spets', v0: 0.4, min: 0.3, marg: 0.5, enhet: 'm' }],
@@ -92,6 +95,31 @@ const PP = [
     const K = await page.evaluate(async () => { const ut = []; for (const k of PLACE_KRANAR.filter(x => x.rig)) { const m = await placeKranMesh(k), L = riggBerakna(m.rig, {}); let e = 0; m.parts.forEach(q => { const M = L.del(q.d), a = q.p.slice(0, 3), b = L.flytta(M, a); e = Math.max(e, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }); ut.push([k.id, e]); } return { ut, bib: PLACE_KRANAR.filter(k => k.src).map(k => k.family) }; });
     if (K.bib.length !== 4 || K.ut.some(x => !(x[1] < 1))) fail('Kranarna: ' + J(K));
     console.log(`OK: ${K.ut.length} kranar med rörliga delar, varav ur biblioteket ${K.bib.join(', ')}`);
+
+    // 7) gemensamt bibliotek: modellen finns i ett annat projekt, tas den bort där står den kvar här, och en ny inklistring tar tillbaka den
+    const lista = f => { if (!lager.has(f)) return []; const b = Buffer.from(lager.get(f), 'base64'); return JSON.parse(b[0] === 0x1f ? require('zlib').gunzipSync(b) : b); };
+    if (lista('projects/p1/plan_models.json').length || lista('library/models.json').map(x => x.id).join() !== A.id) fail('Modellen ska ligga i library/models.json');
+    const sida2 = async proj => { const q = await page.context().newPage(); await require('./_dialogs').bridge(q); q.on('pageerror', e => errors.push(e.message));
+      await q.addInitScript(() => { localStorage.setItem('4dplan-unlocked', '1'); });
+      await q.route('https://cdnjs.cloudflare.com/**', r => r.fulfill({ contentType: 'application/javascript', body: PDFJS })); await q.route('https://api.github.com/**', github);
+      await q.goto(`http://localhost:${PORT}/lagesplan.html?project=${proj}`); await q.waitForTimeout(900); return q; };
+    lager.set('projects/p2/plan_models.json', Buffer.from(JSON.stringify([{ id: 'egen', name: 'Egen', kind: 'mesh', uid: 'bib3d:Gammal', path: 'projects/p2/models/egen.json', bbox: { min: [0, 0, 0], max: [1, 1, 1] } }])).toString('base64'));
+    const p2 = await sida2('p2');
+    const B = await p2.evaluate(async id => { await place3dLoad({ editor: true, fresh: true }); const a = placeAssetOf(id), m = a && await placeMeshEnsure(id); return { pid: projectId, alla: placeAssets.map(x => x.id), rig: !!(m && m.rig) }; }, A.id);
+    if (B.pid !== 'p2' || J(B.alla) !== J(['egen', A.id]) || !B.rig) fail('Annat projekt: ' + J(B));
+    console.log('OK: modellen finns i ett annat projekt, bredvid projektets egna');
+
+    const G = await p2.evaluate(async d => { const r = await bib3dSpara(bib3dKolla(d)); return { id: r.a.id, ny: r.ny }; }, { ...modell(1000).modeller[0], namn: 'Gammal' });
+    if (G.id !== 'egen' || G.ny || lista('projects/p2/plan_models.json').length || !lista('library/models.json').some(x => x.id === 'egen' && x.delad)) fail('Flytt till det gemensamma: ' + J(G));
+    console.log('OK: en modell som låg i ett projekt flyttas över med samma id');
+
+    await p2.evaluate(async id => { window.l3Status = () => {}; window.l3RenderLib = () => {}; window.uiConfirm = async () => true; l3 = l3 || { sel: new Set() }; await l3libDeleteModel(id); }, A.id);
+    const R = await page.evaluate(async ([id, pl]) => { await placeAssetsLoad({ fresh: true }); return { ibib: placeAssets.some(x => x.id === id), kvar: !!placeAssetOf(id), ritad: l3.placeMeshes.has(pl) }; }, [A.id, P.id]);
+    if (R.ibib || !R.kvar || !R.ritad) fail('Borttagen i ett annat projekt: ' + J(R));
+    await klistra(modell(1000));
+    const T = await page.evaluate(() => placeAssets.filter(x => x.uid === 'bib3d:Testkran').map(x => x.id)); if (J(T) !== J([A.id])) fail('Tillbaka: ' + J(T));
+    console.log('OK: borttagen ur biblioteket står kvar där den är placerad, och kommer tillbaka på samma id');
+    await p2.close();
 
     if (process.env.RIGG_PNG) {
       await page.evaluate(async () => { placements.slice().forEach(p => { const g = l3.placeMeshes.get(p.id); if (g) g.visible = false; }); const O = l3.O; let i = 0, sist;

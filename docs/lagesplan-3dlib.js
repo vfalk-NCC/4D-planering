@@ -118,16 +118,16 @@ async function l3libDeleteModel(id) {
     l3Status(`"${a.name}" används av ${used.length} placerade objekt (nu markerade). Ta bort dem först – sedan kan modellen tas bort ur biblioteket.`, true);
     return;
   }
-  if (!(await uiConfirm(`Ta bort "${a.name}" ur 3D-biblioteket? Den försvinner från Egna modeller för alla i projektet. Inget i Trimble Connect tas bort.`, { ok: "Ta bort" }))) return;
+  if (!(await uiConfirm(`Ta bort "${a.name}" ur 3D-biblioteket? ${a.delad ? "Den försvinner ur biblioteket i alla projekt, men står kvar där den redan är placerad." : "Den försvinner från Egna modeller för alla i projektet."} Inget i Trimble Connect tas bort.`, { ok: "Ta bort" }))) return;
   if (l3.addType === `model:${id}`) { l3.addType = null; l3.fenceId = null; }
-  placeAssets = placeAssets.filter(x => x.id !== id);
+  placeAssets = placeAssets.filter(x => x.id !== id); if (a.delad) placeDeladeBorta.set(id, { ...a, borta: true });
   l3RenderLib();
   try {
-    await ghWriteJSON(settings.githubToken, pmAssetsPath(), arr => (arr || []).filter(x => x.id !== id), `3D-bibliotek: ${a.name} borttagen`);
+    await ghWriteJSON(settings.githubToken, pmAssetsPath(a), arr => (a.delad ? (arr || []).map(x => (x.id === id ? { ...x, borta: true } : x)) : (arr || []).filter(x => x.id !== id)), `3D-bibliotek: ${a.name} borttagen`);
     if (l3lib.map[`model:${id}`]) await l3libWrite(d => { delete d.map[`model:${id}`]; }, "3D-bibliotek: borttagen modell");
     l3Status(`"${a.name}" är borttagen ur biblioteket.`);
   } catch (e) {
-    if (!placeAssetOf(id)) placeAssets.push(a);
+    placeDeladeBorta.delete(id); if (!placeAssetOf(id)) placeAssets.push(a);
     l3Status("Kunde inte ta bort modellen: " + e.message, true);
   }
   l3RenderLib();
