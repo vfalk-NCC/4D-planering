@@ -110,10 +110,25 @@ function l3nmOppna(x, y, e) {
     p.querySelectorAll(":scope > button").forEach(b => { const o = m.get(b.querySelector("span").textContent) || {}; if (o.ic || o.on) b.insertAdjacentHTML("afterbegin", uiIcon(o.on ? "check" : o.ic, "v3-ctx-ic")); if (o.nej) { b.classList.add("v3-nej"); b.title = o.nej; } if (o.on) { b.classList.add("on"); b.setAttribute("aria-checked", "true"); } });
     l3UiCtxIcons(p); const h = p.offsetHeight; p.style.maxHeight = innerHeight - 12 + "px"; p.style.top = Math.max(6, Math.min(y, innerHeight - Math.min(h, innerHeight - 12) - 6)) + "px"; const w = p.offsetWidth; p.style.left = Math.max(6, Math.min(x, innerWidth - w - 8)) + "px"; return p;
   };
+  /* Ord som originalets ikonlista saknar. Bara i det nya utseendet. */
+  const EXTRA = [[/^släck/, "eyeoff"], [/^fäll ut/, "maximize"], [/^fäll ihop/, "minus"], [/^placera/, "pin"], [/lagren|^inställning/, "layers"], [/^koppla|beroende/, "link"], [/^importera|^hämta/, "download"], [/^öppna/, "folder"], [/^nollställ/, "undo"], [/^justera|^visning/, "sliders"], [/^spara/, "save"]];
+  const ikoner = l3UiCtxIcons; window.l3UiCtxIcons = function (cx) {
+    ikoner(cx); if (!pa()) return; cx.querySelectorAll(":scope > button > i.v3-ctx-ic").forEach(i => { const t = i.parentElement.textContent.trim().toLowerCase(), h = EXTRA.find(([r]) => r.test(t)), u = h && uiIcon(h[1], "v3-ctx-ic"); if (u) i.outerHTML = u; });
+  };
+  if (typeof l3gaMenu === "function") { const ga = l3gaMenu; window.l3gaMenu = function () { const r = ga.apply(this, arguments), m = document.getElementById("v3GaMenu"); if (pa() && m) window.l3UiCtxIcons(m); return r; }; }
+  /* Rubrik i Lager: bara det som gäller rubriken själv. */
+  const rubrik = h => {
+    const T = h.querySelector(".v3-lsec-t"), n = T.cloneNode(true); n.querySelectorAll("i, em, svg").forEach(e => e.remove()); const ut = [], tand = [...h.querySelectorAll('input[type="checkbox"]')][0];
+    if (tand) ut.push([tand.checked ? "Släck alla" : "Tänd alla", () => tand.click()]);
+    ut.push([T.getAttribute("aria-expanded") === "true" ? "Fäll ihop" : "Fäll ut", () => T.click()]);
+    h.querySelectorAll("button").forEach(b => { if (b === T || b.matches("[data-l3l-foldin]") || !b.getClientRects().length) return; const t = (b.title || b.dataset.tip || b.getAttribute("aria-label") || "").split(/\s[–(—]/)[0].trim(); if (t) ut.push([t.length > 38 ? t.slice(0, 36) + "…" : t, () => b.click()]); });
+    return { title: n.textContent.trim(), items: ut };
+  };
   if (lf) window.l3lfMenu = function () { const r = lf.apply(this, arguments); if (pa() && l3lf.menu) l3UiCtxIcons(l3lf.menu); return r; };
   /* Rader i panelerna: biblioteket och egenskaperna får egna val. */
   const rader = l3PalItems; window.l3PalItems = function (t) {
-    if (!pa()) return rader(t); const tit = s => s.replace(/\s+/g, " ").trim().slice(0, 44);
+    if (!pa()) return rader(t); const hr = t.closest(".v3-lsec-h"); if (hr && hr.querySelector(".v3-lsec-t")) return rubrik(hr);
+    const tit = s => s.replace(/\s+/g, " ").trim().slice(0, 44);
     const k = t.closest(".v3-pp-k"); if (k) return { title: tit((k.querySelector("span") || k).textContent), items: [["Visa värdena", () => k.click(), { ic: "filter" }]] };
     const l = t.closest("[data-v3add]"); if (l) { const f = l.parentElement.querySelector("[data-lvfav]"); return { title: tit(l.textContent), items: [["Placera i modellen", () => l.click(), { ic: "pin" }], f ? [f.classList.contains("on") ? "Ta bort från favoriter" : "Lägg till i favoriter", () => f.click(), { ic: "star" }] : null].filter(Boolean) }; }
     if (t.closest(".v3-lv-sec")) return null;

@@ -180,7 +180,7 @@ window.addEventListener("load", () => {
   ["l3SelectIds", "l3bsSet"].forEach(n => { if (typeof window[n] === "function") l3nlOm(n, (f, a) => { const r = f(...a); if (l3nkBred() && !l3nk.oppnar && a[0] && a[0].length && typeof l3k !== "undefined" && l3k.open && !l3nkSkriver()) l3kClose(); return r; }); });
   // Biblioteket är bara bibliotek: det som är placerat finns i Lager.
   // Armeringen ligger i högermenyn som de andra verktygen.
-  if (typeof l3rbOpen === "function") l3nlOm("l3rbOpen", (f, a) => { const r = f(...a), el = document.getElementById("v3Rb"); if (el) { el.classList.toggle("v3-vp", l3nkBred()); if (typeof l3dkPlace === "function") l3dkPlace(); } return r; });
+  [["l3rbOpen", "v3Rb"], ["l3ptOpen", "v3PcTools"]].forEach(([n, id]) => { if (typeof window[n] === "function") l3nlOm(n, (f, a) => { const r = f(...a), el = document.getElementById(id); if (el) { el.classList.toggle("v3-vp", l3nkBred()); if (typeof l3dkPlace === "function") l3dkPlace(); } return r; }); });
   if (typeof l3lvApply === "function") l3nlOm("l3lvApply", (f, a) => { if (l3ny.on) { l3lv.tab = "lib"; if (typeof l3mu !== "undefined") l3mu.libChip = ""; } return f(...a); });
   l3nlOm("l3nySet", (f, a) => { const r = f(...a); if (!l3ny.on && typeof l3k !== "undefined" && l3k.open) l3kClose(); l3nkDocka(); return r; });
 });
