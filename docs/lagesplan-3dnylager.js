@@ -180,6 +180,6 @@ window.addEventListener("load", () => {
   ["l3SelectIds", "l3bsSet"].forEach(n => { if (typeof window[n] === "function") l3nlOm(n, (f, a) => { const r = f(...a); if (l3nkBred() && !l3nk.oppnar && a[0] && a[0].length && typeof l3k !== "undefined" && l3k.open && !l3nkSkriver()) l3kClose(); return r; }); });
   // Biblioteket är bara bibliotek: det som är placerat finns i Lager.
   if (typeof l3lvApply === "function") l3nlOm("l3lvApply", (f, a) => { if (l3ny.on) { l3lv.tab = "lib"; if (typeof l3mu !== "undefined") l3mu.libChip = ""; } return f(...a); });
-  l3nlOm("l3nySatt", (f, a) => { const r = f(...a); if (!l3ny.on && typeof l3k !== "undefined" && l3k.open) l3kClose(); l3nkDocka(); return r; });
+  l3nlOm("l3nySet", (f, a) => { const r = f(...a); if (!l3ny.on && typeof l3k !== "undefined" && l3k.open) l3kClose(); l3nkDocka(); return r; });
 });
 const l3nk = { oppnar: false };

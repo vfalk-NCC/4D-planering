@@ -66,10 +66,11 @@ function l3nvKor() {
 }
 let l3nvT = 0, l3nvS = 0;
 /* Fäll ihop-knappen ritas av lagesplan-collapse.js, som väntar på lugn och ro i sidan. Här hjälper vi till så att den alltid kommer fram direkt. */
-function l3nvFall() { if (l3nvS || typeof lclScan !== "function") return; l3nvS = setTimeout(() => { l3nvS = 0; lclScan(); }, 120); }
+function l3nvFall() { if (l3nvS || typeof lclScan !== "function") return; l3nvS = setTimeout(() => { l3nvS = 0; const P = document.getElementById("v3Pal"); if (P && !P.querySelector(":scope > .cl-all") && lclCount(P) >= 3) lclScan(); }, 120); }
 window.addEventListener("load", () => {
+  l3nlOm("l3nySet", (f, a) => { const r = f(...a); l3nvKor(); return r; });
   const start = () => { const v = document.getElementById("view3d"); if (!v) return setTimeout(start, 500);
-    const soon = () => { if (!l3nvT) l3nvT = requestAnimationFrame(() => { l3nvT = 0; l3nvKor(); ob.takeRecords(); if (l3ny.on) l3nvFall(); }); }, ob = new MutationObserver(M => { if (M.some(m => m.target.nodeType === 1 && m.target.closest("#v3Pal, #v3Side"))) soon(); });
+    const soon = () => { if (!l3nvT) l3nvT = requestAnimationFrame(() => { l3nvT = 0; l3nvKor(); ob.takeRecords(); if (l3ny.on) l3nvFall(); else l3nvKor(); }); }, ob = new MutationObserver(M => { if (M.some(m => m.target.nodeType === 1 && m.target.closest("#v3Pal, #v3Side"))) soon(); });
     ob.observe(v, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); soon(); };
   start();
 });

@@ -18,11 +18,12 @@ function l3nyText(v, sel = "") {
     .replace(/text-transform:\s*uppercase/g, "text-transform:none").replace(/letter-spacing:\s*[^;!}]+/g, "letter-spacing:0");
 }
 /* Stil som står direkt på ett element (många paneler byggs så) får samma storlekar, hörn och färger. */
+const l3nyOrig = new WeakMap();
 function l3nyRad(el) {
   if (!el.getAttribute || el.closest("svg, #v3Labels, #v3Bubbles, #v3Cube, .v3-triad")) return; const o = el.getAttribute("style"); if (!o || !/font|radius|gradient|uppercase|#[0-9a-f]{6}|shadow/i.test(o) || el.dataset.nyst === o) return;
   let n = l3nyText(o).replace(/font-family:[^;]*;?/g, "").replace(/border-radius:\s*([\d.]+)px/g, (x, r) => (+r > 4 && +r < 40 ? "border-radius:4px" : x));
   if (!/^(I|INPUT)$/.test(el.tagName) && !el.matches("[class*=chip], .v3-pl-bar, .v3-pl-card, [data-plk]")) n = n.replace(/#([0-9a-f]{6})\b/gi, (m, x) => { const q = parseInt(x, 16), c = l3nyFarg(q >> 16, q >> 8 & 255, q & 255); return c ? "#" + c.map(z => z.toString(16).padStart(2, "0")).join("") : m; });
-  if (n !== o) el.setAttribute("style", n); el.dataset.nyst = el.getAttribute("style");
+  if (n !== o) { if (!l3nyOrig.has(el)) l3nyOrig.set(el, o); el.setAttribute("style", n); } el.dataset.nyst = el.getAttribute("style");
 }
 /* Tecken som är bilder (📐 ⏺ ➕ …) blir ikoner i samma linjestil som resten. */
 const L3NY_TKN = { "➕": "plus", "📐": "setsquare", "⛶": "maximize", "⬆": "upload", "⬇": "download", "🧱": "bricks", "⏮": "skipback", "⏭": "skipfwd", "⏸": "pause", "▶": "play", "⏺": "record", "🎬": "film", "⚙": "settings", "🔒": "lock", "🔓": "unlock", "⛏": "tool", "💾": "save", "📄": "file", "🎥": "film", "💬": "message", "★": "", "⚓": "", "◎": "target", "⌖": "target", "⟳": "refresh", "✎": "pencil", "■": "stop" };
@@ -33,10 +34,13 @@ function l3nyTecken(rot) {
   const w = document.createTreeWalker(rot, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) if (L3NY_TRE.test(w.currentNode.nodeValue)) L.push(w.currentNode);
   L.forEach(t => { const e = t.parentElement; if (!e || e.closest("svg, option, textarea, .v3-lr, #v3Labels, #v3Bubbles")) return; const m = L3NY_TRE.exec(t.nodeValue), ik = l3nyIkon(L3NY_TKN[m[2]]); if (!ik) return; const s = document.createElement("span"); s.className = "ny-ik"; s.innerHTML = ik; t.nodeValue = t.nodeValue.slice(m[0].length); e.insertBefore(s, t); });
 }
+/* Snabbknapparna i egenskapspanelen: alltid en ikon, även där originalet har ett tecken. */
+const L3NY_AKT = { v3BsFormFit: "layers", v3BsForm: "box", v3BsEdit: "pencil" };
+function l3nyAkt(b) { if (b.querySelector(":scope > svg")) return; const k = b.querySelector(":scope > .ny-ik > svg"), ik = L3NY_AKT[b.id] && l3nyIkon(L3NY_AKT[b.id]); const t = document.createElement("span"); t.innerHTML = k ? k.outerHTML : ik || l3nyIkon("tool") || ""; const s = t.firstElementChild; if (!s) return; const txt = b.textContent.trim(); if (!b.title && txt) b.title = txt; s.classList.add("ny-akt"); b.prepend(s); b.querySelectorAll(":scope > .ny-ik").forEach(e => e.remove()); [...b.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) { const e = document.createElement("span"); e.textContent = n.nodeValue; n.replaceWith(e); } }); }
 let l3nyOb = null;
 function l3nyVakt(pa) {
-  document.body.classList.toggle("ny-ui", pa); if (!pa) { if (l3nyOb) l3nyOb.disconnect(); l3nyOb = null; return; } if (l3nyOb) return;
-  const ta = r => { if (r.nodeType !== 1 || r.closest("svg, canvas, #v3Labels, #v3Bubbles")) return; l3nyRad(r); r.querySelectorAll("[style]").forEach(l3nyRad); r.querySelectorAll(".v3-mn-it").forEach(b => { const e = b.querySelector(".v3-mn-tx em"); if (e && e.textContent && !b.title) b.title = e.textContent; }); l3nyTecken(r); }; ta(document.body);
+  document.body.classList.toggle("ny-ui", pa); if (!pa) { if (l3nyOb) l3nyOb.disconnect(); l3nyOb = null; document.querySelectorAll("[data-nyst]").forEach(e => { if (l3nyOrig.has(e) && e.getAttribute("style") === e.dataset.nyst) e.setAttribute("style", l3nyOrig.get(e)); l3nyOrig.delete(e); delete e.dataset.nyst; }); return; } if (l3nyOb) return;
+  const ta = r => { if (r.nodeType !== 1 || r.closest("svg, canvas, #v3Labels, #v3Bubbles")) return; l3nyRad(r); r.querySelectorAll("[style]").forEach(l3nyRad); r.querySelectorAll(".v3-mn-it").forEach(b => { const e = b.querySelector(".v3-mn-tx em"); if (e && e.textContent && !b.title) b.title = e.textContent; }); l3nyTecken(r); r.querySelectorAll(".v3-acts .v3-act").forEach(l3nyAkt); }; ta(document.body);
   l3nyOb = new MutationObserver(M => { M.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) ta(n); else if (n.nodeType === 3 && L3NY_TRE.test(n.nodeValue) && n.parentElement) l3nyTecken(n.parentElement); })); }); l3nyOb.observe(document.body, { childList: true, subtree: true });
 }
 function l3nyCss(t) {
