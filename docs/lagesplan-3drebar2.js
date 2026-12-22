@@ -248,11 +248,13 @@ function l3rbIfcBuild(sets, fileName) {
   let nBars = 0; const LIM = 30000;
   sets.forEach(set => {
     if (set.hide) return; const bars = l3rbSetWorld(set); if (!bars.length) return; const org = [set.obb.cx, set.obb.cy, set.obb.z0], pl = doc.place(org);
+    const nGrp = new Map();
     bars.forEach((b, i) => {
+      const gi = b.grp ? (nGrp.get(b.grp) || 0) + 1 : 0; if (gi) nGrp.set(b.grp, gi); const gk = `Armering|${set.id}|${gi ? `${b.grp}|${gi}` : b.k == null ? i : b.k}`;   // set + stavgrupp + stavens nummer
       if (nBars >= LIM) return; nBars++; const rel = b.w.map(p => [p[0] - org[0], p[1] - org[1], p[2] - org[2]]); if (b.closed) rel.push(rel[0]);
       const dir = E(`IFCPOLYLINE((${rel.map(p => E(`IFCCARTESIANPOINT(${ifcPt(p)})`)).join(",")}))`), disk = E(`IFCSWEPTDISKSOLID(${dir},${ifcNum(b.d / 2000)},$,$,$)`); E(`IFCSTYLEDITEM(${disk},(${style}),$)`);
       const rep = E(`IFCPRODUCTDEFINITIONSHAPE($,$,(${E(`IFCSHAPEREPRESENTATION(${doc.body},'Body','AdvancedSweptSolid',(${disk}))`)}))`);
-      const lig = /^(B|BU|O)$/.test(b.code || ""), area = Math.PI * Math.pow(b.d / 2000, 2), el = E(`IFCREINFORCINGBAR('${ifcGuid()}',$,${ifcStr(`Ø${b.d} ${b.code || b.shape || ""} ${i + 1}`)},${ifcStr(set.name)},$,${pl},${rep},${ifcStr(b.mark || "")},'B500B',${ifcNum(b.d / 1000)},${ifcNum(area)},${ifcNum(b.len)},${lig ? ".LIGATURE." : ".MAIN."},$)`);
+      const lig = /^(B|BU|O)$/.test(b.code || ""), area = Math.PI * Math.pow(b.d / 2000, 2), el = E(`IFCREINFORCINGBAR('${doc.guid(gk)}',$,${ifcStr(`Ø${b.d} ${b.code || b.shape || ""} ${i + 1}`)},${ifcStr(set.name)},$,${pl},${rep},${ifcStr(b.mark || "")},'B500B',${ifcNum(b.d / 1000)},${ifcNum(area)},${ifcNum(b.len)},${lig ? ".LIGATURE." : ".MAIN."},$)`);
       doc.props(el, [["Diameter mm", b.d], ["Form", b.code || b.shape || ""], ["Mått mm", b.dims || ""], ["Utvecklad längd m", Math.round(b.len * 1000) / 1000], ["Vikt kg", Math.round(b.len * l3rbKgm(b.d) * 1000) / 1000], ["Set", set.name], ["Status", "Förslag – ej dimensionerat (experimentell)"]], "Armering"); elems.push(el);
     });
   });

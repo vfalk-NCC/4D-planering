@@ -35,7 +35,7 @@ function buildObjectsIfc(opts = {}) {
     const cyl = E(`IFCEXTRUDEDAREASOLID(${prof},$,${zDir},${ifcNum(IFC_CYL_H)})`);
     E(`IFCSTYLEDITEM(${cyl},(${mk.color ? doc.style("egen" + mk.color, mk.color, "Egen färg " + mk.color) : doc.style(mk.ph, phaseColor(mk.ph), PHASE_LABELS[mk.ph] || mk.ph)}),$)`);   // egen färg (plan.dotColors) går alltid före statusfärgen
     const it = mk.it, cm = (cmts ? mk.members.flatMap(m => cmts[m.id] || []).sort((a, b) => (a.created_at < b.created_at ? -1 : 1)) : []).concat(mk.adj && mk.adj.comment ? [{ author: "manuell", body: mk.adj.comment, created_at: "9999-12-31" }] : []), prog = it.status === "klar" ? 100 : (Number(it.progress) || 0);
-    const marker = doc.proxy(mk.name || it.object_name || "Objekt", PHASE_LABELS[mk.ph] || mk.ph, "4D-markering", pl, doc.shape(cyl, "SweptSolid"), it.id);
+    const marker = doc.proxy(mk.name || it.object_name || "Objekt", PHASE_LABELS[mk.ph] || mk.ph, "4D-markering", pl, doc.shape(cyl, "SweptSolid"), it.id, mk.key);
     elems.push(marker);
     // Egenskaperna (syns när man klickar på cylindern).
     doc.props(marker, [["Objekt", it.object_name || ""], ["Aktivitet", it.activity || ""], ["Status", PHASE_LABELS[mk.ph] || mk.ph],
@@ -47,13 +47,13 @@ function buildObjectsIfc(opts = {}) {
     // från samma nivå som cylinderns fot.
     if (mk.name) {
       const mesh = ifcTextSolid(doc, mk.name, { h: IFC_TEXT_H, t: IFC_TEXT_T, rx, ry, start: lay[i].da, across: lay[i].dc + IFC_TEXT_H / 2, style: doc.style("namntext", EXPORT_TEXT_COL, "Namn (mörkgul)") });
-      if (mesh) elems.push(doc.proxy(`${mk.name} – text`, "Namn", "4D-text", pl, doc.shape(mesh, "Tessellation"), it.id));
+      if (mesh) elems.push(doc.proxy(`${mk.name} – text`, "Namn", "4D-text", pl, doc.shape(mesh, "Tessellation"), it.id, mk.key));
     }
     // Senaste kommentaren som liten text under namnet (hela texten finns som egenskap på pricken).
     if (cm.length) {
       const last = cm[cm.length - 1], txt = String(last.body || "").replace(/\s+/g, " ").trim().slice(0, 48) + (String(last.body || "").length > 48 ? "…" : ""), ch = IFC_TEXT_H * 0.7;
       const m2 = txt && ifcTextSolid(doc, txt, { h: ch, t: IFC_TEXT_T * 0.6, rx, ry, start: lay[i].da, across: lay[i].dc - ch * 0.9, style: doc.style("kommentar", "#b45309", "Kommentar") });
-      if (m2) elems.push(doc.proxy(`${mk.name || it.object_name || "Objekt"} – kommentar`, "Kommentar", "4D-kommentar", pl, doc.shape(m2, "Tessellation"), it.id));
+      if (m2) elems.push(doc.proxy(`${mk.name || it.object_name || "Objekt"} – kommentar`, "Kommentar", "4D-kommentar", pl, doc.shape(m2, "Tessellation"), it.id, mk.key));
     }
   });
   return { text: doc.finish(elems, opts.fileName || `3D-objekt ${plan ? plan.name : ""} ${at}.ifc`), n: marks.length };

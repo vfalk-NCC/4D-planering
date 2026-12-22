@@ -1306,8 +1306,8 @@ function l3kIfcBuild(list) {
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
       const dz = T / 2 + 0.006 + 0.004;   // 4 mm framför kortet (1 mm flimrade i Trimble Connect, Victor 2026-12-15)
       const o = [center[0] + sn * n[0] * dz, center[1] + sn * n[1] * dz, center[2]];
-      elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id));
-      if (shp2) elems.push(doc.proxy(`${name} – bildtext`, "Text i bilden", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp2, c.id));
+      elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id, `${c.id}|text|${sr > 0 ? "fram" : "bak"}`));
+      if (shp2) elems.push(doc.proxy(`${name} – bildtext`, "Text i bilden", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp2, c.id, `${c.id}|bildtext|${sr > 0 ? "fram" : "bak"}`));
     });
   });
   const d2 = new Date(), p2 = x => String(x).padStart(2, "0");

@@ -74,12 +74,17 @@ async function ifcToMesh(text, offset = [0, 0, 0], maxTris = 400000) {
      4. Valfritt: delar mindre än en gräns hoppas över, och resultatet packas som .ifczip (text komprimeras ca 10 ggr).
    Indata: list = [{ name, path, pos (Float32/64Array, XYZ i meter, världskoordinater), idx (Uint32Array eller null), color "#rrggbb", opacity 0–1 }]. */
 const ifcMeshNum = (v, d) => { let s = (Math.round(v * d.m) / d.m).toFixed(d.n); if (s.indexOf(".") >= 0) s = s.replace(/0+$/, ""); if (s === "-0.") s = "0."; return s.indexOf(".") >= 0 ? s : s + "."; };
+/* Nyckel för en meshdel: sökväg + namn + löpnummer bland delar med samma sökväg och namn. seen = Map som delas av alla delar i filen. */
+function ifcMeshKey(seen, path, name) { const k = (path || []).join("/") + "|" + (name || "Del"), n = (seen.get(k) || 0) + 1; seen.set(k, n); return `${k}|${n}`; }
 async function ifcFromMeshes(list, o = {}) {
   const dec = o.decimals == null ? 3 : o.decimals, d = { n: dec, m: Math.pow(10, dec) }, tick = () => new Promise(r => setTimeout(r, 0)), minSize = o.minSize || 0;
-  const doc = ifcDoc(o.projName || "Mesh-modell", o.desc || "", o.appName), elems = [], shared = new Map(), stats = { parts: 0, skipped: 0, tris: 0, uniqueGeoms: 0, reused: 0, points: 0, tooBig: 0 };
+  const doc = ifcDoc(o.projName || "Mesh-modell", o.desc || "", o.appName), elems = [], shared = new Map(), seen = new Map(), stats = { parts: 0, skipped: 0, tris: 0, uniqueGeoms: 0, reused: 0, points: 0, tooBig: 0 };
   const styles = new Map();
   for (let li = 0; li < list.length; li++) {
-    const it = list[li], pos = it.pos, idx = it.idx, nv = pos.length / 3; if (!nv) continue;
+    const it = list[li], pos = it.pos, idx = it.idx, nv = pos.length / 3;
+    // Meshfiler har inga egna id:n: GUID:en kommer ur källfil + sökväg + namn + ordning bland likadana namn (it.key från anroparen, annars ordningen i listan – räknas före allt som hoppas över).
+    const gk = it.key || ifcMeshKey(seen, it.path, it.name);
+    if (!nv) continue;
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     if (!isFinite(x0)) continue; if (minSize && Math.hypot(x1 - x0, y1 - y0, z1 - z0) < minSize) { stats.skipped++; continue; }
@@ -89,16 +94,16 @@ async function ifcFromMeshes(list, o = {}) {
     if (!tri.length) { stats.skipped++; continue; }
     // samma form och färg = samma geometri
     let h = 2166136261 >>> 0; for (let i = 0; i < pts.length; i++) h = Math.imul(h ^ (pts[i] | 0), 16777619) >>> 0; for (let i = 0; i < tri.length; i++) h = Math.imul(h ^ tri[i], 16777619) >>> 0;
-    const col = it.color || "#b0b8c4", op = it.opacity || 0, gk = h + ":" + pts.length + ":" + tri.length + ":" + col + ":" + op; let shape = shared.get(gk);
+    const col = it.color || "#b0b8c4", op = it.opacity || 0, sg = h + ":" + pts.length + ":" + tri.length + ":" + col + ":" + op; let shape = shared.get(sg);
     if (shape) stats.reused++;
     else {
       const sk = col + op; let style = styles.get(sk); if (!style) { style = doc.style("c" + sk, col, "Färg " + col, op); styles.set(sk, style); }
       let txt = ""; const parts = []; for (let i = 0; i < pts.length; i += 3) parts.push(`(${ifcMeshNum(pts[i] / d.m, d)},${ifcMeshNum(pts[i + 1] / d.m, d)},${ifcMeshNum(pts[i + 2] / d.m, d)})`);
       const pl3 = doc.E(`IFCCARTESIANPOINTLIST3D((${parts.join(",")}))`); parts.length = 0; const fs = []; for (let i = 0; i < tri.length; i += 3) fs.push(`(${tri[i]},${tri[i + 1]},${tri[i + 2]})`);
       const mesh = doc.E(`IFCTRIANGULATEDFACESET(${pl3},$,.T.,(${fs.join(",")}),$)`); doc.E(`IFCSTYLEDITEM(${mesh},(${style}),$)`);
-      shape = doc.shape(mesh, "Tessellation"); shared.set(gk, shape); stats.uniqueGeoms++; stats.points += pts.length / 3;
+      shape = doc.shape(mesh, "Tessellation"); shared.set(sg, shape); stats.uniqueGeoms++; stats.points += pts.length / 3;
     }
-    const path = it.path || [], el = doc.proxy(it.name || "Del", path.slice(0, -1).join(" / "), "Mesh", doc.place([bx, by, bz]), shape, "");
+    const path = it.path || [], el = doc.proxy(it.name || "Del", path.slice(0, -1).join(" / "), "Mesh", doc.place([bx, by, bz]), shape, "", `${o.source || o.projName || ""}|${gk}`);
     if (o.props !== false) doc.props(el, [["Källfil", o.source || ""], ["Sökväg", path.join(" / ")]], "Mesh-modell");
     elems.push(el); stats.parts++; stats.tris += tri.length / 3;
     if ((li & 63) === 0) { if (o.onProgress) o.onProgress((li + 1) / list.length, stats); await tick(); }

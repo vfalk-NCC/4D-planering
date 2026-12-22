@@ -116,7 +116,7 @@ function buildVolumesIfc(projName) {
     const name = (it && (it.objectName || it.activity)) || "Volym";
     const full = m.subName ? `${name} – ${m.subName}` : name;
     const pl = doc.place(o);
-    const el = doc.proxy(full, label, "4D-volym", pl, doc.shape(mesh, "Tessellation"), m.itemId || m.id);
+    const el = doc.proxy(full, label, "4D-volym", pl, doc.shape(mesh, "Tessellation"), m.itemId || m.id, m.id);   // GUID ur volymens eget id: en aktivitet kan ha flera volymer
     elems.push(el);
     const area = Math.abs(volArea2(L)) / 2;
     const prog = it ? (it.status === "klar" ? 100 : (Number(it.progress) || 0)) : 0;
@@ -140,7 +140,7 @@ function buildVolumesIfc(projName) {
     const tpl = doc.place([o[0] + spot.x, o[1] + spot.y, o[2] + top]);
     const dark = ph === "forsenad" || ph === "klar";
     const txt = ifcTextSolid(doc, name, { h: spot.h, t: VOL_TEXT_T, rx, ry, style: dark ? doc.textStyleLight : doc.textStyle });
-    if (txt) elems.push(doc.proxy(`${full} – text`, "Namn", "4D-volymtext", tpl, doc.shape(txt, "Tessellation"), m.itemId || m.id));
+    if (txt) elems.push(doc.proxy(`${full} – text`, "Namn", "4D-volymtext", tpl, doc.shape(txt, "Tessellation"), m.itemId || m.id, m.id));
   });
   return { text: doc.finish(elems, `Volymer ${projName || ""} ${at}.ifc`), n: marks.length };
 }

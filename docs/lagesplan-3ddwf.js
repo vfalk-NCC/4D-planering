@@ -119,6 +119,7 @@ function l3dwfDialog(d, name) {
 
 /* ---------- visa i 3D ---------- */
 async function l3dwfShow3d(d, sel, name) {
+  const seenK = new Map(), keys = d.r.parts.map(p => ifcMeshKey(seenK, l3dwfClean(p.path), p.name));   // räknas över hela filen, inte urvalet
   const root = new THREE.Group(), geoms = new Map(), mats = new Map(), groups = new Map(); root.name = name;
   const group = (path) => { let cur = root, key = ""; for (const c of path) { key += "\u0001" + c; let g = groups.get(key); if (!g) { g = new THREE.Group(); g.name = c; cur.add(g); groups.set(key, g); } cur = g; } return cur; };
   let n = 0;
@@ -127,7 +128,7 @@ async function l3dwfShow3d(d, sel, name) {
     if (!g) { const s = d.r.geoms[p.geom]; g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(s.pos, 3)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeVertexNormals(); geoms.set(p.geom, g); }
     const hex = p.color ? (p.color[0] << 16 | p.color[1] << 8 | p.color[2]) : 0xb0b8c4; let mt = mats.get(hex);
     if (!mt) { mt = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7, metalness: 0.1, flatShading: true, side: THREE.DoubleSide }); mats.set(hex, mt); }
-    const me = new THREE.Mesh(g, mt); me.name = p.name || "Del"; me.matrixAutoUpdate = false; me.matrix.fromArray(p.m); me.matrixWorldNeedsUpdate = true; group(l3dwfClean(p.path)).add(me);
+    const me = new THREE.Mesh(g, mt); me.name = p.name || "Del"; me.userData.ifcKey = keys[i]; me.matrixAutoUpdate = false; me.matrix.fromArray(p.m); me.matrixWorldNeedsUpdate = true; group(l3dwfClean(p.path)).add(me);
     if ((++n & 1023) === 0) await new Promise(r => setTimeout(r, 0));
   }
   const m = l3msAdd(name, root, "dwf", { unit: d.unit, unitSet: true });
@@ -138,11 +139,12 @@ async function l3dwfShow3d(d, sel, name) {
 /* Valda delar -> lista för ifcFromMeshes (världskoordinater i meter, filens koordinater). Används också av fbx2ifc.html. */
 async function l3dwfIfcList(d, sel, off) {
   const U = d.unit, list = [], ox = (off && off[0]) || 0, oy = (off && off[1]) || 0, oz = (off && off[2]) || 0;
+  const seen = new Map(), keys = d.r.parts.map(p => ifcMeshKey(seen, l3dwfClean(p.path), p.name));   // fast GUID per del, räknad över hela filen (inte urvalet)
   for (let k = 0; k < sel.length; k++) {
     const p = d.r.parts[sel[k]], g = d.r.geoms[p.geom], e = p.m, pa = g.pos, n = pa.length / 3, pos = new Float64Array(n * 3);
     for (let i = 0; i < n; i++) { const x = pa[i * 3], y = pa[i * 3 + 1], z = pa[i * 3 + 2]; pos[i * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * U + ox; pos[i * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * U + oy; pos[i * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * U + oz; }
     const col = p.color ? "#" + ((1 << 24) | (p.color[0] << 16) | (p.color[1] << 8) | p.color[2]).toString(16).slice(1) : "#b0b8c4";
-    list.push({ name: p.name || "Del", path: l3dwfClean(p.path), pos, idx: g.idx, color: col, opacity: 0 });
+    list.push({ key: keys[sel[k]], name: p.name || "Del", path: l3dwfClean(p.path), pos, idx: g.idx, color: col, opacity: 0 });
     if ((k & 255) === 0) await new Promise(r => setTimeout(r, 0));
   }
   return list;

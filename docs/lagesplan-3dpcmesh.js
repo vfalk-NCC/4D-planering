@@ -216,7 +216,8 @@ function l3pmIfc(r, name, colored, ncol) {
   const tri = i => `(${r.F[i * 3] + 1},${r.F[i * 3 + 1] + 1},${r.F[i * 3 + 2] + 1})`, place = doc.place(org);
   /* Ett eget byggdelsobjekt per färg: appens 4D-visning (och andra läsare) färgar ett objekt med en enda färg, så flera färger i ett objekt blev en enda mörk färg. */
   const mk = (list, hex, label, n) => { const fs = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${list.join(",")}),$)`); E(`IFCSTYLEDITEM(${fs},(${doc.style("mesh" + label, hex, "Mesh " + label)}),$)`);
-    const el = doc.proxy(`${name} – ${label}`, "Mesh från punktmoln", "Punktmolnsmesh", place, doc.shape(fs, "Tessellation"), "pcmesh-" + label); doc.props(el, [["Källa", "Punktmoln"], ["Färg", hex], ["Trianglar", n], ["Yta m² (hela meshen)", Math.round(r.area * 10) / 10]], "Punktmolnsmesh"); elems.push(el); };
+    const el = doc.proxy(`${name} – ${label}`, "Mesh från punktmoln", "Punktmolnsmesh", place, doc.shape(fs, "Tessellation"), "pcmesh-" + label, `${name}|${label}`);   // punktmoln har inget beständigt id: molnets namn (och delmodellens nummer) + färgens nummer
+    doc.props(el, [["Källa", "Punktmoln"], ["Färg", hex], ["Trianglar", n], ["Yta m² (hela meshen)", Math.round(r.area * 10) / 10]], "Punktmolnsmesh"); elems.push(el); };
   if (colored) {
     const { pal, idx, names } = l3pmPalette(r.FC, Math.max(2, Math.min(512, ncol || 128)), r), groups = pal.map(() => []); for (let i = 0; i < nT; i++) groups[idx[i]].push(tri(i));
     groups.forEach((g, k) => { if (g.length) mk(g, l3pmHex(pal[k]), names ? `Höjd ${names[k]} m` : String(k + 1).padStart(3, "0"), g.length); });
