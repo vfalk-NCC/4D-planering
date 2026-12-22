@@ -299,6 +299,115 @@ function l3kImgLayers(img, res, kind) {
     }
     C = C.map((c0, j) => S[j][3] ? [S[j][0] / S[j][3], S[j][1] / S[j][3], S[j][2] / S[j][3]] : c0);
   }
+  // Kantutjämningen (Victor 2026-12-21: "få ner filstorleken och ändå behålla samma kvalité"): en uppskalad skärmbild har mjuka övergångar
+  // runt varje bokstav och linje, och de blev egna gråa lager – tunna ringar runt varje tecken, tre–fyra gånger om, som var det mesta av
+  // filen. En färg som ligger mellan två andra färger i närheten är en sådan övergång: varje bildpunkt läggs till den av de två den ligger
+  // närmast (halva vägen, som när en bokstav ritas skarpt). Gäller bara dokument; foton behåller sina mellantoner.
+  const up = W / Math.max(1, img.naturalWidth || img.width || W);   // uppskalning: en skärmbild på 564 px blir 3200 px
+  // Bara uppskalade bilder (skärmbilder): en PDF-sida eller en omritad tidplan är redan skarp i full upplösning och klarar sig utan.
+  if (!photo && C.length > 2 && up >= 1.5) {
+    const R = Math.ceil(3 * up), nC = C.length;
+    // Bitmasker per bildpunkt vidgas R bildpunkter åt alla håll (fyrkant): ELLER över ett glidande fönster, först rader sedan kolumner
+    // (van Herk/Gil-Werman: förifrån- och bakifrån-ELLER i block om 2R+1, två uppslag per bildpunkt).
+    const dilate = (bits, R) => {
+      const K = 2 * R + 1, L = Math.max(W, H) + 2 * R + K, f = new Uint16Array(L), g = new Uint16Array(L), line = new Uint16Array(L);
+      const run = n => {   // line[R .. R+n) → line2 = ELLER över [k-R, k+R]
+        const M = n + 2 * R;
+        for (let k = 0; k < M; k++) f[k] = k % K ? f[k - 1] | line[k] : line[k];
+        g[M - 1] = line[M - 1]; for (let k = M - 2; k >= 0; k--) g[k] = (k + 1) % K ? g[k + 1] | line[k] : line[k];
+      };
+      const tmp = new Uint16Array(N), out = new Uint16Array(N);
+      for (let y = 0; y < H; y++) {
+        const o = y * W; line.fill(0); line.set(bits.subarray(o, o + W), R); run(W);
+        for (let x = 0; x < W; x++) tmp[o + x] = g[x] | f[x + 2 * R];
+      }
+      for (let x = 0; x < W; x++) {
+        line.fill(0); for (let y = 0; y < H; y++) line[y + R] = tmp[y * W + x]; run(H);
+        for (let y = 0; y < H; y++) out[y * W + x] = g[y] | f[y + 2 * R];
+      }
+      return out;
+    };
+    const bitsOf = () => { const b = new Uint16Array(N); for (let i = 0; i < N; i++) b[i] = 1 << lab[i]; return b; };
+    // near[i] = färgerna inom R bildpunkter. Inre = bildpunkter med bara sin egen färg inom R/3; fill[i] = bildpunkten ligger inom R från
+    // ett inre i sin egen färg, dvs. hör till en yta (rubrikrad, ifylld cell) och inte till ett tunt streck.
+    const b0 = bitsOf(), near = dilate(b0, R), Ri = Math.max(2, Math.ceil(R / 3)), nearI = dilate(b0, Ri);
+    for (let i = 0; i < N; i++) if (nearI[i] !== b0[i]) b0[i] = 0;
+    const innerD = dilate(b0, R);
+    // Tunn text och tunna linjer: i en uppskalad skärmbild är ett streck ofta smalare än en bildpunkt i originalet, så det finns ingen
+    // "kärna" i textens färg, bara mellantoner (och färgkanter från ClearType). Sammanhängande ytor utan inre (ingen bildpunkt med bara sin
+    // egen färg runt om) är därför streck: varje bildpunkt som är mörkare än halvvägs mot bakgrunden blir streckets färg, resten bakgrund.
+    // Streckets färg är den mörkaste gråa (texten) om den finns intill, annars den mörkaste färgen i strecket (en grå linje förblir grå,
+    // blå text förblir blå). Ytor med inre (rubrikrader, ifyllda celler, grå summarader) behåller sina färger.
+    const lum = c0 => (c0[0] + c0[1] + c0[2]) / 3, isGrey = c0 => Math.max(...c0) - Math.min(...c0) < 28 && lum(c0) < 236;
+    const isBg = c0 => Math.max(...c0) - Math.min(...c0) < 28 && lum(c0) >= 236;
+    const greys = C.map((c0, j) => j).filter(j => isGrey(C[j]));
+    const ink = greys.length ? greys.reduce((x, y) => lum(C[y]) < lum(C[x]) ? y : x, greys[0]) : -1;
+    // Ett streck: inte bläck, inte bakgrund, inte del av en yta – och ingen färgad yta intill (vit text på en blå rubrikrad och text i en
+    // ifylld cell tas av nästa steg, mellan ytans färg och textens).
+    let fillM = 0; for (let j = 0; j < nC; j++) if (j !== ink && !isBg(C[j])) fillM |= 1 << j;
+    const strokeOk = i => { const l = lab[i]; return l !== ink && !isBg(C[l]) && !(innerD[i] & fillM); };
+    const done = new Uint8Array(N);
+    {
+      const seen = new Uint8Array(N), stk = new Int32Array(N);
+      for (let s0 = 0; s0 < N; s0++) {
+        const j = lab[s0]; if (seen[s0] || !strokeOk(s0)) continue;
+        const mem = []; let top = 0; stk[top++] = s0; seen[s0] = 1;
+        while (top) {
+          const i = stk[--top]; mem.push(i); const x = i % W;
+          for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+            if (k < 0 || k >= N || seen[k] || !strokeOk(k)) continue;
+            seen[k] = 1; stk[top++] = k;
+          }
+        }
+        // Streckets färg: de mörkaste bildpunkterna i strecket (den mörkaste femtedelen) och den palettfärg som ligger närmast dem – svart
+        // text blir bläcket, ljusgrå text förblir ljusgrå, blå text blå. Gränsen ligger halvvägs mellan dem och bakgrunden.
+        const ls = mem.map(i => d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]).sort((x, y) => x - y), nd = Math.max(1, Math.ceil(mem.length / 5));
+        let sr = 0, sg = 0, sb = 0, cnt = 0; const cut = ls[nd - 1];
+        for (const i of mem) if (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] <= cut) { sr += d[i * 4]; sg += d[i * 4 + 1]; sb += d[i * 4 + 2]; cnt++; }
+        const dk = [sr / cnt, sg / cnt, sb / cnt];
+        let nG = 0; for (const i of mem) if (isGrey(C[lab[i]])) nG++;
+        const sat = c0 => Math.max(...c0) - Math.min(...c0), grayInk = sat(dk) < 50 || nG * 3 >= mem.length * 2;   // ClearTypes färgkanter i svart text ger en lätt färgton – det är fortfarande grått
+        let inkL = -1, be = 1e18; for (let q = 0; q < nC; q++) { if (isBg(C[q]) || (grayInk && sat(C[q]) >= 50)) continue; const e = wd(dk[0], dk[1], dk[2], C[q][0], C[q][1], C[q][2]); if (e < be) { be = e; inkL = q; } }
+        const Li = lum(dk);
+        for (const i of mem) {
+          // Bakgrunden: den ljusaste färgen intill som inte själv är ett streck (vitt, eller en ifylld cell).
+          let bg = -1; const m = near[i]; for (let q = 0; q < nC; q++) if ((m & (1 << q)) && q !== inkL && (isBg(C[q]) || !isGrey(C[q])) && (bg < 0 || lum(C[q]) > lum(C[bg]))) bg = q;
+          const Lb = bg >= 0 ? lum(C[bg]) : 255, L = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+          lab[i] = L <= (Li + Lb) / 2 || bg < 0 ? inkL : bg; done[i] = 1;
+        }
+      }
+    }
+    near.set(dilate(bitsOf(), R));
+    // Gråa som just gjorts om till bläck eller bakgrund ska inte bli ändpunkter nedan.
+    let skipM = 0; greys.forEach(j => { if (j !== ink) skipM |= 1 << j; });
+    // Varje bildpunkt: finns två andra färger alldeles intill som dess färg ligger mellan (på linjen mellan dem), är den en övergång och
+    // får den av de två den ligger närmast. Bildpunkter mitt i en yta (bara sin egen färg runt om, eller bara en annan) rörs inte, så en
+    // grå cell eller en grå linje behåller sin färg; bara kantutjämningen mellan två färger försvinner.
+    const cache = new Map(), lab2 = lab.slice();
+    for (let i = 0; i < N; i++) {
+      if (done[i]) continue;
+      const j = lab[i], m = near[i] & ~(1 << j) & ~skipM;
+      if (!(m & (m - 1))) continue;   // färre än två andra färger intill
+      const r = d[i * 4], gg = d[i * 4 + 1], bb = d[i * 4 + 2];
+      const key = (((r >> 3) << 10 | (gg >> 3) << 5 | bb >> 3) * 65536 + m) * 512 + (innerD[i] & fillM);
+      let res = cache.get(key);
+      if (res === undefined) {
+        const c = [(r >> 3) * 8 + 4, (gg >> 3) * 8 + 4, (bb >> 3) * 8 + 4];
+        let bd = 0.03; res = -1;
+        const fm = innerD[i] & fillM;   // en ifylld yta intill: övergången går till eller från den (inte till en linje längre bort)
+        for (let a2 = 0; a2 < nC; a2++) { if (!(m & (1 << a2))) continue;
+          for (let b2 = a2 + 1; b2 < nC; b2++) { if (!(m & (1 << b2))) continue; if (fm && !(fm & ((1 << a2) | (1 << b2)))) continue;
+            const P = C[a2], Q = C[b2], v0 = Q[0] - P[0], v1 = Q[1] - P[1], v2 = Q[2] - P[2], L2 = v0 * v0 + v1 * v1 + v2 * v2; if (L2 < 1) continue;
+            const t = ((c[0] - P[0]) * v0 + (c[1] - P[1]) * v1 + (c[2] - P[2]) * v2) / L2; if (t < 0 || t > 1) continue;
+            const e0 = P[0] + v0 * t - c[0], e1 = P[1] + v1 * t - c[1], e2 = P[2] + v2 * t - c[2], q = (e0 * e0 + e1 * e1 + e2 * e2) / L2;
+            if (q < bd) { bd = q; res = t < 0.5 ? a2 : b2; }
+          } }
+        cache.set(key, res);
+      }
+      if (res >= 0) lab2[i] = res;
+    }
+    lab.set(lab2);
+  }
   // Kantpixlar (kantutjämning) som hamnat i det vita men är mörkare än halvvägs räknas till närmaste färg. Gränsen ligger på halva vägen
   // (128): högre gräns gjorde texten fet och ihopflytande (Victor 2026-12-15, tät tidplan).
   const isW = C.map(c0 => Math.min(...c0) > 232), nonW = C.map((c0, j) => j).filter(j => !isW[j]);
@@ -1197,8 +1306,8 @@ function l3kIfcBuild(list) {
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
       const dz = T / 2 + 0.006 + 0.004;   // 4 mm framför kortet (1 mm flimrade i Trimble Connect, Victor 2026-12-15)
       const o = [center[0] + sn * n[0] * dz, center[1] + sn * n[1] * dz, center[2]];
-      elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id));
-      if (shp2) elems.push(doc.proxy(`${name} – bildtext`, "Text i bilden", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp2, c.id));
+      elems.push(doc.proxy(`${name} – text`, "Text", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp, c.id, `${c.id}|text|${sr > 0 ? "fram" : "bak"}`));
+      if (shp2) elems.push(doc.proxy(`${name} – bildtext`, "Text i bilden", "4D-kommentartext", axes(o, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), shp2, c.id, `${c.id}|bildtext|${sr > 0 ? "fram" : "bak"}`));
     });
   });
   const d2 = new Date(), p2 = x => String(x).padStart(2, "0");
@@ -1213,12 +1322,8 @@ async function l3kExportIfc(ids) {
   if (!list.length) { l3Status("Inga kommentarer att exportera.", true); return null; }
   await l3kImgReady(list.map(x => x.c));
   const r = l3kIfcBuild(list);
-  let file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
-  // Stora filer (bilder) packas som .ifczip – Trimble Connect läser det direkt och filen blir ca 5 ggr mindre.
-  if (file.size > 400e3 && typeof ifcZipBytes === "function") {
-    try { if (typeof fflate === "undefined" && typeof l3msScript === "function") await l3msScript("vendor/three/fflate.min.js", () => typeof fflate !== "undefined"); r.fileName = r.fileName.replace(/\.ifc$/i, ".ifczip"); file = new File([ifcZipBytes(r.text, r.fileName.replace(/\.ifczip$/i, ".ifc"))], r.fileName, { type: "application/zip" }); }
-    catch (e) { console.warn("Kunde inte packa", e); }
-  }
+  // Så länge inget filformat är valt packas stora filer (bilder) som .ifczip – Trimble Connect läser det direkt och filen blir ca 5 ggr mindre.
+  const file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" }), { autoZip: 400e3 }); r.fileName = file.name;
   r.kB = Math.round(file.size / 1024);
   const key = "kifc";
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);

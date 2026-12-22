@@ -137,14 +137,21 @@ async function l3bLoad(list, opts = {}) {
       try { local = w.version && typeof l3pRawLocal === "function" ? await l3pRawLocal({ id: w.id, src: w }) : null; } catch (e) { local = null; }
       try {
         if (local && local.blob) { clearInterval(tick); r = { bytes: await local.blob.arrayBuffer(), placement: w.fileId ? null : local.placement || null, name: w.name, local: true }; }
+        else if (!w.fileId && typeof tcdOn === "function" && tcdOn() && !(typeof bridgeOk === "function" && bridgeOk())) {
+          // En modell som tänts i TC (Victor 2026-12-21: "även om dom inte ligger lokalt så hämtas dom in via TC"): utan visaren hämtas samma fil
+          // med den egna inloggningen (modellens id i TC är filens id). Placeringen är den som sparades när den lästes in senast.
+          arm(); r = await Promise.race([stall, askOpener("tcFile", { fileId: w.id, name: w.name }, 0, dl).then(x => ({ ...x, name: w.name, placement: w.pl || null }))]);
+        }
         else { arm(); r = await Promise.race([stall, w.fileId ? askOpener("tcFile", { fileId: w.fileId, name: w.name, ...(w.versionId ? { versionId: w.versionId, expectBytes: w.expectBytes || 0 } : {}) }, 0, dl).then(x => ({ ...x, name: w.name, placement: null })) : askOpener("ifcModelData", { modelId: w.id }, 0, dl)]); }
         clearTimeout(stallT);
       } catch (er) {
         clearTimeout(stallT);
         // Utan 4D-planering/Trimble Connect (fönstret öppnades direkt, eller 4D-planering stängdes) går just den här modellen inte att hämta – de övriga läses in som vanligt.
         // En modell som inte går att hämta ska aldrig stoppa de andra (Victor 2026-11-04): hoppa över den, kom ihåg den som släckt (den provas inte om vid nästa start) och gå vidare.
-        clearInterval(tick); missing.push(w); const why = String(er && er.message || er); skipped.push(`${w.name || "modellen"}: ${/inte öppen|kräver Trimble Connect/.test(why) ? "ingen kontakt med Trimble Connect" : why}`);
-        try { l3bRemember(w, false); } catch (e2) { /* */ } continue;
+        clearInterval(tick); missing.push(w); const why = String(er && er.message || er), noContact = /inte öppen|kräver Trimble Connect|Logga in i Trimble Connect|Välj Trimble Connect-projektet|Inloggningen i Trimble Connect/.test(why);
+        skipped.push(`${w.name || "modellen"}: ${noContact ? "ingen kontakt med Trimble Connect – logga in (Lager › ＋ › Hämta från Trimble Connect)" : why}`);
+        // Utan kontakt ligger den kvar som tänd: den hämtas när du loggat in (eller nästa gång). Annat fel: släckt, så den inte provas om vid varje start.
+        if (!noContact) { try { l3bRemember(w, false); } catch (e2) { /* */ } } continue;
       }
       finally { clearInterval(tick); }
       // IFC-fil ur en mapp: TC:s placering (flytt/vridning) hämtas från samma modell om den är tänd i TC, plus egen justering (Placera…).
@@ -229,7 +236,7 @@ function l3bRemembered() { return l3bRememberedAll().filter(x => x.on !== false)
 function l3bRemember(w, on) {
   if (!w || !w.id || (String(w.id).startsWith("v:") && !w.keep)) return;
   const list = l3bRememberedAll().filter(x => x.id !== w.id);
-  list.push({ id: w.id, fileId: w.fileId || null, versionId: w.versionId || null, keep: !!w.keep, expectBytes: w.expectBytes || 0, plName: w.plName || null, name: w.name || "", version: w.version || "", parentId: w.parentId || null, pl: w.pl || null, adj: w.adj || null, on: !!on });
+  list.push({ id: w.id, fileId: w.fileId || null, versionId: w.versionId || null, keep: !!w.keep, expectBytes: w.expectBytes || 0, plName: w.plName || null, name: w.name || "", version: w.version || "", parentId: w.parentId || null, pl: w.pl || null, adj: w.adj || null, ...(w.farOk ? { farOk: true } : {}), on: !!on });
   try { localStorage.setItem(l3bRememberKey(), JSON.stringify(list.slice(-30))); } catch (e) { /* privat läge */ }
 }
 /* Soptunnan: bort ur listan och ur vyn. Bara här i webbläsaren – inget i Trimble Connect ändras. */
@@ -271,8 +278,10 @@ async function l3bRestore() {
   try {
     const onTc = list.filter(w => !w.fileId);
     if (onTc.length) {
-      const tc = (await askOpener("ifcModelsList", {}, 20000)).models || [];
-      onTc.forEach(w => { const m = tc.find(x => x.id === w.id); if (m && m.version && m.version !== w.version) fresh.push({ ...w, version: m.version }); });
+      try {   // kräver visaren i TC (4D-planering); med egen inloggning kontrolleras bara mapparnas filer nedan
+        const tc = (await askOpener("ifcModelsList", {}, 20000)).models || [];
+        onTc.forEach(w => { const m = tc.find(x => x.id === w.id); if (m && m.version && m.version !== w.version) fresh.push({ ...w, version: m.version }); });
+      } catch (e) { /* ingen visare */ }
     }
     const byFolder = new Map();
     list.filter(w => w.fileId && w.parentId && !w.versionId).forEach(w => { if (!byFolder.has(w.parentId)) byFolder.set(w.parentId, []); byFolder.get(w.parentId).push(w); });
@@ -283,6 +292,15 @@ async function l3bRestore() {
   } catch (e) { fresh = []; /* 4D-planering inte öppen: visa det som finns i cachen */ }
   const todo = [...(r && r.missing || []).filter(w => !fresh.some(f => f.id === w.id)), ...fresh];
   if (todo.length) { l3Toast(fresh.length ? "En nyare version av byggnaden finns i Trimble Connect – den läses in och ersätter den visade." : "Byggnaden läses in…"); await l3bLoad(todo, { replace: true }); }
+}
+/* Efter inloggningen i Trimble Connect: de sparade modellerna i Lager som inte gick att hämta (inte fanns här i webbläsaren) hämtas nu. */
+async function l3bAfterTcLogin() {
+  if (!l3 || (typeof lowMemDevice !== "undefined" && lowMemDevice)) return;
+  const todo = l3bRemembered().map(({ on, ...w }) => w).filter(w => !l3b.models.some(m => m.id === w.id));
+  if (!todo.length) return;
+  if (l3b.busy) { setTimeout(() => l3bAfterTcLogin().catch(e => console.warn(e)), 3000); return; }
+  l3Toast(`Hämtar ${todo.length === 1 ? todo[0].name || "modellen" : `${todo.length} modeller`} från Trimble Connect…`);
+  await l3bLoad(todo);
 }
 /* Bitarna ligger relativt O när de lästes; flytta dem om origo bytts (annan arbetsyta). */
 function l3bPosition() { l3b.models.forEach(m => m.meshes.forEach(x => x.position.set(m.O[0] - l3.O[0], m.O[1] - l3.O[1], m.O[2] - l3.O[2]))); if (typeof l3pc !== "undefined") l3pc.clouds.forEach(l3pcPlace); l3bViewApply(); if (typeof l3lyApply === "function") l3lyApply(); }

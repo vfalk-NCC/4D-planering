@@ -40,6 +40,8 @@ function l3msApply(m) {
 function l3msAdd(name, root, ext, o = {}) {
   const id = "ms" + (++l3ms.seq) + "-" + Date.now().toString(36), wrap = new THREE.Group(); wrap.add(root); wrap.name = name; l3msGroup().add(wrap);
   root.traverse(x => { if (x.isMesh) { const ms = Array.isArray(x.material) ? x.material : [x.material]; ms.forEach(mt => { if (mt) { mt.side = THREE.DoubleSide; } }); x.userData.noHit = false; } });
+  // Delens nyckel för fast GUID i IFC-exporten: räknas över hela filen vid inläsningen, så att ett urval eller en dold del inte ändrar den.
+  if (ext !== "dwf") { const seen = new Map(); root.traverse(x => { if (!x.isMesh) return; const path = []; let p = x; while (p && p !== root) { if (p.name) path.unshift(p.name); p = p.parent; } x.userData.ifcKey = ifcMeshKey(seen, path, x.name); }); }
   const m = { id, name, ext, root, wrap, visible: true, unit: o.unit || 1, unitSet: !!o.unitSet, yup: ext === "gltf" || ext === "glb", place: null, open: true, sel: new Set(), shut: new Set(), tris: l3msTris(root) };
   l3ms.models.push(m); l3msApply(m);
   l3Toast(`${name}: ${m.tris.toLocaleString("sv-SE")} trianglar, placerad enligt ${m.placed}.${m.unit !== 1 ? ` Enhet: ${m.unit === 0.001 ? "mm" : m.unit === 0.3048 ? "fot" : m.unit}.` : ""}`);
@@ -114,7 +116,7 @@ async function l3msIfcBuild(m, nodes, o = {}) {
     const g = x.geometry, pa = g.getAttribute("position"); if (!pa) return null; x.updateMatrixWorld(true); const e = x.matrixWorld.elements, n = pa.count, pos = new Float64Array(n * 3);
     for (let i = 0; i < n; i++) { const px = pa.getX(i), py = pa.getY(i), pz = pa.getZ(i); pos[i * 3] = e[0] * px + e[4] * py + e[8] * pz + e[12] + O[0]; pos[i * 3 + 1] = e[1] * px + e[5] * py + e[9] * pz + e[13] + O[1]; pos[i * 3 + 2] = e[2] * px + e[6] * py + e[10] * pz + e[14] + O[2]; }
     const col = l3msColor(x), path = []; let p = x; while (p && p !== m.root && p !== m.wrap) { if (p.name) path.unshift(p.name); p = p.parent; }
-    return { name: x.name || path[path.length - 1] || "Del", path, pos, idx: g.index ? g.index.array : null, color: col.hex, opacity: col.op };
+    return { key: x.userData.ifcKey, name: x.name || path[path.length - 1] || "Del", path, pos, idx: g.index ? g.index.array : null, color: col.hex, opacity: col.op };
   }).filter(Boolean);
   const d = new Date(), p2 = x => String(x).padStart(2, "0"), base = m.name.replace(/\.[^.]+$/, ""), fn0 = `${base}${nodes && nodes.length ? " – urval" : ""} ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} kl ${p2(d.getHours())}.${p2(d.getMinutes())}.ifc`.replace(/[\\/:*?"<>|]/g, "-"), fn = typeof tcUniqueName === "function" ? tcUniqueName(fn0) : fn0;
   const r = await ifcFromMeshes(list, { projName: base, desc: "Mesh-modell från " + m.name, source: m.name, fileName: fn, minSize: o.minSize || 0, onProgress: f => busyProgress("msifc", `Bygger IFC (${Math.round(f * 100)} %)`, f) });
@@ -127,9 +129,8 @@ async function l3msExportIfc(m) {
   return l3msDeliver(r);
 }
 async function l3msDeliver(r) {
-  let bytes = new TextEncoder().encode(r.text), name = r.fileName, type = "application/x-step"; const raw = bytes.length;
-  if (raw > 6e6) { try { await l3msScript("vendor/three/fflate.min.js", () => typeof fflate !== "undefined"); bytes = ifcZipBytes(r.text, name); name = name.replace(/\.ifc$/i, ".ifczip"); type = "application/zip"; } catch (e) { console.warn("Kunde inte packa", e); } }
-  const file = new File([bytes], name, { type }), mb = v => (v / 1e6).toFixed(1).replace(".", ","), info = `${r.n} delar, ${r.stats.reused ? r.stats.reused + " delar delar geometri, " : ""}${mb(bytes.length)} MB${bytes.length < raw ? ` (packad från ${mb(raw)} MB)` : ""}`;
+  const plain = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" }), raw = plain.size;
+  const file = await ifcOutFile(plain, { autoZip: 6e6 }), name = file.name, mb = v => (v / 1e6).toFixed(1).replace(".", ","), info = `${r.n} delar, ${r.stats.reused ? r.stats.reused + " delar delar geometri, " : ""}${mb(file.size)} MB${file.size < raw ? ` (packad från ${mb(raw)} MB)` : ""}`;
   try {
     if (!window.opener || window.opener.closed || typeof askOpener !== "function") { const url = URL.createObjectURL(file), a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); l3Toast(`IFC hämtad: ${name} – ${info}.`, null, null, 10000); return r; }
     const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); l3Toast(`Sparat i Trimble Connect: ${name} – ${info}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 10000); return r;

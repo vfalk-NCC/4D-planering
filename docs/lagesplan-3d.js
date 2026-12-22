@@ -203,6 +203,7 @@ async function open3d() {
   l3Resize(); l3Render();
 }
 function close3d() {
+  if (typeof l3rkStoppa === "function") l3rkStoppa();   // så att läget den hann till sparas
   if (typeof l3spClose === "function" && typeof l3sp !== "undefined" && l3sp.open) l3spToggle(false);
   if (typeof l3w !== "undefined" && l3w.on) l3wExit(true);
   document.body.classList.remove("v3-open");
@@ -930,14 +931,18 @@ function l3PlacementGroup(p) {
     const k = placeScale(p);
     if (mesh) {
       // Inbyggd kran (place-kranar.js): överdelen (s: 1) i en egen grupp som vrids kring svängaxeln (p.slew).
-      const slewG = lib.kran ? new THREE.Group() : null;
+      const rigL = mesh.rig && typeof placeRiggLos === "function" ? placeRiggLos(p, { slew: false }) : null;   // rörliga delar (place-rigg.js)
+      const slewG = lib.kran || (rigL && placeRiggHarSlew(mesh.rig)) ? new THREE.Group() : null;
       if (slewG) { slewG.userData.kranSlew = true; slewG.rotation.z = placeKranSlew(p) * Math.PI / 180; grp.add(slewG); }
+      if (rigL && typeof l3riggDolda === "function") grp.userData.riggDolda = l3riggDolda(mesh.rig, rigL);
       mesh.parts.forEach(pt => {
+        if (rigL && rigL.dold(pt.d)) return;   // hör till ett annat redskap eller en våning som inte finns i ställningen
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(pt.p.map(v => v / 1000 * k), 3));
         g.setIndex(pt.i); g.computeVertexNormals();
         const m = add(g, pt.c, pt.t || 0);
-        if (slewG && pt.s) slewG.add(m);
+        if (rigL) { m.userData.riggD = pt.d || ""; m.matrixAutoUpdate = false; m.matrix.fromArray(rigL.matris(rigL.del(pt.d), k / 1000)); }
+        if (slewG && (rigL ? rigL.delSvangd(pt.d) : pt.s)) slewG.add(m);
       });
     } else if (a && a.bbox) {
       // Geometrin är inte hämtad än (modellen placerades nu): lådan visas tills den kommit, sedan ritas alla om.
@@ -1540,7 +1545,7 @@ function l3RenderSide(liveOnly) {
     <div class="v3-grid">${f("x", "X")}${f("y", "Y")}${f("zAbs", "Z underkant", "0.01", placeBaseZ(p))}${f("dz", "Över ytan")}${lib.fence ? "" : f("rot", "Vridning", "1", p.rot, "°")}</div>
     <div class="v3-sub v3-ztop" title="Modellens koordinater: SWEREF 99 20 15 och modellens höjdsystem">${l3ZText(p)}</div>
     ${lib.fence ? "" : `<div class="v3-handles"><span>Handtag</span><button type="button" data-v3mode="translate" title="Pilar för att flytta (W)">↔ Flytta</button><button type="button" data-v3mode="rotate" title="Ring för att vrida (E)">⟳ Vrid</button></div>`}
-    ${typeof l3kranHtml === "function" ? l3kranHtml(p) : ""}
+    ${typeof l3kranHtml === "function" ? l3kranHtml(p) : ""}${typeof l3riggHtml === "function" ? l3riggHtml(p) : ""}
     ${lib.crew && typeof crewSideHtml === "function" ? crewSideHtml(p) : ""}${lib.smart && typeof smartSideHtml === "function" ? smartSideHtml(p) : ""}
     ${typeof detSideHtml === "function" ? detSideHtml(p) : ""}
     ${typeof l3edSideHtml === "function" ? l3edSideHtml(p) : ""}
@@ -1595,6 +1600,7 @@ function l3RenderSide(liveOnly) {
   if (typeof l3edSideBind === "function") l3edSideBind(side, p);
   if (typeof l3reachBind === "function") l3reachBind(side, p);
   if (typeof l3kranBind === "function") l3kranBind(side, p);
+  if (typeof l3riggBind === "function") l3riggBind(side, p);
   if (typeof l3poseBind === "function") l3poseBind(side, p);
   if (typeof l3glowSideBind === "function") l3glowSideBind(side, p);
   if (typeof detSideBind === "function") detSideBind(side, p, () => { side.dataset.id = ""; l3RenderSide(); });
@@ -1752,6 +1758,7 @@ function l3VisRecord(label, fn) {
   }
 }
 function l3Undo() {
+  if (typeof l3rkStoppa === "function") l3rkStoppa();   // en pågående körning av rörliga delar läggs i listan först, så att det är den som ångras
   const v = l3VHist.u[l3VHist.u.length - 1];
   if (v && v.pl >= l3PlU()) {
     l3VHist.u.pop(); v.undo(); v.pr = l3PlR(); l3VHist.r.push(v);
@@ -1763,6 +1770,7 @@ function l3Undo() {
   l3Status("Ångrat.");
 }
 function l3Redo() {
+  if (typeof l3rkStoppa === "function") l3rkStoppa();
   const v = l3VHist.r[l3VHist.r.length - 1];
   if (v && v.pr >= l3PlR()) {
     l3VHist.r.pop(); v.redo(); v.pl = l3PlU(); l3VHist.u.push(v);
@@ -1792,6 +1800,7 @@ function l3Key(e) {
   if (typeof l3dayKey === "function" && l3dayKey(e)) return; // dagsplaneringen (Delete, Esc)
   if (typeof l3spKey === "function" && l3spKey(e)) return; // ritningspanelen (Esc avbryter höjdhämtning)
   if (typeof l3clKey === "function" && l3clKey(e)) return; // hjälplinjer: Esc avbryter/avslutar
+  if (typeof l3sqKey === "function" && l3sqKey(e)) return; // montagesekvens: Esc avbryter, Enter avslutar körvägen
   if (typeof l3rbKey === "function" && l3rbKey(e)) return; // armering: rita stav (Enter, Esc, Backspace)
   if (typeof l3wKey === "function" && l3wKey(e)) return; // gå-läget (WASD) har tangenterna
   if (typeof l3HandleKey === "function" && l3HandleKey(e)) return; // drag i ett handtag pågår
@@ -1800,7 +1809,7 @@ function l3Key(e) {
   if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); l3Undo(); return; }
   if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); l3Redo(); return; }
   if (mod && k === "c") { e.preventDefault(); l3CopySel(); return; }
-  if (mod && k === "v") { e.preventDefault(); l3Paste(); return; }
+  if (mod && k === "v") { if (typeof bib3dCtrlV === "function") { bib3dCtrlV(l3Paste); return; } e.preventDefault(); l3Paste(); return; }   // en modell från Mitt 3D-bibliotek i urklipp går före (place-bib3d.js)
   if (mod && k === "d") { e.preventDefault(); l3DuplicateSel(); return; }
   if (mod && k === "a") { e.preventDefault(); l3SelectIds(placements.filter(p => { const g = l3.placeMeshes.get(p.id); return g && g.visible; }).map(p => p.id)); return; }
   if (mod && k === "p") { e.preventDefault(); l3TogglePlan(); return; }
@@ -1882,14 +1891,15 @@ async function l3DownloadIfc(opts = {}) {
   try {
     const ids = (opts.ids || [...l3.sel]).filter(id => placements.some(p => p.id === id)), only = ids.length ? new Set(ids) : null, proj = typeof projectName !== "undefined" && projectName ? projectName : "";
     if (typeof placeModelsPrepare === "function") { try { await placeModelsPrepare(); } catch (e) { /* GLB-modeller utan nät hoppas över */ } }
+    await placeMapparLoad();
     const r = buildPlacementsIfc(proj, only), stamp = placeStamp();
     let extra = []; if (typeof placeModelIfcFiles === "function") { try { extra = await placeModelIfcFiles(stamp, only); } catch (e) { console.warn("Egna IFC-modeller kunde inte tas med", e); } }
     if (!r && !extra.length) { l3Status("Det finns inga objekt att exportera – markera något eller placera objekt först.", true); return; }
     const safe = s => String(s).replace(/[\\/:*?"<>|]/g, "-"), dflt = ids.length === 1 ? (placements.find(p => p.id === ids[0]).name || "Objekt") : ids.length ? `Etablering urval ${ids.length} objekt` : `Etablering ${proj || "4D-planering"}`;
-    const given = opts.name != null ? opts.name : await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till):", dflt, { ok: "Ladda ner" });
+    const given = opts.name != null ? opts.name : await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till):", dflt, { ok: "Ladda ner", extra: ifcFmtSeg() });
     if (given == null) { l3Status("Nedladdningen avbröts."); return; }
-    const base = String(given).replace(/\.ifc$/i, "").trim() || dflt;
-    const files = [...(r ? [new File([new TextEncoder().encode(r.text)], safe(`${base} ${stamp}.ifc`), { type: "application/x-step" })] : []), ...extra];
+    const base = String(given).replace(/\.ifc(zip)?$/i, "").trim() || dflt;
+    const files = await Promise.all([...(r ? [new File([new TextEncoder().encode(r.text)], safe(`${base} ${stamp}.ifc`), { type: "application/x-step" })] : []), ...extra].map(f => ifcOutFile(f)));
     files.forEach(f => downloadBlob(f, f.name));
     const n = (r ? r.n : 0) + extra.length, msg = `✓ ${n} objekt som IFC till datorn (${files.map(f => f.name).join(", ")}).`; l3Status(msg); l3Toast(msg);
   } catch (e) { l3Status("Kunde inte skapa IFC-filen: " + e.message, true); }
@@ -1912,11 +1922,11 @@ async function l3SaveIfc() {
     await placeSaveNow();
     const ids = [...l3.sel].filter(id => placements.some(p => p.id === id)), one = ids.length === 1 ? placements.find(p => p.id === ids[0]) : null;
     const dflt = one ? one.name : ids.length ? `Etablering urval ${ids.length} objekt` : "Etablering " + (typeof projectName !== "undefined" && projectName ? projectName : "");
-    fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect" });
+    fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect", extra: ifcFmtSeg() });
     if (fileName == null) { l3Status("Sparandet avbröts."); b.disabled = false; return; }
     // Säkerhetskopia (Victor 2026-12-03): IFC-filen laddas alltid ner till datorn också, så den finns kvar även om Trimble Connect inte svarar.
     try { await l3DownloadIfc({ name: fileName }); dl = true; } catch (e) { console.warn("Nedladdning", e); }
-    const r = await askOpener("placeSaveIfc", ids.length ? { ids, fileName: String(fileName).trim(), placementData: ids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))) } : { fileName: String(fileName).trim() }, 0);
+    const r = await askOpener("placeSaveIfc", ids.length ? { ids, fileName: String(fileName).trim(), placementData: ids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))), ...ifcFmtMsg() } : { fileName: String(fileName).trim(), ...ifcFmtMsg() }, 0);
     const msg = r && r.n ? `✓ ${r.n} objekt sparade som IFC i Trimble Connect${r.files ? ` (${r.files.join(", ")})` : ""}${dl ? " och på datorn" : ""}.` : "Inget att spara." + (r && r.why ? ` (${r.why})` : r && r.n === undefined ? " (4D-planering svarade inte som väntat – ladda om tillägget i Trimble Connect så att det får den senaste versionen)" : "");
     l3Status(msg); l3Toast(msg);
   } catch (e) {

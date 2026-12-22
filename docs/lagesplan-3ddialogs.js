@@ -283,6 +283,7 @@ function l3RenderMultiSide(side, list) {
   side.innerHTML = `<div class="v3-side-h"><b>${list.length} objekt markerade</b><button type="button" class="v3-side-min" title="Fäll ihop/ut panelen">▾</button><button type="button" class="v3-x" id="v3Deselect" title="Avmarkera (Esc)">✕</button></div>
     <div class="v3-sub">${escHtml([...new Set(list.map(p => (placeLib(p.type) || {}).label || p.type))].join(", "))}</div>
     ${typeof l3rpHtml === "function" ? l3rpHtml(list) : ""}${typeof l3fcHtml === "function" ? l3fcHtml(list) : ""}${typeof l3bqHtml === "function" ? l3bqHtml(list) : ""}
+    ${typeof l3rkMultiHtml === "function" ? l3rkMultiHtml(list) : ""}
     <div class="v3-sec">Egenskaper – kryssa i det som ska ändras</div>
     <div class="v3-me-list">${fields.map(row).join("")}</div>
     <div class="v3-me-act"><button type="button" class="v3-primary" id="v3MeApply">Ändra</button><button type="button" id="v3MeAll" title="Kryssa i/ur alla">Alla</button></div>
@@ -298,6 +299,7 @@ function l3RenderMultiSide(side, list) {
   if (typeof l3rpBind === "function") l3rpBind(side, list);
   if (typeof l3fcBind === "function") l3fcBind(side, list);
   if (typeof l3bqBind === "function") l3bqBind(side, list);
+  if (typeof l3rkBind === "function") l3rkBind(side, list);
   side.querySelector("#v3MeApply").onclick = () => {
     const ch = [...side.querySelectorAll("[data-mec]")].filter(c => c.checked).map(c => c.dataset.mec);
     if (!ch.length) { l3Status("Kryssa i de fält som ska ändras."); return; }
@@ -558,7 +560,7 @@ function l3Commands() {
   C.push(["Importera modell (fil, Sketchfab, Trimble Connect)…", "", () => l3OpenModels()]);
   if (typeof l3ph !== "undefined") C.push(["Foton i 3D: visa/dölj", "", () => l3phToggle()], ["Lägg till foto…", "", () => l3phAdd()]);
   if (typeof l3k !== "undefined") { C.push(["Kommentarer: visa/dölj", "", () => l3kToggle()], ["Kommentarer (listan)", "", () => l3PalTab("comments")]); l3k.list.forEach((c, i) => C.push([`Kommentar ${i + 1}: ${String(c.text).slice(0, 40)}`, "", () => { const p = new THREE.Vector3(c.pos[0] - l3.O[0], c.pos[1] - l3.O[1], c.pos[2] - l3.O[2]); l3FlyTo(p, 15); l3k.hidden = false; l3kOpen(c); }])); }
-  [...(typeof PLACE_KRANAR !== "undefined" ? PLACE_KRANAR : []), ...(typeof placeAssets !== "undefined" ? placeAssets : [])].forEach(a => C.push([`Lägg till: ${a.name}`, "", () => { l3SetTool("select"); l3.addType = `model:${a.id}`; l3RenderLib(); l3Status("Tryck där objektet ska stå."); }]));
+  [...(typeof PLACE_KRANAR !== "undefined" ? PLACE_KRANAR : []), ...(typeof PLACE_MASKINER !== "undefined" ? PLACE_MASKINER : []), ...(typeof placeAssets !== "undefined" ? placeAssets : [])].forEach(a => C.push([`Lägg till: ${a.name}`, "", () => { l3SetTool("select"); l3.addType = `model:${a.id}`; l3RenderLib(); l3Status("Tryck där objektet ska stå."); }]));
   return C.map(([label, keys, run, ok]) => ({ label, keys, run, ok: ok || (() => true) }));
 }
 function l3SetObjMode(m) { l3SetPref("objs", m); document.querySelectorAll("[data-v3objs]").forEach(b => b.classList.toggle("on", b.dataset.v3objs === m)); l3BuildObjects(); l3Render(); }

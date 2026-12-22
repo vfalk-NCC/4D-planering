@@ -41,7 +41,7 @@ function l3libFolders() {
   const own = l3lib.folders.filter(f => !String(f.id).startsWith("g:")).sort((a, b) => a.name.localeCompare(b.name, "sv", { numeric: true }));
   return [...fixed, ...own];
 }
-const l3libDefault = type => "g:" + (String(type).startsWith("model:") ? (typeof placeKranOf === "function" && placeKranOf(type) ? "Kranar" : "Egna modeller") : String(type).startsWith("crew:") ? "Personal" : String(type).startsWith("sm:") && typeof smartLib === "function" ? smartLib(type).group : ((PLACE_LIB[type] || {}).group || "Etablering"));
+const l3libDefault = type => "g:" + (String(type).startsWith("model:") ? (typeof placeMaskinOf === "function" && placeMaskinOf(type) ? placeMaskinOf(type).grupp : typeof placeKranOf === "function" && placeKranOf(type) || ((typeof placeAssetOf === "function" && placeAssetOf(String(type).slice(6))) || {}).grupp === "Kranar" ? "Kranar" : "Egna modeller") : String(type).startsWith("crew:") ? "Personal" : String(type).startsWith("sm:") && typeof smartLib === "function" ? smartLib(type).group : ((PLACE_LIB[type] || {}).group || "Etablering"));
 function l3libFolderOf(type) {
   const f = l3lib.map[type];
   return f && (String(f).startsWith("g:") || l3lib.folders.some(x => x.id === f)) ? f : l3libDefault(type);
@@ -54,6 +54,7 @@ function l3libItems() {
     ...(typeof crewContractors === "function" ? [...crewContractors(), ""].map(c => ({ k: crewType(c), label: c ? "Bemanning " + c : "Bemanning (ingen entreprenör)", color: crewColor(c), own: false })) : []),
     ...(typeof smKeys === "function" ? smKeys().map(k => ({ k: "sm:" + k, label: SM[k].label, color: SM[k].color, own: false })) : []),
     ...(typeof PLACE_KRANAR !== "undefined" ? PLACE_KRANAR.map(a => ({ k: `model:${a.id}`, label: a.name, color: "#f59e0b", own: false, a })) : []),   // inbyggda kranar (place-kranar.js)
+    ...(typeof PLACE_MASKINER !== "undefined" ? PLACE_MASKINER.map(a => ({ k: `model:${a.id}`, label: a.name, color: "#f59e0b", own: false, a })) : []),   // inbyggda maskiner och etablering (place-maskiner.js)
     ...assets.map(a => ({ k: `model:${a.id}`, label: a.name, color: a.kind === "ifc" ? "#0e7490" : "#64748b", own: true, a })),
   ];
 }
@@ -118,16 +119,16 @@ async function l3libDeleteModel(id) {
     l3Status(`"${a.name}" används av ${used.length} placerade objekt (nu markerade). Ta bort dem först – sedan kan modellen tas bort ur biblioteket.`, true);
     return;
   }
-  if (!(await uiConfirm(`Ta bort "${a.name}" ur 3D-biblioteket? Den försvinner från Egna modeller för alla i projektet. Inget i Trimble Connect tas bort.`, { ok: "Ta bort" }))) return;
+  if (!(await uiConfirm(`Ta bort "${a.name}" ur 3D-biblioteket? ${a.delad ? "Den försvinner ur biblioteket i alla projekt, men står kvar där den redan är placerad." : "Den försvinner från Egna modeller för alla i projektet."} Inget i Trimble Connect tas bort.`, { ok: "Ta bort" }))) return;
   if (l3.addType === `model:${id}`) { l3.addType = null; l3.fenceId = null; }
-  placeAssets = placeAssets.filter(x => x.id !== id);
+  placeAssets = placeAssets.filter(x => x.id !== id); if (a.delad) placeDeladeBorta.set(id, { ...a, borta: true });
   l3RenderLib();
   try {
-    await ghWriteJSON(settings.githubToken, pmAssetsPath(), arr => (arr || []).filter(x => x.id !== id), `3D-bibliotek: ${a.name} borttagen`);
+    await ghWriteJSON(settings.githubToken, pmAssetsPath(a), arr => (a.delad ? (arr || []).map(x => (x.id === id ? { ...x, borta: true } : x)) : (arr || []).filter(x => x.id !== id)), `3D-bibliotek: ${a.name} borttagen`);
     if (l3lib.map[`model:${id}`]) await l3libWrite(d => { delete d.map[`model:${id}`]; }, "3D-bibliotek: borttagen modell");
     l3Status(`"${a.name}" är borttagen ur biblioteket.`);
   } catch (e) {
-    if (!placeAssetOf(id)) placeAssets.push(a);
+    placeDeladeBorta.delete(id); if (!placeAssetOf(id)) placeAssets.push(a);
     l3Status("Kunde inte ta bort modellen: " + e.message, true);
   }
   l3RenderLib();

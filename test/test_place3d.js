@@ -284,6 +284,14 @@ put('plan_item_activities.json', []); put('plan_item_comments.json', []);
       window.postMessage({ lagesplan: true, type: 'placeSaveIfc', reqId: 80, ids: ['finnsinte'], fileName: 'X' }, location.origin);
     }));
     if (ex3.n || !/hittade 0 av 1/.test(ex3.why || '')) fail('Orsaken ska redovisas när inget hittas: ' + JSON.stringify(ex3));
+    // Formatet .ifczip valt i 3D-editorn: både placeSaveIfc och placeUploadIfc laddar upp en packad fil
+    const ex4 = await page.evaluate(async () => {
+      const up0 = tcUploadFiles, got = []; tcUploadFiles = async files => { got.push(...files); return { folder: 'X', files: files.map(f => ({ name: f.name, res: {} })) }; };
+      const ask = (reqId, m) => new Promise(res => { window.addEventListener('message', e => { if (e.data && e.data.lagesplanReply && e.data.reqId === reqId) res(e.data); }); window.postMessage({ lagesplan: true, reqId, ...m }, location.origin); });
+      const a = await ask(81, { type: 'placeSaveIfc', ids: ['stall1'], fileName: 'Zip', fmt: 'ifczip' }), b = await ask(82, { type: 'placeUploadIfc', fileName: 'Ritat', text: 'ISO-10303-21;', n: 1, fmt: 'ifczip' }), c = await ask(83, { type: 'placeUploadIfc', fileName: 'Ritat', text: 'ISO-10303-21;', n: 1 });
+      tcUploadFiles = up0; return { names: got.map(f => f.name), pk: (await Promise.all(got.map(f => f.slice(0, 2).text()))), rep: [a.name, b.name, c.name], err: a.error || b.error || c.error };
+    });
+    if (ex4.err || ex4.names.join() !== ex4.rep.join() || ex4.pk.join() !== 'PK,PK,IS' || !/\.ifczip$/.test(ex4.names[0]) || !/\.ifczip$/.test(ex4.names[1]) || !/\.ifc$/.test(ex4.names[2])) fail('IFCZIP från 3D-editorn: ' + JSON.stringify(ex4));
   if (errors.length) fail('Sidfel: ' + errors.join(' | '));
   // Eget namn på filen (rutorna under Spara-knappen; överlever omritning av panelen).
   await page.check('#placeNameOn'); await page.fill('#placeNameTxt', 'Min etablering: v3');

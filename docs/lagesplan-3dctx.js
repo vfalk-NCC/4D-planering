@@ -45,7 +45,7 @@ function l3CtxAlt(x, y, e) {
   // 3) ritning (DXF/DWG)
   const rec = typeof l3ssCadAt === "function" ? l3ssCadAt(e) : null;
   if (rec) {
-    l3Pop(x, y, [["Markera ritningen", () => { l3ssSelect({ kind: "cad", id: rec.id }); l3ssFlash({ kind: "cad", id: rec.id }); }], ["Zooma hit", () => l3sZoomCad(rec.id)], ["Byt färg…", () => { l3ssSelect({ kind: "cad", id: rec.id }); setTimeout(() => { const c = document.getElementById("v3SsCol"); if (c) c.click(); }, 80); }],
+    l3Pop(x, y, [["Markera ritningen", () => { l3ssSelect({ kind: "cad", id: rec.id }); l3ssFlash({ kind: "cad", id: rec.id }); }], ["Flytta i X, Y, Z", () => { l3ssSelect({ kind: "cad", id: rec.id }); l3Status(`${rec.name}: dra i pilarna (X, Y, Z) eller skriv in läget i panelen. Ctrl+Z ångrar.`); }], ["Zooma hit", () => l3sZoomCad(rec.id)], ["Byt färg…", () => { l3ssSelect({ kind: "cad", id: rec.id }); setTimeout(() => { const c = document.getElementById("v3SsCol"); if (c) c.click(); }, 80); }],
       typeof l3dStart === "function" ? ["Redigera linjerna", () => l3dStart(rec.id)] : null, null, ...comment, null, ["Släck ritningen", () => { setLayersVisible(["cad:" + rec.id], false); l3sRefresh(0); l3LayersRender(); }]], rec.name);
     return true;
   }

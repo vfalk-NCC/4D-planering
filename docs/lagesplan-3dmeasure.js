@@ -687,25 +687,25 @@ function l3mIfcBuild(list, withNotes) {
     if (m.kind === "volume" && typeof l3PolyArea === "function") { const ar = Math.abs(l3PolyArea(P.map(p => new THREE.Vector3(p[0], p[1], p[2]))).area), vv = ar * Math.abs(Number(m.h) || 0); doc.quantities(el, { vol: [["NetVolume", Math.round(vv * 1000) / 1000], ["GrossVolume", Math.round(vv * 1000) / 1000]], area: [["NetFootprintArea", Math.round(ar * 100) / 100]] }); }   // volymen syns i Trimble Connects sidomeny
     // Skylt (platta + 3D-text på båda sidor) – används för totalmåttet och för varje delsträcka.
     const axes = (p, rx, ry, nx, ny) => E(`IFCLOCALPLACEMENT(${doc.sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(p)})`)},${dir([nx, ny, 0])},${dir([rx, ry, 0])})`)})`);
-    const mkBoard = (nm, ctr, lns, bw, bh, kind) => {
+    const mkBoard = (nm, ctr, lns, bw, bh, kind, part) => {   // part: skyltens del i den fasta GUID:en
       const board = E(`IFCEXTRUDEDAREASOLID(${E(`IFCRECTANGLEPROFILEDEF(.AREA.,$,$,${ifcNum(bw)},${ifcNum(bh)})`)},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt([0, 0, -L3M_IFC.T / 2])})`)},$,$)`)},${dir([0, 0, 1])},${ifcNum(L3M_IFC.T)})`);
       E(`IFCSTYLEDITEM(${board},(${white}),$)`);
-      elems.push(doc.proxy(`${nm.slice(0, 100)} – ${kind}`, "Skylt", "4D-måttskylt", axes(ctr, r[0], r[1], n[0], n[1]), doc.shape(board, "SweptSolid"), m.id));
+      elems.push(doc.proxy(`${nm.slice(0, 100)} – ${kind}`, "Skylt", "4D-måttskylt", axes(ctr, r[0], r[1], n[0], n[1]), doc.shape(board, "SweptSolid"), m.id, `${m.id}|${part}`));
       [[1, 1], [-1, -1]].forEach(([sr, sn]) => {
         const meshes = [];
         let y = bh / 2 - L3M_IFC.pad * 0.7;
         lns.forEach(({ t, h }, li) => { const msh = ifcTextSolid(doc, t, { h, t: L3M_IFC.tT, rx: 1, ry: 0, start: -bw / 2 + L3M_IFC.pad, across: y - h / 2, style: m.kind === "objvol" ? violet : li ? doc.textStyle : red }); if (msh) meshes.push(msh); y -= h * 1.4; });
         if (!meshes.length) return;
         const p = [ctr[0] + sn * n[0] * L3M_IFC.T / 2, ctr[1] + sn * n[1] * L3M_IFC.T / 2, ctr[2]];
-        elems.push(doc.proxy(`${nm.slice(0, 100)} – text`, "Text", "4D-måtttext", axes(p, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), m.id));
+        elems.push(doc.proxy(`${nm.slice(0, 100)} – text`, "Text", "4D-måtttext", axes(p, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), m.id, `${m.id}|${part}|${sr > 0 ? "fram" : "bak"}`));
       });
     };
-    if (showBoard) mkBoard(name, center, lines, W, H, "skylt");
+    if (showBoard) mkBoard(name, center, lines, W, H, "skylt", "skylt");
     // Delmåtten (polylinje): en liten skylt med längden på varje delsträcka, vid linjens mitt – som i 3D-vyn.
     if (m.kind === "poly" && P.length >= 3) for (let i = 1; i < P.length; i++) {
       const a2 = P[i - 1], b2 = P[i], len = Math.hypot(b2[0] - a2[0], b2[1] - a2[1], b2[2] - a2[2]), hs = L3M_IFC.h2 * Math.min(2.2, Math.sqrt(sc)) * 0.85;
       const txt = `${i}: ${l3Fmt(len, 2)} m`, sl = [{ t: txt, h: hs }], sw = Math.max(0.5, W1(txt, hs)) + L3M_IFC.pad * 2, sh = hs * 1.4 + L3M_IFC.pad * 1.4;
-      mkBoard(`Mått ${nr}: delmått ${i}`, [(a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2 + L3M_IFC.lift * 0.5 * sc + sh / 2], sl, sw, sh, "delmått");
+      mkBoard(`Mått ${nr}: delmått ${i}`, [(a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2 + L3M_IFC.lift * 0.5 * sc + sh / 2], sl, sw, sh, "delmått", `delmått ${i}`);
     }
   });
   const d2 = new Date(), p2 = x => String(x).padStart(2, "0");
@@ -721,7 +721,7 @@ async function l3mExportIfc(ids) {
   const withNotes = l3Prefs().measExpNotes !== false;
   if (typeof l3volEnsure === "function") await Promise.all(list.filter(({ m }) => m.kind === "cutfill").map(({ m }) => l3volEnsure(m))); // kropparna ska vara uträknade
   const r = l3mIfcBuild(list, withNotes);
-  const file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
+  const file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" })); r.fileName = file.name;
   const key = "mifc";
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);
   try {

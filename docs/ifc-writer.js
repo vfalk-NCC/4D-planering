@@ -93,6 +93,28 @@ function ifcGuid() {
   for (let i = 1; i < 22; i++) s += IFC_GUID_CHARS[Math.floor(Math.random() * 64)];
   return s;
 }
+/* Fast GUID ur en nyckel (Victor 2026-12-22: samma objekt ska ha samma GUID vid varje export, så att kopplingar i Trimble Connect sitter kvar).
+   128 bitar (cyrb128), samma nyckel ger alltid samma GUID. ÄNDRA INTE algoritmen eller nycklarna: då tappas kopplingarna till redan exporterade filer. */
+function ifcKeyGuid(key) {
+  const s = String(key);
+  let a = 1779033703, b = 3144134277, c = 1013904242, d = 2773480762;
+  for (let i = 0; i < s.length; i++) {
+    const k = s.charCodeAt(i);
+    a = b ^ Math.imul(a ^ k, 597399067); b = c ^ Math.imul(b ^ k, 2869860233);
+    c = d ^ Math.imul(c ^ k, 951274213); d = a ^ Math.imul(d ^ k, 2716044179);
+  }
+  a = Math.imul(c ^ (a >>> 18), 597399067); b = Math.imul(d ^ (b >>> 22), 2869860233);
+  c = Math.imul(a ^ (c >>> 17), 951274213); d = Math.imul(b ^ (d >>> 19), 2716044179);
+  a ^= b ^ c ^ d; b ^= a; c ^= a; d ^= a;
+  const w = [a, b, c, d];
+  let out = IFC_GUID_CHARS[a >>> 30 & 3];
+  for (let i = 0; i < 21; i++) {
+    let v = 0;
+    for (let q = 2 + i * 6, e = q + 6; q < e; q++) v = v << 1 | (w[q >> 5] >>> (31 - (q & 31)) & 1);
+    out += IFC_GUID_CHARS[v];
+  }
+  return out;
+}
 function ifcStr(s) {
   let out = "";
   for (const ch of String(s == null ? "" : s)) {
@@ -111,6 +133,10 @@ const ifcPt = p => `(${p.map(ifcNum).join(",")})`;
    entitet och ger dess #id. appName = programmet som skrev filen (FILE_NAME). */
 function ifcDoc(projName, desc, appName = "4D-planering Lägesplan") {
   const lines = [];
+  // Fasta GUID:er: nyckeln räknas upp om den redan använts i filen, så att GUID:erna alltid är unika inom filen.
+  const usedKeys = new Map();
+  const guid = key => { const n = (usedKeys.get(key) || 0) + 1; usedKeys.set(key, n); return ifcKeyGuid(n > 1 ? `${key}|nr ${n}` : key); };
+  const guidOf = el => ((lines[Number(String(el).slice(1)) - 1] || "").match(/\('([0-9A-Za-z_$]{22})'/) || [])[1] || String(el);   // GUID:en för ett redan skrivet element
   let id = 0;
   const E = def => { id++; lines.push(`#${id}=${def};`); return `#${id}`; };
   const origin = E("IFCCARTESIANPOINT((0.,0.,0.))");
@@ -120,13 +146,14 @@ function ifcDoc(projName, desc, appName = "4D-planering Lägesplan") {
   const uL = E("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"), uA = E("IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)");
   const uAr = E("IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)"), uV = E("IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)");
   const units = E(`IFCUNITASSIGNMENT((${uL},${uAr},${uV},${uA}))`);
-  const project = E(`IFCPROJECT('${ifcGuid()}',$,${ifcStr(projName)},${ifcStr(desc)},$,$,$,(${ctx}),${units})`);
+  const project = E(`IFCPROJECT('${guid("projekt|" + projName)}',$,${ifcStr(projName)},${ifcStr(desc)},$,$,$,(${ctx}),${units})`);
   const sitePl = E(`IFCLOCALPLACEMENT($,${ax})`);
-  const site = E(`IFCSITE('${ifcGuid()}',$,'4D-planering',$,$,${sitePl},$,$,.ELEMENT.,$,$,$,$,$)`);
-  E(`IFCRELAGGREGATES('${ifcGuid()}',$,$,$,${project},(${site}))`);
-  const styles = {};
+  const site = E(`IFCSITE('${guid("plats|" + projName)}',$,'4D-planering',$,$,${sitePl},$,$,.ELEMENT.,$,$,$,$,$)`);
+  E(`IFCRELAGGREGATES('${guid("projekt-plats|" + projName)}',$,$,$,${project},(${site}))`);
+  const styles = {}, layers = new Map(), storeys = new Map();
+  let bldPl = null;
   const doc = {
-    E, body, sitePl,
+    E, body, sitePl, guid,
     // Ytstil (färg #rrggbb, genomskinlighet 0–1), en per nyckel.
     style(key, hex, label, transp = 0) {
       if (styles[key]) return styles[key];
@@ -136,23 +163,47 @@ function ifcDoc(projName, desc, appName = "4D-planering Lägesplan") {
       const sh = transp > 0 ? E(`IFCSURFACESTYLERENDERING(${rgb},${ifcNum(transp)},$,$,$,$,$,$,.NOTDEFINED.)`) : E(`IFCSURFACESTYLESHADING(${rgb},${ifcNum(transp)})`);
       return (styles[key] = E(`IFCSURFACESTYLE(${ifcStr(label)},.BOTH.,(${sh}))`));
     },
-    place: p => E(`IFCLOCALPLACEMENT(${sitePl},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(p)})`)},$,$)`)})`),
-    shape: (item, type) => E(`IFCPRODUCTDEFINITIONSHAPE($,$,(${E(`IFCSHAPEREPRESENTATION(${body},'Body','${type}',(${item}))`)}))`),
-    proxy: (name, desc, objType, pl, shape, tag) => E(`IFCBUILDINGELEMENTPROXY('${ifcGuid()}',$,${ifcStr(name)},${ifcStr(desc)},${ifcStr(objType)},${pl},${shape},${ifcStr(tag || "")},.NOTDEFINED.)`),
-    // Egenskaper i "4D-planering" (tal som IFCREAL, annars text).
+    // rel = placeringen som läget räknas från: platsens, eller våningsplanets för objekt som hör till en våning.
+    place: (p, rel = sitePl) => E(`IFCLOCALPLACEMENT(${rel},${E(`IFCAXIS2PLACEMENT3D(${E(`IFCCARTESIANPOINT(${ifcPt(p)})`)},$,$)`)})`),
+    // layer = lagret (IfcPresentationLayerAssignment) som formen hör till; skrivs i finish.
+    shape(item, type, layer) {
+      const rep = E(`IFCSHAPEREPRESENTATION(${body},'Body','${type}',(${item}))`);
+      if (layer) { if (!layers.has(layer)) layers.set(layer, []); layers.get(layer).push(rep); }
+      return E(`IFCPRODUCTDEFINITIONSHAPE($,$,(${rep}))`);
+    },
+    /* Våningsplan (IfcBuildingStorey i en IfcBuilding), ett per namn: { pl, elems, z }. Lägg objekten i elems i stället för i listan till finish och sänk z till
+       objektets underkant (planets nivå = den lägsta). Byggnaden och planen skrivs i finish, och bara om något plan används. */
+    storey(name, nr) {
+      if (!storeys.has(name)) { bldPl = bldPl || doc.place([0, 0, 0]); storeys.set(name, { name, nr, pl: doc.place([0, 0, 0], bldPl), elems: [], z: Infinity }); }
+      return storeys.get(name);
+    },
+    /* key = objektets beständiga nyckel (id, och del om objektet har flera delar av samma typ); utan key används tag. GUID:en beror bara på objType och nyckeln,
+       aldrig på namn, status eller läge – de får ändras mellan exporterna. */
+    proxy: (name, desc, objType, pl, shape, tag, key) => E(`IFCBUILDINGELEMENTPROXY('${guid(`${objType}|${key || tag || name}`)}',$,${ifcStr(name)},${ifcStr(desc)},${ifcStr(objType)},${pl},${shape},${ifcStr(tag || "")},.NOTDEFINED.)`),
+    // Egenskaper i "4D-planering" (tal som IFCREAL, { int: tal } som IFCINTEGER, annars text).
     props(el, list, psetName) {
-      const ps = list.map(([n, v]) => E(`IFCPROPERTYSINGLEVALUE(${ifcStr(n)},$,${typeof v === "number" ? `IFCREAL(${ifcNum(v)})` : `IFCLABEL(${ifcStr(v)})`},$)`));
-      const pset = E(`IFCPROPERTYSET('${ifcGuid()}',$,${ifcStr(psetName || "4D-planering")},$,(${ps.join(",")}))`);
-      E(`IFCRELDEFINESBYPROPERTIES('${ifcGuid()}',$,$,$,(${el}),${pset})`);
+      const ps = list.map(([n, v]) => E(`IFCPROPERTYSINGLEVALUE(${ifcStr(n)},$,${typeof v === "number" ? `IFCREAL(${ifcNum(v)})` : v && v.int !== undefined ? `IFCINTEGER(${Math.round(v.int)})` : `IFCLABEL(${ifcStr(v)})`},$)`));
+      const gk = `${guidOf(el)}|${psetName || "4D-planering"}`;
+      const pset = E(`IFCPROPERTYSET('${guid("egenskaper|" + gk)}',$,${ifcStr(psetName || "4D-planering")},$,(${ps.join(",")}))`);
+      E(`IFCRELDEFINESBYPROPERTIES('${guid("egenskaper-rel|" + gk)}',$,$,$,(${el}),${pset})`);
     },
     // Mängder (Qto) – syns i Trimble Connects sidomeny som t.ex. NetVolume; vol = [["NetVolume", m³], …], area = [["NetFootprintArea", m²]]
     quantities(el, o, qtoName) {
       const q = [...(o.vol || []).map(([n, v]) => E(`IFCQUANTITYVOLUME(${ifcStr(n)},$,$,${ifcNum(v)},$)`)), ...(o.area || []).map(([n, v]) => E(`IFCQUANTITYAREA(${ifcStr(n)},$,$,${ifcNum(v)},$)`)), ...(o.len || []).map(([n, v]) => E(`IFCQUANTITYLENGTH(${ifcStr(n)},$,$,${ifcNum(v)},$)`))];
-      if (!q.length) return; const eq = E(`IFCELEMENTQUANTITY('${ifcGuid()}',$,${ifcStr(qtoName || "Qto_BuildingElementProxyQuantities")},$,$,(${q.join(",")}))`);
-      E(`IFCRELDEFINESBYPROPERTIES('${ifcGuid()}',$,$,$,(${el}),${eq})`);
+      if (!q.length) return; const gk = guidOf(el); const eq = E(`IFCELEMENTQUANTITY('${guid("mängder|" + gk)}',$,${ifcStr(qtoName || "Qto_BuildingElementProxyQuantities")},$,$,(${q.join(",")}))`);
+      E(`IFCRELDEFINESBYPROPERTIES('${guid("mängder-rel|" + gk)}',$,$,$,(${el}),${eq})`);
     },
     finish(elems, fileName) {
-      E(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${ifcGuid()}',$,$,$,(${elems.join(",")}),${site})`);
+      if (elems.length) E(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid("innehåll|" + projName)}',$,$,$,(${elems.join(",")}),${site})`);
+      const plan = [...storeys.values()].filter(s => s.elems.length).sort((a, b) => a.nr - b.nr || a.name.localeCompare(b.name, "sv", { numeric: true }));
+      if (plan.length) {
+        const bld = E(`IFCBUILDING('${guid("byggnad|" + projName)}',$,'4D-planering',$,$,${bldPl},$,$,.ELEMENT.,$,$,$)`);
+        E(`IFCRELAGGREGATES('${guid("plats-byggnad|" + projName)}',$,$,$,${site},(${bld}))`);
+        const ids = plan.map(s => E(`IFCBUILDINGSTOREY('${guid(`våningsplan|${projName}|${s.name}`)}',$,${ifcStr(s.name)},$,$,${s.pl},$,$,.ELEMENT.,${Number.isFinite(s.z) ? ifcNum(s.z) : "$"})`));
+        E(`IFCRELAGGREGATES('${guid("byggnad-våningsplan|" + projName)}',$,$,$,${bld},(${ids.join(",")}))`);
+        plan.forEach((s, i) => E(`IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid(`innehåll|${projName}|${s.name}`)}',$,$,$,(${s.elems.join(",")}),${ids[i]})`));
+      }
+      layers.forEach((reps, name) => E(`IFCPRESENTATIONLAYERASSIGNMENT(${ifcStr(name)},$,(${reps.join(",")}),$)`));
       const now = new Date().toISOString().slice(0, 19);
       const head = ["ISO-10303-21;", "HEADER;", "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');",
         `FILE_NAME(${ifcStr(fileName)},'${now}',(${ifcStr((typeof settings !== "undefined" && settings.userName) || "")}),('NCC'),'4D-planering',${ifcStr(appName)},'');`,

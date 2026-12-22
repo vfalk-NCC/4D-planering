@@ -17,7 +17,7 @@
         } else {
           const r = buildPlacementsIfc(pn, new Set(mods.map(p => p.id)));
           if (r) {
-            const up = await ao0("placeUploadIfc", { fileName: payload.fileName || "", text: r.text, n: r.n, count: mods.length }, 0);
+            const up = await ao0("placeUploadIfc", { fileName: payload.fileName || "", text: r.text, n: r.n, count: mods.length, ...(payload.fmt ? { fmt: payload.fmt } : {}) }, 0);
             let res = { ...(up || {}), n: (up && up.n) || r.n, files: (up && up.files) || (up && up.name ? [up.name] : []) };
             if (!ids || others.length) {   // övriga etableringsobjekt (inte ritade) sparas som förut
               try { const p2 = ids ? { ...payload, ids: others.map(p => p.id), placementData: (payload.placementData || []).filter(g => !isMod(g)) } : payload, r2 = await ao0(type, p2, ...rest); if (r2 && r2.n) { res.n += r2.n; res.files = [...res.files, ...(r2.files || [r2.name]).filter(Boolean)]; } } catch (e) { /* de ritade är redan sparade */ }

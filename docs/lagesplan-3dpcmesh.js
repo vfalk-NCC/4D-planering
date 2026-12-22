@@ -216,7 +216,8 @@ function l3pmIfc(r, name, colored, ncol) {
   const tri = i => `(${r.F[i * 3] + 1},${r.F[i * 3 + 1] + 1},${r.F[i * 3 + 2] + 1})`, place = doc.place(org);
   /* Ett eget byggdelsobjekt per färg: appens 4D-visning (och andra läsare) färgar ett objekt med en enda färg, så flera färger i ett objekt blev en enda mörk färg. */
   const mk = (list, hex, label, n) => { const fs = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${list.join(",")}),$)`); E(`IFCSTYLEDITEM(${fs},(${doc.style("mesh" + label, hex, "Mesh " + label)}),$)`);
-    const el = doc.proxy(`${name} – ${label}`, "Mesh från punktmoln", "Punktmolnsmesh", place, doc.shape(fs, "Tessellation"), "pcmesh-" + label); doc.props(el, [["Källa", "Punktmoln"], ["Färg", hex], ["Trianglar", n], ["Yta m² (hela meshen)", Math.round(r.area * 10) / 10]], "Punktmolnsmesh"); elems.push(el); };
+    const el = doc.proxy(`${name} – ${label}`, "Mesh från punktmoln", "Punktmolnsmesh", place, doc.shape(fs, "Tessellation"), "pcmesh-" + label, `${name}|${label}`);   // punktmoln har inget beständigt id: molnets namn (och delmodellens nummer) + färgens nummer
+    doc.props(el, [["Källa", "Punktmoln"], ["Färg", hex], ["Trianglar", n], ["Yta m² (hela meshen)", Math.round(r.area * 10) / 10]], "Punktmolnsmesh"); elems.push(el); };
   if (colored) {
     const { pal, idx, names } = l3pmPalette(r.FC, Math.max(2, Math.min(512, ncol || 128)), r), groups = pal.map(() => []); for (let i = 0; i < nT; i++) groups[idx[i]].push(tri(i));
     groups.forEach((g, k) => { if (g.length) mk(g, l3pmHex(pal[k]), names ? `Höjd ${names[k]} m` : String(k + 1).padStart(3, "0"), g.length); });
@@ -373,7 +374,7 @@ function l3pmDialog(id) {
     l3pm.busy = false; ["#pmGo", "#pmDxf", "#pmIfc"].forEach(s => { q(s).disabled = false; });
   };
   q("#pmDxf").onclick = () => { const r = l3pm.res; if (!r) return; if (r.tiled) return tiledGo("dxf"); l3pmSave(l3pmDxf(r, "Mesh", r.opts.ifcCols), base() + ".dxf", "application/dxf"); out.textContent = "DXF hämtad: " + base() + ".dxf"; };
-  q("#pmIfc").onclick = () => { const r = l3pm.res; if (!r) return; if (r.tiled) return tiledGo("ifc"); l3pmSave(l3pmIfc(r, base(), r.opts.color !== "none", r.opts.ifcCols), base() + ".ifc", "application/x-step"); out.textContent = "IFC hämtad: " + base() + ".ifc"; };
+  q("#pmIfc").onclick = async () => { const r = l3pm.res; if (!r) return; if (r.tiled) return tiledGo("ifc"); const f = await ifcOutFile(new File([l3pmIfc(r, base(), r.opts.color !== "none", r.opts.ifcCols)], base() + ".ifc", { type: "application/x-step" })); l3pmSave(f, f.name, f.type); out.textContent = "IFC hämtad: " + f.name; };
   q("#pmDig").onclick = () => { const r = l3pm.res; if (!r) return; if (r.tiled) { out.textContent = "Meshen är för stor (flera delar) – välj en mindre zon."; return; } try { l3digStart(r, r.opts && r.opts.cell || 0.25); out.textContent = "Jorden är grävbar – växla till Gå-läget och välj Grävmaskin."; } catch (e) { out.textContent = "⚠ " + e.message; } };
   q("#pmMod").onclick = () => { const r = l3pm.res; if (r && r.tiled) { out.textContent = "Meshen är för stor för att läggas i modellen som ett objekt – exportera den som DXF eller IFC (flera modeller) eller välj en zon."; return; } if (r) try { l3pmToModel(r, base()); l3pmPreviewClear(); l3pmCloudHide(false); q("#pmHide").checked = false; out.textContent = "Meshen ligger nu i modellen som ett ritat objekt (förhandsvisningen är borttagen) (med färg per triangel)."; } catch (e) { out.textContent = "⚠ " + e.message; } };
 }

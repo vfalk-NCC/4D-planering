@@ -20,8 +20,10 @@
       if (type === "tcUpload" && extra && Array.isArray(extra.files)) {
         extra.files.forEach(f => { if (!f || fresh(f.name)) return; save(f, f.name); try { f.diskCopy = true; } catch (e) { /* */ } names.push(f.name); });
       } else if (type === "placeUploadIfc" && extra && extra.text) {
-        const nm = ((String(extra.fileName || "").replace(/\.ifc$/i, "").trim() || "Ritade objekt") + " " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".") + ".ifc").replace(/[\\/:*?"<>|]/g, "-");
-        save(new Blob([String(extra.text)], { type: "application/x-step" }), nm); names.push(nm);
+        const nm = ((String(extra.fileName || "").replace(/\.ifc(zip)?$/i, "").trim() || "Ritade objekt") + " " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".") + ".ifc").replace(/[\\/:*?"<>|]/g, "-");
+        const f = new File([String(extra.text)], nm, { type: "application/x-step" });
+        if (extra.fmt === "ifczip") { ifcOutFile(f, { fmt: extra.fmt }).then(z => save(z, z.name)); names.push(nm.replace(/\.ifc$/, ".ifczip")); }
+        else { save(f, nm); names.push(nm); }
       }
     } catch (e) { console.warn("Kopia till datorn", e); }
     const p = ao0.call(this, type, extra, ...rest);

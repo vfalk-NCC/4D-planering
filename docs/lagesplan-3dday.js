@@ -404,7 +404,7 @@ function l3dayIfcBuild(list) {
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => { const meshes = []; let y = H / 2 - L3DAY_IFC.pad * 0.7;
       lines.forEach(({ t, h, c }) => { const msh = ifcTextSolid(doc, t, { h, t: L3DAY_IFC.tT, rx: 1, ry: 0, start: -W / 2 + L3DAY_IFC.pad, across: y - h / 2, style: c ? st : doc.textStyle }); if (msh) meshes.push(msh); y -= h * 1.4; });
       if (!meshes.length) return; const p = [center[0] + sn * n[0] * L3DAY_IFC.T / 2, center[1] + sn * n[1] * L3DAY_IFC.T / 2, center[2]];
-      elems.push(doc.proxy(`${nm.slice(0, 100)} – text`, "Text", "4D-dagsplantext", axes(p, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), it.id)); });
+      elems.push(doc.proxy(`${nm.slice(0, 100)} – text`, "Text", "4D-dagsplantext", axes(p, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), it.id, `${it.id}|${sr > 0 ? "fram" : "bak"}`)); });
   });
   const fileName = `Dagsplan ${day} ${plan ? plan.name : ""}.ifc`.replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim();
   const fn = typeof tcUniqueName === "function" ? tcUniqueName(fileName) : fileName;
@@ -412,7 +412,7 @@ function l3dayIfcBuild(list) {
 }
 async function l3dayExportIfc() {
   const list = l3dayList(); if (!list.length) { l3Status("Det finns inga skyltar att exportera för " + (l3day.show === "all" ? "projektet" : l3day.day) + " – rita eller placera först.", true); return null; }
-  const r = l3dayIfcBuild(list), file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" }), key = "dayifc";
+  const r = l3dayIfcBuild(list), file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" })), key = "dayifc"; r.fileName = file.name;
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);
   try {
     if (!window.opener || window.opener.closed) { const u = URL.createObjectURL(file), a = document.createElement("a"); a.href = u; a.download = r.fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); busyProgress(key, "", null); l3Toast(`${r.n} skyltar hämtade som IFC (${r.fileName}). Öppna lägesplanen från Trimble Connect för att spara direkt dit.`, null, null, 9000); return r; }

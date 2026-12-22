@@ -41,7 +41,7 @@ def conv(path):
     # Liebherr-IFC:erna (2026-12-18) ligger i SWEREF 99 20 15 med svängcentrum i projekteringsnollan: flytta till origo
     o = [num(props.get(k)) or 0.0 for k in ("Projekteringsnolla_Easting_X_m", "Projekteringsnolla_Northing_Y_m", "Projekteringsnolla_Z_m")]
     pt3 = lambda i: tuple(float(v) for v in re.findall(r"[-\d.Ee+]+", ents[i][1].split("(", 1)[1])[:3])
-    buckets = {}
+    items = []
     for k, (t, a) in ents.items():
         if t != "IFCBUILDINGELEMENTPROXY": continue
         name = dec(re.findall(r"'([^']*)'", a)[1])
@@ -64,26 +64,162 @@ def conv(path):
                     pts = [None] * len(pidx)
                     for q, j in pidx.items(): pts[j] = pt3(q)
                 else: continue
-                pts = [(x - o[0], y - o[1], z - o[2]) for x, y, z in pts]
                 c, tr = style.get(it, ("#bfbfbf", 0))
-                b = buckets.setdefault((c, tr, 0 if base else 1), {"vmap": {}, "p": [], "i": []})
-                loc = []
-                for p in pts:
-                    q = tuple(round(v * 1000) for v in p)
-                    if q not in b["vmap"]: b["vmap"][q] = len(b["p"]) // 3; b["p"].extend(q)
-                    loc.append(b["vmap"][q])
-                for t3 in tris:
-                    a1, a2, a3 = (loc[x - 1] for x in t3)
-                    if a1 != a2 and a2 != a3 and a1 != a3: b["i"].extend((a1, a2, a3))
+                items.append({"name": name, "base": base, "c": c, "t": tr,
+                              "p": [(round((x - o[0]) * 1000), round((y - o[1]) * 1000), round((z - o[2]) * 1000)) for x, y, z in pts],
+                              "i": [(a1 - 1, a2 - 1, a3 - 1) for a1, a2, a3 in tris]})
+    montage = "montage" in os.path.basename(path).lower()
+    pieces, rig = rigga(items, montage)
+    buckets = {}
+    for pc in pieces:
+        b = buckets.setdefault((pc["c"], pc["t"], pc["d"]), {"vmap": {}, "p": [], "i": []})
+        loc = []
+        for q in pc["p"]:
+            if q not in b["vmap"]: b["vmap"][q] = len(b["p"]) // 3; b["p"].extend(q)
+            loc.append(b["vmap"][q])
+        for t3 in pc["i"]:
+            a1, a2, a3 = (loc[x] for x in t3)
+            if a1 != a2 and a2 != a3 and a1 != a3: b["i"].extend((a1, a2, a3))
+    order = {d: n for n, d in enumerate(["undervagn", "överdel", "bom", "tele2", "bomtopp", "jibb", "krok"])}
     parts = []
-    for (c, tr, s), b in sorted(buckets.items(), key=lambda x: (x[0][2], x[0][0], x[0][1])):
+    for (c, tr, d), b in sorted(buckets.items(), key=lambda x: (order.get(x[0][2], 9), x[0][2], x[0][0], x[0][1])):
         pt = {"c": c, "t": tr, "p": b["p"], "i": b["i"]}
-        if s: pt["s"] = 1
+        if d != "undervagn": pt["s"] = 1
+        if rig: pt["d"] = d
         parts.append(pt)
     allp = [b["p"] for b in buckets.values()]
     ax = lambda j: [v for p in allp for v in p[j::3]]
     bbox = {"min": [min(ax(j)) / 1000 for j in range(3)], "max": [max(ax(j)) / 1000 for j in range(3)]}
-    return {"v": 1, "parts": parts}, title, props, bbox, sum(len(b["i"]) // 3 for b in buckets.values())
+    mesh = {"v": 1, "parts": parts}
+    if rig: mesh["rig"] = rig
+    return mesh, title, props, bbox, sum(len(b["i"]) // 3 for b in buckets.values())
+
+# ---------- Rörliga delar (Victor 2026-12-21: bomvinkel, jibbvinkel och utskjut) ----------
+# Varje del får en roll (d) och modellen en rigg i 3D-editorns format (place-rigg.js): leder, punkter och vad delarna följer.
+ROLL = [("krok", r"^(Lyftlina|Lyftlinor|Krokblock|Lastkrok)"), ("SPLIT_TOPP", r"^Toppskiva och blockskiva"),
+        ("SPLIT_LED", r"^Ledtappar och topphuvud"), ("jibb", r"^(Rörlig fackverksjibb|Rörlig jibb|Brytskiva)"),
+        ("bomtopp", r"^(Jibbled|Jibbens resbommar|Bakre jibbsträva|Främre jibbsträva|TN-adapter|Teleskopbom • sektion 3|Spetsgaffel)"),
+        ("tele2", r"^Teleskopbom • sektion 2"), ("bom", r"^(Huvudbom|Teleskopbom • sektion 1|Bomfotstapp)"),
+        ("CYL", r"^Bomlyftcylindrar"), ("LINA", r"^(Bombarduner|Jibbarduner|Resblockets linor|Bärstag)")]
+
+def komponenter(it):
+    """Delar en IFC-del i sammanhängande bitar (trianglar som delar hörn)."""
+    n = len(it["p"]); par = list(range(n)); same = {}
+    def f(x):
+        while par[x] != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    for j, q in enumerate(it["p"]):
+        if q in same: par[f(j)] = f(same[q])
+        else: same[q] = j
+    for a, b, c in it["i"]:
+        par[f(b)] = f(a); par[f(c)] = f(a)
+    grp = {}
+    for t in it["i"]: grp.setdefault(f(t[0]), []).append(t)
+    out = []
+    for tris in grp.values():
+        vs = sorted({v for t in tris for v in t}); m = {v: k for k, v in enumerate(vs)}
+        out.append({**it, "p": [it["p"][v] for v in vs], "i": [tuple(m[v] for v in t) for t in tris]})
+    return out
+
+def rigga(items, montage):
+    import numpy as np
+    for it in items:
+        it["d"] = "undervagn" if it["base"] else "överdel"
+        if it["base"] or montage: continue
+        for d, rx in ROLL:
+            if re.match(rx, it["name"]): it["d"] = d; break
+    if montage or not any(it["d"] == "bom" for it in items) or not any(it["d"] == "krok" for it in items):
+        for it in items:
+            if it["d"] not in ("undervagn",): it["d"] = "överdel"
+        return items, None
+    P = lambda d: np.array([q for it in items if it["d"] == d for q in it["p"]], float)
+    mid = lambda a: (a.min(0) + a.max(0)) / 2
+    bom = P("bom"); tele = any(it["d"] == "tele2" for it in items)
+    jib = any(it["d"] == "jibb" for it in items) or any(it["name"].startswith("Rörlig") for it in items)
+    fot = [it for it in items if it["name"].startswith("Bomfotstapp")]
+    if fot: F = mid(np.array(fot[0]["p"], float))
+    else:  # bommens nedre ände
+        low = bom[bom[:, 2] < bom[:, 2].min() + 800]; F = mid(low)
+    lina = P("krok"); rope = [it for it in items if re.match(r"^Lyftlin", it["name"])]
+    R = np.array([q for it in rope for q in it["p"]], float) if rope else lina
+    S = np.array([R[:, 0].mean(), 0, R[:, 2].max()])                  # där lyftlinan hänger
+    K = np.array([S[0], 0, lina[:, 2].min() + 300])                    # krokens insida
+    led = [it for it in items if it["name"].startswith("Jibbled")]
+    pieces = []
+    for it in items:
+        if it["d"] in ("SPLIT_TOPP", "SPLIT_LED"):
+            cs = komponenter(it); zs = [mid(np.array(c["p"], float))[2] for c in cs]; zm = (min(zs) + max(zs)) / 2
+            for c, z in zip(cs, zs):
+                if it["d"] == "SPLIT_TOPP": c["d"] = ("jibb" if jib else "bomtopp") if z >= zm else "krok"
+                else: c["d"] = "bomtopp" if (z < zm or not jib) else "jibb"
+                pieces.append(c)
+        else: pieces.append(it)
+    if led: Jt = mid(np.array(led[0]["p"], float))
+    elif jib:
+        Jt = mid(np.array([q for c in pieces if c["d"] == "bomtopp" and c["name"].startswith("Ledtappar") for q in c["p"]], float))
+    else: Jt = None
+    if Jt is None:  # ingen jibb: bomtoppen = där lyftlinan hänger
+        hi = bom[bom[:, 2] > bom[:, 2].max() - 800]; Jt = mid(hi)
+    sk = [c for c in pieces if c["d"] == "jibb" and re.match(r"^(Brytskiva|Toppskiva)", c["name"])]
+    Sc = mid(np.array([q for c in sk for q in c["p"]], float)) if sk else S
+    a0 = np.degrees(np.arctan2(Jt[2] - F[2], Jt[0] - F[0]))
+    j0 = np.degrees(np.arctan2(Sc[2] - Jt[2], Sc[0] - Jt[0])) if jib else None
+    u = (Jt - F); u[1] = 0; u /= np.linalg.norm(u)
+    # Linor och stag: varje bit sträcks mellan två punkter som följer delen närmast respektive ände
+    fast = [c for c in pieces if c["d"] in ("överdel", "bom", "tele2", "bomtopp", "jibb")]
+    FP = np.array([q for c in fast for q in c["p"]], float); FD = [c["d"] for c in fast for _ in c["p"]]
+    def narmast(x):
+        d2 = ((FP - x) ** 2).sum(1); return FD[int(d2.argmin())]
+    ut, lin, pkt, delar, n = [], {}, {}, {}, 0
+    def ander(A):
+        m = A.mean(0); w = np.linalg.svd(A - m)[2][0]; t = (A - m) @ w; a, b = m + w * t.min(), m + w * t.max()
+        return (b, a) if a[2] > b[2] else (a, b)
+    cyl = [q for c in pieces if c["d"] == "CYL" for q in c["p"]]
+    if cyl: lin["bomlyftcylinder"] = dict(zip(("a", "b"), ander(np.array(cyl, float))), l=("överdel", "bom"), cyl=True)
+    for c in pieces:
+        if c["d"] not in ("LINA", "CYL"): ut.append(c); continue
+        if c["d"] == "CYL":
+            c["d"] = "bomlyftcylinder " + ("kolv" if "Bearbetat" in c["name"] else "hus"); ut.append(c); continue
+        for k in komponenter(c):
+            a, b = ander(np.array(k["p"], float))
+            la, lb = narmast(a), narmast(b)
+            if la == lb: k["d"] = la; ut.append(k); continue
+            key = None
+            for kk, v in lin.items():  # vänster/höger lina mellan samma delar slås ihop
+                if not v["cyl"] and v["l"] == (la, lb) and abs(v["a"][0] - a[0]) < 300 and abs(v["a"][2] - a[2]) < 300 and abs(v["b"][0] - b[0]) < 300 and abs(v["b"][2] - b[2]) < 300: key = kk
+            if key is None:
+                n += 1; key = f"lina {n}"; lin[key] = {"l": (la, lb), "a": a, "b": b, "cyl": False}
+            k["d"] = key; ut.append(k)
+    lednamn = {"överdel": "slew", "bom": "bom", "tele2": "tele2", "bomtopp": "tele" if tele else "bom", "jibb": "jibb" if jib else ("tele" if tele else "bom")}
+    mm = lambda v: [int(round(v[0])), 0 if abs(v[1]) < 1 else int(round(v[1])), int(round(v[2]))]
+    for key, v in lin.items():
+        pkt[key + " a"] = {"led": lednamn[v["l"][0]], "p": mm([v["a"][0], 0, v["a"][2]])}
+        pkt[key + " b"] = {"led": lednamn[v["l"][1]], "p": mm([v["b"][0], 0, v["b"][2]])}
+        if v["cyl"]:
+            delar[key + " hus"] = {"mellan": [key + " a", key + " b"], "satt": "a"}
+            delar[key + " kolv"] = {"mellan": [key + " a", key + " b"], "satt": "b"}
+        else: delar[key] = {"mellan": [key + " a", key + " b"], "satt": "toj"}
+    lt = any(it["name"].startswith("Teleskopbom") for it in items)
+    leder = [{"id": "slew", "namn": "Sväng", "par": None, "typ": "vrid", "p": [0, 0, 0], "a": [0, 0, 1], "min": -180, "max": 180, "v0": 0, "enhet": "°"},
+             {"id": "bom", "namn": "Bomvinkel", "par": "slew", "typ": "vrid", "p": mm(F), "a": [0, -1, 0],
+              "min": 0 if lt else 20, "max": 84 if lt else 88, "v0": round(float(a0), 2), "enhet": "°"}]
+    if tele:
+        s2 = np.array([q for c in ut if c["d"] == "tele2" for q in c["p"]], float); l2 = float(((s2 - F) @ u).max() - ((s2 - F) @ u).min()) / 1000
+        ax = [round(float(u[0]), 5), 0, round(float(u[2]), 5)]
+        leder.append({"id": "tele", "namn": "Utskjut", "par": "bom", "typ": "skjut", "p": mm(F), "a": ax, "min": -round(2 * (l2 - 1.5), 1), "max": 0, "v0": 0, "enhet": "m"})
+        leder.append({"id": "tele2", "namn": "Teleskop, mittsektion", "par": "bom", "typ": "skjut", "p": mm(F), "a": ax, "min": -round(l2 - 1.5, 1), "max": 0, "v0": 0, "enhet": "m",
+                      "folj": {"led": "tele", "faktor": 0.5}})
+    if jib:
+        leder.append({"id": "jibb", "namn": "Jibbvinkel mot bommen", "par": "tele" if tele else "bom", "typ": "vrid", "p": mm(Jt), "a": [0, -1, 0],
+                      "min": -100, "max": 0, "v0": round(float(j0 - a0), 2), "enhet": "°"})
+    pkt["spets"] = {"led": lednamn["jibb"], "p": mm(S)}
+    pkt["krok"] = {"led": None, "hang": "spets", "p": mm(K)}
+    pkt["bomfot"] = {"led": "slew", "p": mm(F)}
+    pkt["bomtopp"] = {"led": lednamn["bomtopp"], "p": mm(Jt)}
+    for d in ("undervagn", "överdel", "bom", "tele2", "bomtopp", "jibb"):
+        if any(c["d"] == d for c in ut): delar[d] = {"led": None if d == "undervagn" else lednamn[d]}
+    delar["krok"] = {"hang": "spets"}
+    return ut, {"leder": leder, "punkter": pkt, "delar": delar}
 
 def num(v):
     try: return float(v)
@@ -169,7 +305,7 @@ def main(args):
         fam, state, rad, info = describe(fname, title, P)
         lst = [x for x in lst if x["id"] != "kran-" + slug]
         lst.append({"id": "kran-" + slug, "file": f"kranar/{slug}.json", "family": fam, "state": state, "name": f"{fam} · {state}",
-                    "ifc": fname, "title": title, "R": rad, "bbox": bbox, "tris": tris, "size": len(s), "info": info})
+                    "ifc": fname, "title": title, "R": rad, "bbox": bbox, "tris": tris, "size": len(s), "info": info, **({"rig": 1} if "rig" in mesh else {})})
         print(f"{slug}: {fam} · {state}  {tris} tri  {len(s) // 1024} kB")
     lst.sort(key=lambda x: (x["family"], "Montage" in x["state"], x["R"] or 0))
     js = ("/* Genererad av tools/kranar.py – ändra inte för hand. Kranarna i 3D-biblioteket (place-kranar.js). */\n"

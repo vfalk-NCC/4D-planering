@@ -134,10 +134,13 @@ function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat, tol }) {
   const smooth = l => { for (let k = 0; k < (IFC_CT.smooth || 0); k++) l = l.map((q, i) => { const o = l[(i + 1) % l.length]; return [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2]; }); return l; };
   // Nästlingen räknas på de förenklade pixelkonturerna (hörn i hela pixlar) och formen tas från 50 %-kurvan: punkterna på den ligger mitt på
   // pixelkanter och duger inte som provpunkter för inuti/utanför.
-  const pairs = ifcCtTrace(img, W, H).map(l => { const r = ifcCtSimplify(smooth(l), tol || IFC_CT.tol); return [r, IFC_CT.iso ? ifcCtAxis(ifcCtSimplify(ifcCtIso(l, img, W, H), tol || IFC_CT.tol)) : ifcCtAxis(r)]; })
+  // Varje slinga i tre utföranden: [0] 50 %-kurvan (snyggast), [1] förenklad pixelkontur, [2] pixelkonturen som den är. Förenklingen kan i
+  // sällsynta fall få en lång smal slinga (t.ex. en tabells rutnät) att korsa sig själv, och då gav trianguleringen stora sneda trianglar
+  // över bilden (Victor 2026-12-21, kommentarstavla med en krantabell). Varje form provas därför i tur och ordning tills ytan stämmer.
+  const pairs = ifcCtTrace(img, W, H).map(l => { const r = ifcCtSimplify(smooth(l), tol || IFC_CT.tol); return [r, IFC_CT.iso ? ifcCtAxis(ifcCtSimplify(ifcCtIso(l, img, W, H), tol || IFC_CT.tol)) : ifcCtAxis(r), l]; })
     .filter(([r, l]) => r.length >= 3 && l.length >= 3 && Math.abs(ifcCtArea(r)) > 1.5);
   if (!pairs.length) return null;
-  const raw = pairs.map(q => q[0]), loops = pairs.map(q => q[1]);
+  const raw = pairs.map(q => q[0]), loops = pairs.map(q => q[1]), pix = pairs.map(q => q[2]);
   // Nästling: djup = antal andra slingor som innehåller en punkt på slingan. Jämnt djup = yttre kontur, udda = hål.
   const depth = raw.map((l, i) => { const p = [l[0][0] + 0.25, l[0][1] + 0.25]; let d = 0; raw.forEach((m, j) => { if (j !== i && Math.abs(ifcCtArea(m)) > Math.abs(ifcCtArea(l)) && ifcCtInside(p, m)) d++; }); return d; });
   const toM = ([px, py]) => [x0 + (px - pad) / ppm, y0 - (py - pad) / ppm];
@@ -145,12 +148,25 @@ function ifcCanvasSolid(doc, { w, h, ppm, x0, y0, t, style, draw, flat, tol }) {
   const V = (x, y, z) => { pts.push([x, y, z]); return pts.length; };   // 1-baserat i IFC
   loops.forEach((outer, i) => {
     if (depth[i] % 2) return;
-    const holes = loops.filter((h2, j) => depth[j] === depth[i] + 1 && ifcCtInside([raw[j][0][0] + 0.25, raw[j][0][1] + 0.25], raw[i]));
+    const hj = loops.map((h2, j) => j).filter(j => depth[j] === depth[i] + 1 && ifcCtInside([raw[j][0][0] + 0.25, raw[j][0][1] + 0.25], raw[i]));
     const v2 = l => l.map(p => { const [x, y] = toM(p); return new THREE.Vector2(x, y); });
-    let c2 = v2(outer), h2 = holes.map(v2);
-    if (THREE.ShapeUtils.isClockWise(c2)) c2 = c2.reverse();
-    h2 = h2.map(hh => THREE.ShapeUtils.isClockWise(hh) ? hh : hh.reverse());
-    const faces = THREE.ShapeUtils.triangulateShape(c2, h2);
+    // Ytan som formen ska ha (bildpunkter²), från pixelkonturerna som aldrig korsar sig själva.
+    const want = Math.abs(ifcCtArea(pix[i])) - hj.reduce((a, j) => a + Math.abs(ifcCtArea(pix[j])), 0), k2 = ppm * ppm;
+    let c2, h2, faces;
+    for (const lv of [loops, raw, pix]) {
+      c2 = v2(lv === loops ? outer : lv[i]); h2 = hj.map(j => v2(lv[j]));
+      if (THREE.ShapeUtils.isClockWise(c2)) c2 = c2.reverse();
+      h2 = h2.map(hh => THREE.ShapeUtils.isClockWise(hh) ? hh : hh.reverse());
+      faces = THREE.ShapeUtils.triangulateShape(c2, h2);
+      const A = [c2, ...h2].flat(); let got = 0;
+      faces.forEach(([a, b, c]) => { got += Math.abs((A[b].x - A[a].x) * (A[c].y - A[a].y) - (A[c].x - A[a].x) * (A[b].y - A[a].y)) / 2; });
+      got *= k2;
+      // Två prov: trianglarna ska täcka exakt slingornas egen yta (en självkorsning eller ett hål som korsar konturen ger fel där), och den
+      // ytan ska ligga nära pixelytan (kantutjämningen flyttar 50 %-kurvan upp till en halv bildpunkt från pixelkanten, därav marginalen).
+      const self = (Math.abs(THREE.ShapeUtils.area(c2)) - h2.reduce((a, hh) => a + Math.abs(THREE.ShapeUtils.area(hh)), 0)) * k2;
+      const per = pix[i].length + hj.reduce((a, j) => a + pix[j].length, 0);
+      if (Math.abs(got - self) <= self * 0.005 + 2 && Math.abs(got - want) <= want * 0.08 + per * 0.6 + 4) break;
+    }
     const all = [c2, ...h2].flat();
     // flat: bara framsidan (som SketchUp-bubblornas text) – en tredjedel av trianglarna, ligger på höjden t.
     const top = all.map(p => V(p.x, p.y, t));

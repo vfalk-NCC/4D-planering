@@ -8,7 +8,8 @@
      och vriden till punkten man tryckt på) och objektens id:n görs unika per placering. Den blir
      en egen fil i samma mapp i Trimble Connect.
    Biblioteket ligger i projects/<id>/plan_models.json och filerna i projects/<id>/models/
-   (nya filer – inget befintligt skrivs över). Sketchfab-nyckeln sparas bara i den här webbläsaren. */
+   (nya filer – inget befintligt skrivs över). Modeller från Mitt 3D-bibliotek är gemensamma för alla projekt
+   (Victor 2026-12-22): de har delad: true och ligger i library/models.json och library/models/. Sketchfab-nyckeln sparas bara i den här webbläsaren. */
 
 const SF_API = "https://api.sketchfab.com/v3";
 /* Format som "Importera modell" läser (visas som lista i fliken Fil). [grupp, [[ändelse, förklaring], …]] */
@@ -31,12 +32,25 @@ let pmState = { open: false, tab: "sketchfab", q: "", results: [], next: null, b
   host: "placeModelBrowser", onAdded: null, onClose: null }; // host/onAdded/onClose: lägesplanens 3D-editor visar panelen i en egen ruta
 const PM_TC_EXT = /\.(ifc|ifczip|glb|gltf|dae|obj|zip|kmz|stl|ply|3ds|fbx|3dm|stp|step|igs|iges|brep|xml|landxml|tif|tiff)$/i;
 
-const pmAssetsPath = () => `projects/${encodeURIComponent(projectId)}/plan_models.json`;
+const PM_DELAD_PATH = "library/models.json";
+const placeDeladeBorta = new Map();  // borttagna ur det gemensamma biblioteket, men kanske placerade i något projekt
+const pmAssetsPath = a => (a && a.delad ? PM_DELAD_PATH : `projects/${encodeURIComponent(projectId)}/plan_models.json`);
+const pmFilesPath = a => (a && a.delad ? "library/models" : `projects/${encodeURIComponent(projectId)}/models`);
 async function placeAssetsLoad(opts = {}) {
-  try { placeAssets = (await ghReadJSON(settings.githubToken, pmAssetsPath(), opts.fresh ? { fresh: true } : undefined)) || []; }
-  catch (e) { placeAssets = []; console.warn("Kunde inte läsa plan_models.json", e); }
+  const o = opts.fresh ? { fresh: true } : undefined;
+  const [egna, delade] = await Promise.all([pmAssetsPath(), PM_DELAD_PATH].map(async path => {
+    try { return (await ghReadJSON(settings.githubToken, path, o)) || []; }
+    catch (e) { console.warn(`Kunde inte läsa ${path}`, e); return []; }
+  }));
+  placeAssets = egna; placeDeladeIn(delade);
 }
-function placeAssetOf(id) { return placeAssets.find(a => a.id === id) || (typeof placeKranById !== "undefined" && placeKranById.get(id)) || null; }   // + inbyggda kranar (place-kranar.js)
+/* Lägger det gemensamma biblioteket till projektets egna modeller. */
+function placeDeladeIn(delade) {
+  const ids = new Set(delade.map(a => a.id));
+  placeAssets = [...placeAssets.filter(a => !a.delad && !ids.has(a.id)), ...delade.filter(a => !a.borta)];
+  placeDeladeBorta.clear(); delade.filter(a => a.borta).forEach(a => placeDeladeBorta.set(a.id, a));
+}
+function placeAssetOf(id) { return placeAssets.find(a => a.id === id) || placeDeladeBorta.get(id) || (typeof placeKranById !== "undefined" && placeKranById.get(id)) || (typeof placeMaskinById !== "undefined" && placeMaskinById.get(id)) || null; }   // + inbyggda kranar och maskiner (place-kranar.js, place-maskiner.js)
 function placeMeshReady(id) { return placeMeshCache.has(id); }
 function sfToken() { try { return localStorage.getItem(SF_TOKEN_KEY) || ""; } catch (e) { return ""; } }
 function sfSetToken(t) { try { if (t) localStorage.setItem(SF_TOKEN_KEY, t); else localStorage.removeItem(SF_TOKEN_KEY); } catch (e) {} }
@@ -422,7 +436,7 @@ function pmOutline(mesh, bbox, max = 36) {
   const vtx = (x, y, z) => { const k = x + "," + y + "," + z; let i = vid.get(k); if (i === undefined) { i = V.length / 3; vid.set(k, i); V.push(x, y, z); } return i; };
   const edges = new Map(); // a*2^21+b -> [nx,ny,nz, antal, skarp]
   const COS = Math.cos(35 * Math.PI / 180);
-  for (const part of mesh.parts) {
+  for (const part of typeof placeRiggStartDelar === "function" ? placeRiggStartDelar(mesh) : mesh.parts) {
     const P = part.p, I = part.i, loc = new Map();
     const id = j => { let g = loc.get(j); if (g === undefined) { g = vtx(P[j * 3], P[j * 3 + 1], P[j * 3 + 2]); loc.set(j, g); } return g; };
     for (let t = 0; t + 2 < I.length; t += 3) {
@@ -500,7 +514,7 @@ async function placeEnsureOutline(a) {
       if (!text) { text = await pmReadAssetFile(a); placeIfcCache.set(a.id, text); }
       const geo = await ifcToMesh(text, a.offset || [0, 0, 0]);
       mesh = geo.mesh;
-      const meshPath = `projects/${encodeURIComponent(projectId)}/models/${a.id}.mesh.json`;
+      const meshPath = `${pmFilesPath(a)}/${a.id}.mesh.json`;
       try { await ghUploadBinary(settings.githubToken, meshPath, new File([JSON.stringify(mesh)], `${a.id}.mesh.json`), `Geometri för modellen ${a.name}`); }
       catch (e) { if (!/finns redan/.test(e.message)) throw e; }
       extra = { meshPath, bbox: geo.bbox, tris: geo.tris };
@@ -510,7 +524,7 @@ async function placeEnsureOutline(a) {
     placeRedraw();
     if (typeof l3RebuildAsset === "function") l3RebuildAsset(a.id);
     const upd = { outline: a.outline, ...extra };
-    await ghWriteJSON(settings.githubToken, pmAssetsPath(), arr => (arr || []).map(x => (x.id === a.id ? { ...x, ...upd } : x)), `Konturbild för modellen ${a.name}`);
+    await ghWriteJSON(settings.githubToken, pmAssetsPath(a), arr => (arr || []).map(x => (x.id === a.id ? { ...x, ...upd } : x)), `Konturbild för modellen ${a.name}`);
   } catch (e) { a._meshFailed = true; console.warn("Konturbild/geometri", e); }
   finally { pmOutlineBusy.delete(a.id); }
 }
@@ -633,16 +647,19 @@ function pmIfcPlaced(text, p, a) {
 // ---------------------------------------------------------------------
 // Etablering-IFC: geometrin för GLB-modeller (anropas från place3d.js)
 // ---------------------------------------------------------------------
-function placeModelMeshes(doc, p, o) {
+/* opt.med(del) = bara de delarna (en våning i taget); opt.zz = [min, max] som vidgas med formens nivåer (meter). */
+function placeModelMeshes(doc, p, o, { med = null, zz = null } = {}) {
   const a = placeAssetOf(String(p.type).slice(6)), mesh = a && placeMeshCache.get(a.id);
   if (!mesh) return [];
   const k = placeScale(p), t = (Number(p.rot) || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
   const z = (Number(p.z) || 0) + (Number(p.dz) || 0);
-  const slew = a.builtin && typeof placeKranSlew === "function" ? placeKranSlew(p) : 0;   // kranens överdel (place-kranar.js)
-  return mesh.parts.filter(pt => pt.i.length >= 3).map(pt => {
-    const pts = [], PP = slew && pt.s ? placeKranPartPts(pt, slew) : pt.p;
+  const rigL = mesh.rig && typeof placeRiggLos === "function" ? placeRiggLos(p) : null;   // rörliga delar (place-rigg.js)
+  const slew = !rigL && a.builtin && typeof placeKranSlew === "function" ? placeKranSlew(p) : 0;   // kranens överdel (place-kranar.js)
+  return mesh.parts.filter(pt => pt.i.length >= 3 && !(rigL && rigL.dold(pt.d)) && (!med || med(pt.d))).map(pt => {
+    const pts = [], PP = rigL ? placeRiggPartPts(pt, rigL) : slew && pt.s ? placeKranPartPts(pt, slew) : pt.p;
     for (let i = 0; i < PP.length; i += 3) {
       const lx = PP[i] / 1000 * k, ly = PP[i + 1] / 1000 * k, lz = PP[i + 2] / 1000 * k;
+      if (zz) { zz[0] = Math.min(zz[0], z + lz); zz[1] = Math.max(zz[1], z + lz); }
       pts.push(`(${ifcNum(p.x + lx * c - ly * s - o[0])},${ifcNum(p.y + lx * s + ly * c - o[1])},${ifcNum(z + lz - o[2])})`);
     }
     const faces = [];
@@ -669,7 +686,7 @@ async function placeModelsPrepare() {
   for (const id of ids) {
     const a = placeAssetOf(id);
     if (!a || placeMeshCache.has(id) || (a.kind === "ifc" && !a.meshPath)) continue;
-    if (a.builtin) { try { await placeKranMesh(a); } catch (e) { setPlaceStatus(`Kunde inte läsa kranen "${a.name}": ${e.message}`, true); } continue; }
+    if (a.builtin) { try { await placeKranMesh(a); } catch (e) { setPlaceStatus(`Kunde inte läsa "${a.name}": ${e.message}`, true); } continue; }
     try { placeMeshCache.set(id, a.kind === "ifc" ? await pmReadJsonPath(a.meshPath) : await pmReadAssetFile(a)); }
     catch (e) { setPlaceStatus(`Kunde inte läsa modellen "${a.name}": ${e.message}`, true); }
   }
@@ -681,7 +698,7 @@ function placeMeshEnsure(id) {
   if (placeMeshCache.has(id)) return Promise.resolve(placeMeshCache.get(id));
   const a = placeAssetOf(id);
   if (!a || (a.kind === "ifc" && !a.meshPath)) return Promise.resolve(null);
-  if (a.builtin) return placeKranMesh(a).catch(e => { setPlaceStatus(`Kunde inte läsa kranen "${a.name}": ${e.message}`, true); return null; });
+  if (a.builtin) return placeKranMesh(a).catch(e => { setPlaceStatus(`Kunde inte läsa "${a.name}": ${e.message}`, true); return null; });
   if (!placeMeshLoading.has(id)) placeMeshLoading.set(id, (async () => {
     try { const m = a.kind === "ifc" ? await pmReadJsonPath(a.meshPath) : await pmReadAssetFile(a); placeMeshCache.set(id, m); return m; }
     catch (e) { setPlaceStatus(`Kunde inte läsa modellen "${a.name}": ${e.message}`, true); return null; }
@@ -710,25 +727,28 @@ async function placeModelIfcFiles(stamp = placeStamp(), only = null) {
 async function pmSaveAsset(pd, scale) {
   if (!projectId) throw new Error("Inget projekt är inläst.");
   const id = ghNewId();
-  const path = `projects/${encodeURIComponent(projectId)}/models/${id}.${pd.kind === "ifc" ? "ifc" : "json"}`;
+  const path = `${pmFilesPath(pd)}/${id}.${pd.kind === "ifc" ? "ifc" : "json"}`;
   const body = pd.kind === "ifc" ? pd.text : JSON.stringify(pd.mesh);
   await ghUploadBinary(settings.githubToken, path, new File([body], path.split("/").pop()), `Modell till Placera i 3D: ${pd.name}`);
   // IFC: geometrin (web-ifc) sparas bredvid som egen fil – för 3D-vyn och konturbilden.
   let meshPath = null;
   if (pd.kind === "ifc" && pd.mesh) {
-    meshPath = `projects/${encodeURIComponent(projectId)}/models/${id}.mesh.json`;
+    meshPath = `${pmFilesPath(pd)}/${id}.mesh.json`;
     await ghUploadBinary(settings.githubToken, meshPath, new File([JSON.stringify(pd.mesh)], `${id}.mesh.json`), `Geometri för modellen ${pd.name}`);
   }
-  const a = { id, name: pd.name, kind: pd.kind, meshPath, source: pd.source, uid: pd.uid || null, url: pd.url || null, author: pd.author || null, license: pd.license || null,
+  const a = { id, name: pd.name, kind: pd.kind, meshPath, source: pd.source, uid: pd.uid || null, url: pd.url || null, author: pd.author || null, license: pd.license || null, ...(pd.grupp ? { grupp: pd.grupp } : {}), ...(pd.start ? { start: pd.start } : {}), ...(pd.delad ? { delad: true } : {}),
     bbox: pd.bbox, geo: pd.geo || null, tris: pd.tris || null, factor: pd.factor || null, offset: pd.offset || null, scale: pd.kind === "mesh" ? scale || 1 : 1,
     path, size: body.length, dl_size: pd.dlSize || null, outline: pd.mesh ? pmOutline(pd.mesh, pd.bbox) : null, created_at: new Date().toISOString(), by: settings.userName || null };
-  await ghWriteJSON(settings.githubToken, pmAssetsPath(), arr => [...(arr || []).filter(x => x.id !== id), a], `Modell till Placera i 3D: ${pd.name}`);
+  await ghWriteJSON(settings.githubToken, pmAssetsPath(a), arr => [...(arr || []).filter(x => x.id !== id), a], `Modell till Placera i 3D: ${pd.name}`);
   placeAssets.push(a);
   if (pd.kind === "ifc") placeIfcCache.set(id, pd.text);
   if (pd.mesh) placeMeshCache.set(id, pd.mesh);
   return a;
 }
 async function pmFromFile(file) {
+  if (typeof BIB3D_EXT !== "undefined" && BIB3D_EXT.test(file.name)) {   // Mitt 3D-bibliotek (place-bib3d.js)
+    const l = await bib3dLas(await file.arrayBuffer()); if (l.length > 1) throw new Error("Filen har flera modeller. Släpp den i 3D-fönstret i stället, så läggs alla in."); return { ...l[0], dlSize: file.size };
+  }
   const name = file.name.replace(/\.(ifc|glb|gltf|zip|kmz|dae|obj|stl|ply|3ds|fbx|3dm|stp|step|igs|iges|brep|brp|xml|landxml|tif|tiff)$/i, "");
   if (/\.skp$/i.test(file.name)) throw new Error(PM_SKP_MSG);
   if (/\.ifc$/i.test(file.name)) {
@@ -956,8 +976,8 @@ function renderPmBrowser() {
   } else if (pmState.tab === "tc") {
     body = pmTcHtml(esc);
   } else {
-    body = `<div class="pm-drop" id="pmDrop">
-        <b>Släpp en fil här</b> eller <label class="pm-pick">välj fil<input type="file" id="pmFile" accept=".ifc,.glb,.gltf,.dae,.obj,.zip,.kmz,.stl,.ply,.3ds,.fbx,.3dm,.stp,.step,.igs,.iges,.brep,.xml,.landxml,.tif,.tiff,.skp" /></label>
+    body = `${typeof bib3dKnapp === "function" && pmState.host === "v3ModelBrowser" ? `<button type="button" id="pmBib3d" class="primary" style="width:100%;margin-bottom:8px;" title="Markera en modell i Mitt 3D-bibliotek och tryck Till 3D-editorn först. Ctrl+V i 3D-vyn gör samma sak.">Klistra in från Mitt 3D-bibliotek</button>` : ""}<div class="pm-drop" id="pmDrop">
+        <b>Släpp en fil här</b> eller <label class="pm-pick">välj fil<input type="file" id="pmFile" accept=".nsv3d,.json,.ifc,.glb,.gltf,.dae,.obj,.zip,.kmz,.stl,.ply,.3ds,.fbx,.3dm,.stp,.step,.igs,.iges,.brep,.xml,.landxml,.tif,.tiff,.skp" /></label>
         <div class="pm-fmts" aria-label="Format som stöds">${(typeof PM_FORMATS !== "undefined" ? PM_FORMATS : []).map(([g, list]) => `<div class="pm-fg"><span>${esc(g)}</span>${list.map(([e, t]) => `<b title="${esc(t)}">${esc(e)}</b>`).join("")}</div>`).join("")}</div>
         <div class="hint">Alla formaten ovan stöds. Terräng och modeller i riktiga koordinater (SWEREF) placeras på sin plats. En .zip/.kmz med modell och texturer fungerar också. Kartor och ritningar (DXF, GeoJSON, Shapefile …) läggs in under Lager → CAD.</div>
       </div>
@@ -997,6 +1017,7 @@ function renderPmBrowser() {
     dz.ondragleave = () => dz.classList.remove("over");
     dz.ondrop = e => { e.preventDefault(); dz.classList.remove("over"); readFile(e.dataTransfer && e.dataTransfer.files[0]); };
   }
+  on("pmBib3d", () => bib3dKnapp());
   on("pmReject", () => { pmState.pending = null; renderPmBrowser(); });
   // Namnrutan: markerad direkt så att Enter sparar och man kan skriva över namnet.
   const nameIn = box.querySelector("#pmName");
@@ -1007,7 +1028,7 @@ function renderPmBrowser() {
     const hIn = box.querySelector("#pmHeight"), h0 = p.bbox.max[2] - p.bbox.min[2];
     const scale = hIn && h0 > 0 ? Math.max(0.0001, placeNum(hIn.value, h0) / h0) : 1;
     pmRun("Sparar modellen i projektet…", async () => {
-      const a = await pmSaveAsset(p, Math.round(scale * 10000) / 10000);
+      const sk = Math.round(scale * 10000) / 10000, a = p.delad ? (await bib3dSpara(p, sk)).a : await pmSaveAsset(p, sk);
       pmState.pending = null; pmState.open = false;
       if (a.geo && typeof pmPlaceGeo === "function" && pmPlaceGeo(a)) { renderPlacePanel(); return; }   // egna koordinater: direkt på rätt plats
       if (pmState.onAdded) { pmState.onAdded(a); return; }
