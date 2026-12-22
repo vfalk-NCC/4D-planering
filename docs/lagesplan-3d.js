@@ -1891,6 +1891,7 @@ async function l3DownloadIfc(opts = {}) {
   try {
     const ids = (opts.ids || [...l3.sel]).filter(id => placements.some(p => p.id === id)), only = ids.length ? new Set(ids) : null, proj = typeof projectName !== "undefined" && projectName ? projectName : "";
     if (typeof placeModelsPrepare === "function") { try { await placeModelsPrepare(); } catch (e) { /* GLB-modeller utan nät hoppas över */ } }
+    await placeMapparLoad();
     const r = buildPlacementsIfc(proj, only), stamp = placeStamp();
     let extra = []; if (typeof placeModelIfcFiles === "function") { try { extra = await placeModelIfcFiles(stamp, only); } catch (e) { console.warn("Egna IFC-modeller kunde inte tas med", e); } }
     if (!r && !extra.length) { l3Status("Det finns inga objekt att exportera – markera något eller placera objekt först.", true); return; }

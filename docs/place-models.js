@@ -647,17 +647,19 @@ function pmIfcPlaced(text, p, a) {
 // ---------------------------------------------------------------------
 // Etablering-IFC: geometrin för GLB-modeller (anropas från place3d.js)
 // ---------------------------------------------------------------------
-function placeModelMeshes(doc, p, o) {
+/* opt.med(del) = bara de delarna (en våning i taget); opt.zz = [min, max] som vidgas med formens nivåer (meter). */
+function placeModelMeshes(doc, p, o, { med = null, zz = null } = {}) {
   const a = placeAssetOf(String(p.type).slice(6)), mesh = a && placeMeshCache.get(a.id);
   if (!mesh) return [];
   const k = placeScale(p), t = (Number(p.rot) || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
   const z = (Number(p.z) || 0) + (Number(p.dz) || 0);
   const rigL = mesh.rig && typeof placeRiggLos === "function" ? placeRiggLos(p) : null;   // rörliga delar (place-rigg.js)
   const slew = !rigL && a.builtin && typeof placeKranSlew === "function" ? placeKranSlew(p) : 0;   // kranens överdel (place-kranar.js)
-  return mesh.parts.filter(pt => pt.i.length >= 3 && !(rigL && rigL.dold(pt.d))).map(pt => {
+  return mesh.parts.filter(pt => pt.i.length >= 3 && !(rigL && rigL.dold(pt.d)) && (!med || med(pt.d))).map(pt => {
     const pts = [], PP = rigL ? placeRiggPartPts(pt, rigL) : slew && pt.s ? placeKranPartPts(pt, slew) : pt.p;
     for (let i = 0; i < PP.length; i += 3) {
       const lx = PP[i] / 1000 * k, ly = PP[i + 1] / 1000 * k, lz = PP[i + 2] / 1000 * k;
+      if (zz) { zz[0] = Math.min(zz[0], z + lz); zz[1] = Math.max(zz[1], z + lz); }
       pts.push(`(${ifcNum(p.x + lx * c - ly * s - o[0])},${ifcNum(p.y + lx * s + ly * c - o[1])},${ifcNum(z + lz - o[2])})`);
     }
     const faces = [];

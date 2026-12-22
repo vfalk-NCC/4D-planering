@@ -471,9 +471,10 @@ function ifcGraft(baseText, addText) {
       if (v2x3 && type === "IFCSTYLEDITEM") { const st = remap(a[1]).replace(/^\(|\)$/g, ""), psa = newE("IFCPRESENTATIONSTYLEASSIGNMENT", `(${st})`); addLine(nid, type, `${remap(a[0])},(#${psa}),$`); continue; }
       if (v2x3 && type === "IFCSHAPEREPRESENTATION") a = a.map(x => (x === "'Tessellation'" ? "'Brep'" : x));
       if (v2x3 && type === "IFCBUILDINGELEMENTPROXY") a[a.length - 1] = "$";
+      if (type === "IFCBUILDINGSTOREY" && a[9] !== "$") a[9] = scale(a[9]);   // våningsplanets nivå i filens enhet
       if (type === "IFCBUILDINGELEMENTPROXY") proxies++;
       const out = a.map(x => remap(x));
-      if (owner !== null && out.length > 1 && out[1] === "$" && rooted.test(out[0])) out[1] = "#" + owner; // ägarhistorik (krävs i IFC2X3) – i filens egen numrering
+      if (owner !== null && type !== "IFCPRESENTATIONLAYERASSIGNMENT" && out.length > 1 && out[1] === "$" && rooted.test(out[0])) out[1] = "#" + owner; // ägarhistorik (krävs i IFC2X3) – i filens egen numrering
       addLine(nid, type, out.join(","));
     }
   } catch (e) { return { text: null, why: e.message }; }

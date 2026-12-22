@@ -458,6 +458,7 @@ function l3RenderMixedSide(side, list) {
 async function l3ExportPlaceWithComments(ids, kText, name) {
   if (typeof buildPlacementsIfc !== "function" || typeof ifcGraft !== "function") throw new Error("exporten finns inte i den här versionen");
   if (typeof placeModelsPrepare === "function") { try { await placeModelsPrepare(); } catch (e) { /* GLB utan nät hoppas över */ } }
+  await placeMapparLoad();
   const r = buildPlacementsIfc(typeof projectName !== "undefined" && projectName ? projectName : "", new Set(ids));
   if (!r) throw new Error("objekten har ingen form att exportera");
   const g = ifcGraft(r.text, kText);

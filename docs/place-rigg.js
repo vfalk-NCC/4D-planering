@@ -159,3 +159,19 @@ function placeRiggInfo(p, info = []) {
   const s = placeRiggPunkt(p, "spets"); if (s) ut.push(["Radie", `${f(Math.hypot(s[0], s[1]))} m`], ["Spetshöjd", `${f(s[2])} m`]);
   return [...info.filter(([k]) => !bort.test(k)), ...ut];
 }
+/* Modellens våningar (Victor 2026-12-22: "filtrera och släcka objekt i datatabellen i Trimble Connect"): valet "Våning", "Etapp" eller "Plan" där första alternativet
+   börjar med "Alla". Äldre stämpställningar har samma val med namnet "Visa" och alternativen "Etapp 1" … – de räknas som våning 1 …
+   Ger null, eller { led, av(del) = alternativets nummer (0 = delen hör inte till en enda våning), namn(i), nr(i), synliga: [nummer] (0 = gemensamma delar) }. */
+function placeRiggVaningar(p) {
+  const rig = placeRiggOf(p), alla = l => l.typ === "val" && Array.isArray(l.val) && l.val.length > 1 && /^alla(\s|$)/i.test(String(l.val[0]).trim());
+  const gammal = l => /^visa$/i.test(String(l.namn || "").trim()) && l.val.slice(1).every(v => /^(etapp|våning|plan)\s+\d+$/i.test(String(v).trim()));
+  const led = rig && rig.leder.find(l => alla(l) && (/^(våning|etapp|plan)$/i.test(String(l.namn || "").trim()) || gammal(l))); if (!led) return null;
+  const nr = i => { const m = /(\d+)\s*$/.exec(String(led.val[i])); return m ? Number(m[1]) : i; }, visa = gammal(led);
+  const av = d => {
+    const k = (((rig.delar || {})[d] || {}).nar || {})[led.id]; if (k === undefined || k === null) return 0;
+    const hor = led.val.map((_, i) => i).slice(1).filter(i => (typeof k === "number" ? k === i : Array.isArray(k) ? k.includes(i) : i >= (k.min ?? -Infinity) && i <= (k.max ?? Infinity)));
+    return hor.length === 1 ? hor[0] : 0;
+  };
+  const L = placeRiggLos(p), synliga = [...new Set(placeMeshCache.get(String(p.type).slice(6)).parts.filter(q => q.i.length >= 3 && !L.dold(q.d)).map(q => av(q.d)))].sort((a, b) => a - b);
+  return { led, av, nr, namn: i => (visa ? `Våning ${nr(i)}` : String(led.val[i]).trim()), synliga };
+}

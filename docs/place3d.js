@@ -464,7 +464,34 @@ function placeRingMesh(doc, outer, inner, z0, z1, o, caps = true) {
   const pl = doc.E(`IFCCARTESIANPOINTLIST3D((${pts.map(ifcPt).join(",")}))`);
   return doc.E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
 }
+/* Objekten som en placering blir i IFC-filen: [{ guid, i, v }]. Ett objekt, eller ett per synlig våning (v = placeRiggVaningar, i = alternativets nummer, 0 = delar som är
+   gemensamma för våningarna). GUID:en följer placeringens id och alternativets nummer – ändra inte nyckeln, då tappas kopplingarna till redan exporterade filer. */
+function placeIfcObjekt(p) {
+  const v = typeof placeRiggVaningar === "function" ? placeRiggVaningar(p) : null;
+  if (!v || !v.synliga.some(i => i > 0)) return [{ guid: placeGuid(p.id, ""), i: 0, v: null }];
+  return v.synliga.map(i => ({ guid: placeGuid(p.id, i ? `våning|${i}` : ""), i, v }));
+}
+/* Biblioteksmappen som objektet ligger i (Kategori i egenskapsgruppen Filter). Mapparna är 3D-editorns (l3lib); i 4D-planering läses samma fil före exporten. */
+let placeMappar = [];
+async function placeMapparLoad() {
+  if (typeof l3libLoad === "function") { await l3libLoad(); return; }
+  try { const a = await ghReadJSON(settings.githubToken, `projects/${encodeURIComponent(projectId)}/plan_libfolders.json`); placeMappar = Array.isArray(a) ? a : []; }
+  catch (e) { console.warn("Kunde inte läsa bibliotekets mappar", e); }
+}
+function placeKategori(p, lib) {
+  const rader = typeof l3lib !== "undefined" ? l3libArr(l3lib) : placeMappar, namn = id => (rader.find(x => x && x.id === id && x.name) || {}).name;
+  const grund = lib.model && lib.model.grupp === "Kranar" ? "Kranar" : lib.group || "Övrigt", vald = (rader.find(x => x && x.t === p.type && x.f) || {}).f;
+  return (vald && (namn(vald) || (/^g:/.test(vald) && vald.slice(2)))) || namn("g:" + grund) || grund;
+}
+/* Typen = modellens namn utan löpnummer. Ritade objekt har ingen modell: där gäller objektets eget namn utan löpnummer, delnummer ("1/3") och Revit-id (":10271346"),
+   och bultar ("BV001 ⌀25") blir en typ per serie och diameter ("BV ⌀25") – annars skulle varje bult få ett eget lager. */
+const PLACE_BULT = /^(\p{L}{1,6})(\d+)(\s+[⌀Øø])/u;
+function placeTyp(p, lib) {
+  if (!lib.mod) return lib.label;
+  return String(p.name || "").replace(/\s+\d+(\/\d+)?$/, "").replace(/:\d+$/, "").replace(PLACE_BULT, "$1$3").trim() || lib.label;
+}
 function placeItemOf(p) { return p.itemId && typeof items !== "undefined" ? items.find(x => x.id === p.itemId) || null : null; }
+const placeLitet = s => s.charAt(0).toLowerCase() + s.slice(1);   // "Våning 1" mitt i en text
 function buildPlacementsIfc(projName, only) {
   // Egna IFC-modeller blir egna filer (se placeModelIfcFiles); GLB-modeller följer med här.
   const list = placements.filter(p => {
@@ -482,16 +509,27 @@ function buildPlacementsIfc(projName, only) {
     const o = [Math.round(p.x), Math.round(p.y), placeR3((Number(p.z) || 0) + (Number(p.dz) || 0))];
     const it = placeItemOf(p);
     const start = p.start || (it && it.startDate) || "", end = p.end || (it && it.endDate) || "";
-    const mk = (role, name, salt) => {
+    const typ = placeTyp(p, lib), lopnr = /\s(\d+)(?:\/\d+)?$/.exec(String(p.name || "")) || (lib.mod && PLACE_BULT.exec(String(p.name || "")) || []).slice(1), nr = lopnr[1] ? Number(lopnr[1]) : null;
+    // Egenskapsgruppen "Filter": lika på alla objekt och med rena tal, så att datatabellen i Trimble Connect kan gruppera, sortera och filtrera (Victor 2026-12-22).
+    const filter = (el, zz, objTyp, ob) => {
+      const plan = ob && ob.i ? [["Våning", ob.v.namn(ob.i)], ["Våning nr", { int: ob.v.nr(ob.i) }]] : [], niva = zz[1] >= zz[0] ? [["Underkant nivå m", zz[0]], ["Överkant nivå m", zz[1]], ["Höjd m", zz[1] - zz[0]]] : [];
+      doc.props(el, [["Kategori", placeKategori(p, lib)], ["Typ", objTyp], ["Objekt", p.name || lib.label], ...(nr !== null ? [["Nr", { int: nr }]] : []), ...plan, ...niva], "Filter");
+    };
+    const mk = (role, name, salt, ob = null) => {
+      const zz = [Infinity, -Infinity], zUt = (z, dz = 0) => { if (z + dz < zz[0]) zz[0] = z + dz; if (z + dz > zz[1]) zz[1] = z + dz; };   // formens lägsta och högsta nivå
+      const vaning = ob && ob.i ? ob.v.namn(ob.i) : "", objTyp = role === "reach" ? `${typ} räckvidd` : typ;
       // Animerade maskiner: exakt som i 3D-editorn – maskinens delar i den ställning de har nu, en yta per färg (inte en låda); lagesplan-3dmachpose.js.
       // Ytorna är öppna (inte slutna kroppar): .F. som i det låsta fordonets export – med .T. ritar läsarna baksidorna svarta.
       const mg = lib.mach && role === "body" && typeof l3machIfcGroups === "function" ? l3machIfcGroups(p) : null;
       const meshes = mg && mg.length ? mg.map(G => {
+        G.pts.forEach(q => zUt(q[2]));
         const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(q => ifcPt([q[0] - o[0], q[1] - o[1], q[2] - o[2]])).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.F.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
         E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.hex}:${G.tr}`, G.hex, `${lib.label} ${G.hex}`, G.tr)}),$)`); return m; })   // varje färg egen stilnamn: Trimble Connect slår ihop stilar med samma namn (alla delar blev då den första färgen, mörkgrå)
-        : lib.isModel ? (role === "body" ? placeModelMeshes(doc, p, o) : []) : (lib.crew || lib.smart) && typeof crewMergeGroups === "function" ? (role === "body" ? crewMergeGroups(parts, o).map(G => {
+        : lib.isModel ? (role === "body" ? placeModelMeshes(doc, p, o, { zz, med: ob && ob.v ? d => ob.v.av(d) === ob.i : null }) : []) : (lib.crew || lib.smart) && typeof crewMergeGroups === "function" ? (role === "body" ? crewMergeGroups(parts, o).map(G => {
+        G.pts.forEach(q => zUt(q[2], o[2]));
         const pl = E(`IFCCARTESIANPOINTLIST3D((${G.pts.map(ifcPt).join(",")}))`), m = E(`IFCTRIANGULATEDFACESET(${pl},$,.T.,(${G.faces.map(f => `(${f.join(",")})`).join(",")}),$)`);
         E(`IFCSTYLEDITEM(${m},(${doc.style(`${G.color}:${G.transp}`, G.color, `${lib.label} ${G.color}`, G.transp)}),$)`); return m; }) : []) : parts.filter(pt => pt.role === role).map(pt => {
+        if (pt.tris) pt.tris.pts.forEach(q => zUt(q[2])); else { zUt(pt.z0); zUt(pt.z1); }
         const m = pt.tris ? placeTrisMesh(doc, pt.tris, o) : placePrismMesh(doc, pt.poly, pt.z0, pt.z1, o);
         const col = pt.color || p.color || lib.color || "#888888";
         E(`IFCSTYLEDITEM(${m},(${doc.style(`${col}:${pt.transp}`, col, `${lib.label} ${col}`, pt.transp)}),$)`);
@@ -499,11 +537,13 @@ function buildPlacementsIfc(projName, only) {
       });
       if (!meshes.length) return null;
       const ent = lib.mod && typeof modIfcEntity === "function" ? modIfcEntity(p) : "IFCBUILDINGELEMENTPROXY", pileT = ent === "IFCPILE" ? (/^(BORED|DRIVEN|JETGROUTING|COHESION|FRICTION|SUPPORT)$/.test(String(p.m && p.m.pile)) ? p.m.pile : "NOTDEFINED") : "NOTDEFINED";
-      const el = E(`${ent}('${placeGuid(p.id, salt)}',$,${ifcStr(name)},${ifcStr("Placerad i 4D-planering")},${ifcStr(lib.label)},${doc.place(o)},${doc.shape(meshes.join(","), "Tessellation")},${ifcStr(p.id)},.${pileT}.${ent === "IFCPILE" ? ",$" : ""})`);
-      elems.push(el);
+      const plan = vaning ? doc.storey(vaning, ob.v.nr(ob.i)) : null;
+      const el = E(`${ent}('${ob ? ob.guid : placeGuid(p.id, salt)}',$,${ifcStr(vaning ? `${name} – ${placeLitet(vaning)}` : name)},${ifcStr("Placerad i 4D-planering")},${ifcStr(lib.label)},${plan ? doc.place(o, plan.pl) : doc.place(o)},${doc.shape(meshes.join(","), "Tessellation", vaning ? `${objTyp}, ${placeLitet(vaning)}` : objTyp)},${ifcStr(p.id)},.${pileT}.${ent === "IFCPILE" ? ",$" : ""})`);
+      if (plan) { plan.elems.push(el); plan.z = Math.min(plan.z, zz[0]); } else elems.push(el);
+      filter(el, zz, objTyp, ob);
       return el;
     };
-    const el = mk("body", p.name || lib.label, "");
+    const kroppar = placeIfcObjekt(p).map(ob => ({ ob, el: mk("body", p.name || lib.label, "", ob) })).filter(k => k.el);
     const props = [["Typ", lib.kran ? "Kran" : lib.model && lib.model.maskin ? lib.group : lib.isModel ? "Egen modell" : lib.label], ["Namn", p.name || ""]];
     if (lib.kran) {   // inbyggd kran (place-kranar.js): kranens data och överdelens vridning
       const a = lib.kran;
@@ -522,7 +562,8 @@ function buildPlacementsIfc(projName, only) {
     props.push(["Höjd m", placeR3(Number(p.H) || 0)]);
     if (Number(p.R) > 0) props.push(["Räckvidd m", placeR3(Number(p.R))]);
     props.push(["Start", start], ["Slut", end], ["Aktivitet", it ? (it.objectName || it.activity || "") : ""], ["4D-ID", p.itemId || ""], ["Placerad av", p.by || ""], ["Placerings-ID", p.id]);
-    if (el) doc.props(el, props);
+    // Uppdelad modell: valet ("Alla våningar") byts mot objektets egen våning, så att de två grupperna säger samma sak.
+    kroppar.forEach(({ ob, el }) => doc.props(el, ob.i ? props.map(([n, v]) => (n === ob.v.led.namn ? [n, ob.v.namn(ob.i)] : [n, v])) : props));
     const reach = placeNameOpt.reach ? mk("reach", `${p.name || lib.label} – räckvidd`, "reach") : null; // räckviddsringar följer bara med om man bockar i det
     if (reach) doc.props(reach, [["Typ", `${lib.label} räckvidd`], ["Räckvidd m", placeR3(Number(p.R) || 0)], ["Start", start], ["Slut", end], ["Placerings-ID", p.id]]);
     // Räckvidd som cylinder (valt i 3D-editorn): följer alltid med, med vald höjd, färg och opacitet (utan toningseffekten).
@@ -530,8 +571,8 @@ function buildPlacementsIfc(projName, only) {
       const h = Number(p.reachH) > 0 ? Number(p.reachH) : Number(p.H) || Number(lib.H) || 10, col = /^#[0-9a-f]{6}$/i.test(p.reachCol || "") ? p.reachCol : (p.color || lib.color || "#38bdf8"), op = Number.isFinite(Number(p.reachOp)) && p.reachOp !== undefined && p.reachOp !== "" ? Math.max(3, Math.min(100, Number(p.reachOp))) : 22, tr = Math.round((1 - op / 100) * 100) / 100;
       // Räckvidden skrivs som ett tunt rör (cylinder utan lock och botten, vägg 0,15–0,5 m) – inte som solid cylinder: många läsare (bl.a. Trimble Connect) visar genomskinliga volymer solida och de döljer då maskinen.
       const R0 = Number(p.R), w = Math.max(0.15, Math.min(0.5, R0 * 0.01)), m = placeRingMesh(doc, placeCircle(p, R0, 128), placeCircle(p, Math.max(0.1, R0 - w), 128), o[2], o[2] + h, o, false); E(`IFCSTYLEDITEM(${m},(${doc.style(`${col}:${tr}`, col, lib.label, tr)}),$)`);
-      const cy = E(`IFCBUILDINGELEMENTPROXY('${placeGuid(p.id, "reachcyl")}',$,${ifcStr(`${p.name || lib.label} – räckviddscylinder`)},${ifcStr("Placerad i 4D-planering")},${ifcStr(lib.label)},${doc.place(o)},${doc.shape(m, "Tessellation")},${ifcStr(p.id)},.NOTDEFINED.)`);
-      elems.push(cy); doc.props(cy, [["Typ", `${lib.label} räckviddscylinder`], ["Radie m", placeR3(Number(p.R))], ["Höjd m", placeR3(h)], ["Väggtjocklek m", placeR3(w)], ["Start", start], ["Slut", end], ["Placerings-ID", p.id]]);
+      const cy = E(`IFCBUILDINGELEMENTPROXY('${placeGuid(p.id, "reachcyl")}',$,${ifcStr(`${p.name || lib.label} – räckviddscylinder`)},${ifcStr("Placerad i 4D-planering")},${ifcStr(lib.label)},${doc.place(o)},${doc.shape(m, "Tessellation", `${typ} räckviddscylinder`)},${ifcStr(p.id)},.NOTDEFINED.)`);
+      elems.push(cy); filter(cy, [o[2], o[2] + h], `${typ} räckviddscylinder`); doc.props(cy, [["Typ", `${lib.label} räckviddscylinder`], ["Radie m", placeR3(Number(p.R))], ["Höjd m", placeR3(h)], ["Väggtjocklek m", placeR3(w)], ["Start", start], ["Slut", end], ["Placerings-ID", p.id]]);
     }
   });
   return { text: doc.finish(elems, `Etablering ${projName || ""}.ifc`), n: list.length };
@@ -551,6 +592,7 @@ async function placeSaveIfc(opts = {}) {
   try { projName = ((await API.project.getProject()) || {}).name || ""; } catch (e) { /* utan namn */ }
   // Egna modeller: GLB-geometrin hämtas in, IFC-modellerna blir egna (flyttade) filer.
   if (typeof placeModelsPrepare === "function") await placeModelsPrepare();
+  await placeMapparLoad();
   const r = buildPlacementsIfc(projName, only);
   const stamp = placeStamp();
   const extra = typeof placeModelIfcFiles === "function" ? await placeModelIfcFiles(stamp, only) : [];
@@ -597,6 +639,7 @@ async function placeIfcTextFor(ids) {
   let projName = "";
   try { projName = ((await API.project.getProject()) || {}).name || ""; } catch (e) { /* utan namn */ }
   if (typeof placeModelsPrepare === "function") await placeModelsPrepare();
+  await placeMapparLoad();
   const only = new Set((ids || []).map(String));
   const r = only.size ? buildPlacementsIfc(projName, only) : null;
   return { text: r ? r.text : null, n: r ? r.n : 0 };
@@ -631,16 +674,18 @@ async function placeCouple4D(fileId) {
   const move = [];
   let n = 0;
   for (const p of todo) {
-    const guid = placeGuid(p.id, "");
-    const row = items.find(it => String(it.objectId) === guid);
-    if (row) { if (row.modelId !== fileId) move.push(row); n++; continue; }
-    await coupleItemToModelObjects(items.find(it => it.id === p.itemId), [{ modelId: fileId, objectId: guid }]);
+    const guids = placeIfcObjekt(p).map(k => k.guid), rowOf = g => items.find(it => String(it.objectId) === g), saknas = guids.filter(g => !rowOf(g));
+    guids.map(rowOf).forEach(row => { if (row && row.modelId !== fileId) move.push(row); });
+    // Modellen var ett enda objekt i förra filen men är nu delad per våning: den gamla kopplingen tar över en av våningarna, resten kopplas nedan.
+    const hel = placeGuid(p.id, ""), gammal = guids.includes(hel) ? null : rowOf(hel);
+    if (gammal && saknas.length) { gammal.objectId = saknas.shift(); move.push(gammal); }
+    if (saknas.length) await coupleItemToModelObjects(items.find(it => it.id === p.itemId), saknas.map(g => ({ modelId: fileId, objectId: g })));
     n++;
   }
   // Etablering (t.ex. mobilkran) står en viss tid: aktiviteten blir Temporär – syns i 3D bara mellan
   // start och slut – om ingen valt något annat (Victor 2026-10-09). Ett eget val (true/false) rörs inte.
   try {
-    const coupled = items.filter(it => todo.some(p => p.itemId === it.id) || todo.some(p => String(it.objectId) === placeGuid(p.id, "")));
+    const coupled = items.filter(it => todo.some(p => p.itemId === it.id) || todo.some(p => placeIfcObjekt(p).some(k => k.guid === String(it.objectId))));
     const groups = new Set(coupled.map(it => it.groupId).filter(Boolean));
     const mark = items.filter(it => it.temporary === undefined && (coupled.includes(it) || (it.groupId && groups.has(it.groupId))));
     if (mark.length) {
@@ -651,10 +696,10 @@ async function placeCouple4D(fileId) {
     }
   } catch (e) { setPlaceStatus("Kunde inte markera etableringen som temporär: " + e.message, true); }
   if (move.length) {
-    const ids = new Set(move.map(r => r.id));
+    const ids = new Map(move.map(r => [r.id, String(r.objectId)]));
     move.forEach(r => { r.modelId = fileId; });
     try {
-      await ghWriteJSON(settings.githubToken, itemsPath(), arr => arr.map(r => (ids.has(r.id) ? { ...r, model_id: fileId } : r)), `Placera i 3D: ${move.length} kopplingar till den nya IFC-filen`);
+      await ghWriteJSON(settings.githubToken, itemsPath(), arr => arr.map(r => (ids.has(r.id) ? { ...r, model_id: fileId, object_id: ids.get(r.id) } : r)), `Placera i 3D: ${move.length} kopplingar till den nya IFC-filen`);
     } catch (e) { setPlaceStatus("Kunde inte flytta 4D-kopplingarna till den nya filen: " + e.message, true); }
     if (typeof renderItemList === "function") renderItemList();
   }
