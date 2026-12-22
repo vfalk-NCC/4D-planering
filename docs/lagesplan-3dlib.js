@@ -41,7 +41,7 @@ function l3libFolders() {
   const own = l3lib.folders.filter(f => !String(f.id).startsWith("g:")).sort((a, b) => a.name.localeCompare(b.name, "sv", { numeric: true }));
   return [...fixed, ...own];
 }
-const l3libDefault = type => "g:" + (String(type).startsWith("model:") ? (typeof placeKranOf === "function" && placeKranOf(type) || ((typeof placeAssetOf === "function" && placeAssetOf(String(type).slice(6))) || {}).grupp === "Kranar" ? "Kranar" : "Egna modeller") : String(type).startsWith("crew:") ? "Personal" : String(type).startsWith("sm:") && typeof smartLib === "function" ? smartLib(type).group : ((PLACE_LIB[type] || {}).group || "Etablering"));
+const l3libDefault = type => "g:" + (String(type).startsWith("model:") ? (typeof placeMaskinOf === "function" && placeMaskinOf(type) ? placeMaskinOf(type).grupp : typeof placeKranOf === "function" && placeKranOf(type) || ((typeof placeAssetOf === "function" && placeAssetOf(String(type).slice(6))) || {}).grupp === "Kranar" ? "Kranar" : "Egna modeller") : String(type).startsWith("crew:") ? "Personal" : String(type).startsWith("sm:") && typeof smartLib === "function" ? smartLib(type).group : ((PLACE_LIB[type] || {}).group || "Etablering"));
 function l3libFolderOf(type) {
   const f = l3lib.map[type];
   return f && (String(f).startsWith("g:") || l3lib.folders.some(x => x.id === f)) ? f : l3libDefault(type);
@@ -54,6 +54,7 @@ function l3libItems() {
     ...(typeof crewContractors === "function" ? [...crewContractors(), ""].map(c => ({ k: crewType(c), label: c ? "Bemanning " + c : "Bemanning (ingen entreprenör)", color: crewColor(c), own: false })) : []),
     ...(typeof smKeys === "function" ? smKeys().map(k => ({ k: "sm:" + k, label: SM[k].label, color: SM[k].color, own: false })) : []),
     ...(typeof PLACE_KRANAR !== "undefined" ? PLACE_KRANAR.map(a => ({ k: `model:${a.id}`, label: a.name, color: "#f59e0b", own: false, a })) : []),   // inbyggda kranar (place-kranar.js)
+    ...(typeof PLACE_MASKINER !== "undefined" ? PLACE_MASKINER.map(a => ({ k: `model:${a.id}`, label: a.name, color: "#f59e0b", own: false, a })) : []),   // inbyggda maskiner och etablering (place-maskiner.js)
     ...assets.map(a => ({ k: `model:${a.id}`, label: a.name, color: a.kind === "ifc" ? "#0e7490" : "#64748b", own: true, a })),
   ];
 }

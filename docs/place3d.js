@@ -32,6 +32,7 @@ function placeLib(type) {
   if (String(type || "").startsWith("sm:") && typeof smartLib === "function") return smartLib(type);
   if (String(type || "").startsWith("model:")) {
     const a = typeof placeAssetOf === "function" ? placeAssetOf(type.slice(6)) : null;
+    if (a && a.maskin) return { group: a.grupp, label: a.name, color: "#f59e0b", model: a, isModel: true };   // inbyggd maskin (place-maskiner.js)
     if (a && a.builtin) return { group: "Kranar", label: a.name, color: "#f59e0b", model: a, isModel: true, kran: a };   // inbyggd kran (place-kranar.js)
     return { group: "Egna modeller", label: a ? a.name : "Modell (saknas)", color: "#64748b", model: a || null, isModel: true };
   }
@@ -353,7 +354,8 @@ function placeNew(type, pt) {
   if (lib.fence) p.pts = [[p.x, p.y, p.z]];
   if (lib.smart && typeof smartInit === "function") smartInit(p);
   if (lib.crew) { p.count = 4; p.comment = ""; if (typeof crewSync === "function") crewSync(p); }
-  if (lib.isModel) { p.scale = (lib.model && lib.model.scale) || 1; p.L = 0; p.B = 0; p.H = 0; p.color = "#64748b"; }
+  if (lib.isModel) { p.scale = (lib.model && lib.model.scale) || 1; p.L = 0; p.B = 0; p.H = 0; p.color = "#64748b";
+    const { slew, ...led } = (lib.model && lib.model.start) || {}; if (slew) p.slew = slew; if (Object.keys(led).length) p.led = led; }   // ställningen modellen kopierades i
   return p;
 }
 
@@ -502,7 +504,7 @@ function buildPlacementsIfc(projName, only) {
       return el;
     };
     const el = mk("body", p.name || lib.label, "");
-    const props = [["Typ", lib.kran ? "Kran" : lib.isModel ? "Egen modell" : lib.label], ["Namn", p.name || ""]];
+    const props = [["Typ", lib.kran ? "Kran" : lib.model && lib.model.maskin ? lib.group : lib.isModel ? "Egen modell" : lib.label], ["Namn", p.name || ""]];
     if (lib.kran) {   // inbyggd kran (place-kranar.js): kranens data och överdelens vridning
       const a = lib.kran;
       props.push(["Kran", a.family], ["Arbetsläge", a.state], ["Källa", a.src || a.ifc + ".ifc"], ...(typeof placeRiggInfo === "function" ? placeRiggInfo(p, a.info) : a.info), ["Vridning grader", Number(p.rot) || 0], ["Överdelens vridning grader", placeKranSlew(p)]);
@@ -511,7 +513,7 @@ function buildPlacementsIfc(projName, only) {
       const a = lib.model, b = a.bbox, k = placeScale(p);
       props.push(["Modell", a.name || ""], ["Källa", a.source || ""], ["Upphov", a.author || ""], ["Licens", a.license || ""], ["Länk", a.url || ""], ...(typeof placeRiggInfo === "function" ? placeRiggInfo(p) : []),
         ["Skala", k], ["Vridning grader", Number(p.rot) || 0], ["Bredd m", placeR3((b.max[0] - b.min[0]) * k)], ["Djup m", placeR3((b.max[1] - b.min[1]) * k)]);
-      p = { ...p, H: (b.max[2] - b.min[2]) * k };
+      p = { ...p, H: (typeof placeRiggHojd === "function" && placeRiggHojd(p)) || (b.max[2] - b.min[2]) * k };
     } else if (lib.smart) props.push(...smartProps(p), ["Längd m", placeR3(Number(p.L) || 0)], ["Bredd m", placeR3(Number(p.B) || 0)], ["Vridning grader", Number(p.rot) || 0]);
     else if (lib.crew) props.push(["Entreprenör", lib.contractor || ""], ["Antal personer (YA)", Number(p.count) || 1], ["Gäller datum", typeof smDateText === "function" ? smDateText(p) : ""], ["Område", typeof crewArea === "function" ? crewArea(p) : ""], ["Aktivitet på skylten", typeof crewActivity === "function" ? crewActivity(p) : ""], ["Kommentar", p.comment || ""], ["Vridning grader", Number(p.rot) || 0]);
     else if (lib.mod && typeof modProps === "function") props.push(...modProps(p));
@@ -720,6 +722,7 @@ function renderPlacePanel() {
   const esc = typeof escapeHtml === "function" ? escapeHtml : s => String(s);
   const assets = typeof placeAssets !== "undefined" ? placeAssets : [];
   if (typeof PLACE_KRANAR !== "undefined" && PLACE_KRANAR.length) groups["Kranar"] = PLACE_KRANAR.map(a => [`model:${a.id}`, { label: a.name, color: "#f59e0b", title: `${a.title} · ${a.info.map(r => r.join(" ")).join(" · ")}` }]);
+  if (typeof PLACE_MASKINER !== "undefined") PLACE_MASKINER.forEach(a => { (groups[a.grupp] = groups[a.grupp] || []).push([`model:${a.id}`, { label: a.name, color: "#f59e0b", title: a.title }]); });
   groups["Egna modeller"] = assets.map(a => [`model:${a.id}`, { label: a.name, color: a.kind === "ifc" ? "#0e7490" : "#64748b", title: [a.kind === "ifc" ? "IFC-fil" : "3D-modell", a.author ? `av ${a.author}` : "", a.license || ""].filter(Boolean).join(" · ") }]);
   const lib = Object.entries(groups).map(([g, list]) => `<div class="place-group"><span class="place-gl">${g}</span>${list.map(([k, l]) =>
     `<button type="button" data-place-type="${esc(k)}" class="${placeMode && placeMode.type === k ? "active" : ""}" ${l.title ? `title="${esc(l.title)}"` : ""}><i style="background:${l.color}"></i>${esc(l.label)}</button>`).join("")}${g === "Egna modeller" ? `<button type="button" id="placeOpenBrowser" class="place-add">+ Hämta modell</button>` : ""}</div>`).join("");
