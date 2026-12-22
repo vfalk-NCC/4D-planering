@@ -35,8 +35,10 @@ function uiDialog(kind, text, opts = {}) {
         ${title ? `<div class="ui-dlg-title">${uiEsc(title)}</div>` : ""}
         ${body ? `<div class="ui-dlg-body">${uiEsc(body).replace(/\n/g, "<br>")}</div>` : ""}
         ${kind === "prompt" ? `<input type="text" class="ui-dlg-in" value="${uiEsc(opts.def ?? "")}" autocomplete="off" />` : ""}
+        ${opts.extra ? '<div class="ui-dlg-extra"></div>' : ""}
         <div class="ui-dlg-btns">${kind === "alert" ? "" : `<button type="button" class="ui-dlg-cancel">${uiEsc(opts.cancel || "Avbryt")}</button>`}<button type="button" class="ui-dlg-ok ${danger ? "danger" : "primary"}">${uiEsc(okText)}</button></div>
       </div></div>`;
+    if (opts.extra) wrap.querySelector(".ui-dlg-extra").appendChild(opts.extra);   // eget element i rutan, t.ex. filformatet vid IFC-export
     document.body.appendChild(wrap);
     const inp = wrap.querySelector(".ui-dlg-in"), okB = wrap.querySelector(".ui-dlg-ok"), cB = wrap.querySelector(".ui-dlg-cancel");
     const prevFocus = document.activeElement;
@@ -51,7 +53,7 @@ function uiDialog(kind, text, opts = {}) {
     const key = e => {
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); cancel(); }
       else if (e.key === "Enter" && !(e.target && e.target.tagName === "TEXTAREA")) { e.preventDefault(); e.stopImmediatePropagation(); ok(); }
-      else if (e.key === "Tab") { const f = [inp, cB, okB].filter(Boolean), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+      else if (e.key === "Tab") { const f = [inp, ...wrap.querySelectorAll(".ui-dlg-extra button"), cB, okB].filter(Boolean), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
       else e.stopImmediatePropagation(); // inga kortkommandon bakom rutan
     };
     document.addEventListener("keydown", key, true);

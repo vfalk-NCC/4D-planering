@@ -1322,12 +1322,8 @@ async function l3kExportIfc(ids) {
   if (!list.length) { l3Status("Inga kommentarer att exportera.", true); return null; }
   await l3kImgReady(list.map(x => x.c));
   const r = l3kIfcBuild(list);
-  let file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
-  // Stora filer (bilder) packas som .ifczip – Trimble Connect läser det direkt och filen blir ca 5 ggr mindre.
-  if (file.size > 400e3 && typeof ifcZipBytes === "function") {
-    try { if (typeof fflate === "undefined" && typeof l3msScript === "function") await l3msScript("vendor/three/fflate.min.js", () => typeof fflate !== "undefined"); r.fileName = r.fileName.replace(/\.ifc$/i, ".ifczip"); file = new File([ifcZipBytes(r.text, r.fileName.replace(/\.ifczip$/i, ".ifc"))], r.fileName, { type: "application/zip" }); }
-    catch (e) { console.warn("Kunde inte packa", e); }
-  }
+  // Så länge inget filformat är valt packas stora filer (bilder) som .ifczip – Trimble Connect läser det direkt och filen blir ca 5 ggr mindre.
+  const file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" }), { autoZip: 400e3 }); r.fileName = file.name;
   r.kB = Math.round(file.size / 1024);
   const key = "kifc";
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);

@@ -319,9 +319,9 @@ function l3bmFileName(m, what) {
   const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} kl ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}`;
   return `${String(m.name || "Modell").replace(/\.ifc(zip)?$/i, "")} ${what} ${stamp}.ifc`.replace(/[\\/:*?"<>|]/g, "-");
 }
-async function l3bmUpload(m, bytes, name) {
+async function l3bmUpload(m, file) {
   const w = m.src || {};
-  return askOpener("tcUpload", { folderId: w.parentId || null, folder: w.parentId ? null : "4D Etablering", files: [new File([bytes], name, { type: "application/x-step" })] }, 30 * 60 * 1000);
+  return askOpener("tcUpload", { folderId: w.parentId || null, folder: w.parentId ? null : "4D Etablering", files: [file] }, 30 * 60 * 1000);
 }
 
 async function l3bmSave(modelKey) {
@@ -332,12 +332,12 @@ async function l3bmSave(modelKey) {
   try {
     busyProgress(key, `${lbl}: hämtar originalet`, 0);
     const res = await l3bmFetchIfc(m, f => busyProgress(key, `${lbl}: hämtar originalet`, 0.5 * f));
-    const name = l3bmFileName(m, ed.moves.size ? "flyttad" : "kopierad"), bytes = l3bmStrBytes(res.text);
+    const file = await ifcOutFile(new File([l3bmStrBytes(res.text)], l3bmFileName(m, ed.moves.size ? "flyttad" : "kopierad"), { type: "application/x-step" })), name = file.name;
     // Säkerhetskopia (Victor 2026-12-02): filen laddas alltid ner till datorn först, så den finns kvar även om Trimble Connect inte svarar.
-    try { downloadBlob(new File([bytes], name, { type: "application/x-step" }), name); } catch (e) { console.warn("Nedladdning", e); }
+    try { downloadBlob(file, name); } catch (e) { console.warn("Nedladdning", e); }
     busyProgress(key, `${lbl}: laddar upp`, 0.7);
     let up = null;
-    try { up = await l3bmUpload(m, bytes, name); }
+    try { up = await l3bmUpload(m, file); }
     catch (e) {
       busyProgress(key, "", null);
       l3Toast(`Kunde inte spara i Trimble Connect (${String(e.message).split(".")[0]}) – men filen ligger nedladdad på datorn: ${name}`);

@@ -9,7 +9,7 @@
 // Uppdateras för hand till aktuellt klockslag/datum (Europa/Stockholm) varje
 // gång en ny version pushas till GitHub, så man kan se i appen när den
 // senast uppdaterades.
-const APP_VERSION = "2026-12-22 09:48";
+const APP_VERSION = "2026-12-22 10:24";
 
 let API = null;              // Workspace API-instans
 let projectId = null;        // Aktuellt Trimble Connect-projekt
@@ -480,14 +480,14 @@ async function lagesplanHandle(msg, reply, progress) {
       // 3D-editorn skickar med de markerade placeringarna själv: de gäller även om datalagret hunnit släpa eller inte gick att läsa.
       const given = (Array.isArray(msg.placementData) ? msg.placementData : []).filter(g => g && g.id);
       given.forEach(g => { const i = placements.findIndex(p => p.id === g.id); if (i >= 0) placements[i] = g; else placements.push(g); });
-      const r0 = await placeSaveIfc({ ...(Array.isArray(msg.ids) && msg.ids.length ? { ids: msg.ids.map(String) } : {}), ...(msg.fileName ? { fileName: String(msg.fileName) } : {}) });
+      const r0 = await placeSaveIfc({ ...(Array.isArray(msg.ids) && msg.ids.length ? { ids: msg.ids.map(String) } : {}), ...(msg.fileName ? { fileName: String(msg.fileName) } : {}), ...(msg.fmt === "ifczip" ? { fmt: "ifczip" } : {}) });
       const wantIds = Array.isArray(msg.ids) ? msg.ids.map(String) : [], foundN = wantIds.filter(id => placements.some(p => String(p.id) === id)).length;
       const appVer = ((document.querySelector('script[src*="app.js"]') || {}).src || '').split('?v=')[1] || 'okänd';
       reply(r0 || { n: 0, ver: appVer, why: wantIds.length ? `4D-planering hittade ${foundN} av ${wantIds.length} markerade placeringar (${placements.length} inlästa)${foundN ? " men ingen av dem har någon form att spara" : ""}, 4D-planering version ${appVer}` : `4D-planering har ${placements.length} placeringar men ingen av dem kunde sparas, version ${appVer}` });
     } else if (msg.type === "placeUploadIfc") {   // IFC-texten är byggd av 3D-editorn (ritade objekt, lagesplan-3dmodifc.js) – här laddas den bara upp
       if (typeof tcUploadFiles !== "function" || typeof placeStamp !== "function") throw new Error("Placera i 3D finns inte i den här versionen av 4D-planering.");
-      const given = String(msg.fileName || "").replace(/\.ifc$/i, "").trim(), nm = (given ? `${given} ${placeStamp()}.ifc` : `Ritade objekt ${placeStamp()}.ifc`).replace(/[\\/:*?"<>|]/g, "-");
-      const file = new File([new TextEncoder().encode(String(msg.text || ""))], nm, { type: "application/x-step" });
+      const given = String(msg.fileName || "").replace(/\.ifc(zip)?$/i, "").trim(), nm0 = (given ? `${given} ${placeStamp()}.ifc` : `Ritade objekt ${placeStamp()}.ifc`).replace(/[\\/:*?"<>|]/g, "-");
+      const file = await ifcOutFile(new File([new TextEncoder().encode(String(msg.text || ""))], nm0, { type: "application/x-step" }), { fmt: msg.fmt === "ifczip" ? "ifczip" : "ifc" }), nm = file.name;
       const up = await tcUploadFiles([file], PLACE_TC_FOLDER);
       reply({ n: Number(msg.n) || 0, name: nm, files: [nm], link: (up && up.link) || null, folder: (up && up.folder) || PLACE_TC_FOLDER });
     } else if (msg.type === "placeIfcText") {

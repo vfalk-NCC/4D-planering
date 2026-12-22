@@ -90,6 +90,7 @@ function l3muGroups() {
       { h: "IFC" },
       { t: "Spara som IFC i Trimble Connect", ico: "upload", el: "#v3SaveIfc" },
       { t: "IFC till datorn", ico: "download", sub: "Markerade objekt, annars allt", el: "#v3DlIfc" },
+      { node: ifcFmtSeg },
       "-", { h: "Bild och dokument" },
       { t: "Till utskrift (PDF)…", ico: "printer", el: "#v3PrintBtn" },
       { t: "Rendera bild eller film…", ico: "film", el: "#v3RenderBtn" },
@@ -104,12 +105,13 @@ function l3muGroups() {
 }
 function l3muRow(it) {
   if (it === "-") return '<hr class="v3-mn-hr"/>';
+  if (it.node) return '<div class="v3-mn-node"></div>';
   if (it.h) return `<div class="v3-mn-h">${it.h}</div>`;
   const ico = it.ico && typeof uiIcon === "function" ? uiIcon(it.ico) : "";
   return `<button type="button" class="v3-mn-it${it.lvl ? " v3-mn-l1" : ""}" data-noicon><span class="v3-mn-ic">${ico}</span><span class="v3-mn-tx"><b>${it.t}</b>${it.sub ? `<em>${it.sub}</em>` : ""}</span>${it.k ? `<kbd>${it.k}</kbd>` : ""}</button>`;
 }
 const l3muAvail = it => {
-  if (it === "-" || it.h) return true;
+  if (it === "-" || it.h || it.node) return true;
   if (it.el) return !!l3muQ(it.el);
   if (it.fn) return !!l3muFn(it.fn[0]);
   return true;
@@ -132,7 +134,8 @@ function l3muRender(g, pop) {
   });
   while (out.length && out[out.length - 1] === "-") out.pop();
   pop.innerHTML = out.map(l3muRow).join("");
-  const btns = [...pop.querySelectorAll(".v3-mn-it")], items = out.filter(it => it !== "-" && !it.h);
+  const btns = [...pop.querySelectorAll(".v3-mn-it")], items = out.filter(it => it !== "-" && !it.h && !it.node), nodes = out.filter(it => it.node);
+  pop.querySelectorAll(".v3-mn-node").forEach((d, i) => d.appendChild(nodes[i].node()));
   btns.forEach((b, i) => { const it = items[i]; b.onclick = e => { e.stopPropagation(); l3muRun(it); }; if (it.on && it.on()) b.classList.add("on"); });
 }
 function l3muBuild() {

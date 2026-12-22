@@ -721,7 +721,7 @@ async function l3mExportIfc(ids) {
   const withNotes = l3Prefs().measExpNotes !== false;
   if (typeof l3volEnsure === "function") await Promise.all(list.filter(({ m }) => m.kind === "cutfill").map(({ m }) => l3volEnsure(m))); // kropparna ska vara uträknade
   const r = l3mIfcBuild(list, withNotes);
-  const file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" });
+  const file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" })); r.fileName = file.name;
   const key = "mifc";
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);
   try {

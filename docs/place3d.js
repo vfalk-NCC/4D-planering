@@ -559,9 +559,10 @@ async function placeSaveIfc(opts = {}) {
   const nm = placeNameOpt, custom = !only && nm.custom && String(nm.text || "").replace(/\.ifc$/i, "").trim();
   if (!only && nm.custom && !custom) { setPlaceStatus("Skriv ett eget namn – eller bocka ur Eget namn för autonamn.", true); return null; }
   if (custom && !nm.stamp && !confirm(`Du har valt ett eget namn utan datum och klockslag ("${custom}.ifc").\n\nFinns det redan en fil med exakt det namnet i "${PLACE_TC_FOLDER}" blir den nya filen en NY VERSION av den filen i Trimble Connect.\n\nFortsätta ändå?`)) return null;
-  const given = String(opts.fileName || "").replace(/\.ifc$/i, "").trim(); // namnet från dialogen i 3D-editorn
-  const name = (given ? `${given} ${stamp}.ifc` : custom ? `${custom}${nm.stamp ? " " + stamp : ""}.ifc` : `Etablering${only ? ` urval ${only.size} objekt` : ""} ${projName || "4D-planering"} ${stamp}.ifc`).replace(/[\\/:*?"<>|]/g, "-");
-  const files = [...(r ? [new File([new TextEncoder().encode(r.text)], name, { type: "application/x-step" })] : []), ...extra];
+  const given = String(opts.fileName || "").replace(/\.ifc(zip)?$/i, "").trim(); // namnet från dialogen i 3D-editorn
+  let name = (given ? `${given} ${stamp}.ifc` : custom ? `${custom}${nm.stamp ? " " + stamp : ""}.ifc` : `Etablering${only ? ` urval ${only.size} objekt` : ""} ${projName || "4D-planering"} ${stamp}.ifc`).replace(/[\\/:*?"<>|]/g, "-");
+  let files = [...(r ? [new File([new TextEncoder().encode(r.text)], name, { type: "application/x-step" })] : []), ...extra];
+  if (opts.fmt === "ifczip") { files = await Promise.all(files.map(f => ifcOutFile(f, { fmt: opts.fmt }))); if (r) name = files[0].name; }   // valt i 3D-editorn
   if (nm.local && !only) files.forEach(f => { try { const url = URL.createObjectURL(f), a = document.createElement("a"); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); } catch (e) { /* ingen kopia på datorn */ } });
   const n = (r ? r.n : 0) + extra.length;
   setPlaceStatus(`Sparar ${n} objekt som IFC i Trimble Connect…`);
