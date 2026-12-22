@@ -106,11 +106,11 @@ async function l3vIfcExport(item, toTc = true) {
   const g = item.g, meta = { name: item.name, desc: `${item.name} – skapad i 3D-editorn ${new Date().toLocaleDateString("sv-SE")}`, type: item.title, tag: item.id, props: [["Typ", item.title], ...((item.info || []).map(([a, b]) => [a, b])), ["Rotation (grader)", Math.round(((g.rotation.z * 180 / Math.PI) % 360 + 360) % 360)], ["Skapad", new Date().toISOString().slice(0, 16).replace("T", " ")]] };
   { const O = (typeof l3 !== "undefined" && l3 && l3.O) || [0, 0, 0]; try { if (item.showRadius) meta.radius = l3vRadiusParts(item, O); } catch (e) { console.warn("radie till IFC:", e); } const rd = g.userData && g.userData.rad; if (meta.radius && rd) meta.props.push(["Radie (m)", Math.round(rd.R * 100) / 100], ["Radie och mått i modellen", "ja – egen del '" + item.name + " – radie och mått'"]); if (rd && rd.Rmax) meta.props.push(["Största radie (m)", Math.round(rd.Rmax * 100) / 100]); }
   const r = l3vIfcBuild(g, meta); if (!r) { l3Status("Fordonet har ingen geometri att exportera.", true); return null; }
-  const name = `${item.name.replace(/[^\wåäöÅÄÖ.-]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.ifc`, bytes = new TextEncoder().encode(r.text);
-  downloadBlob(new Blob([bytes], { type: "application/x-step" }), name);
-  let msg = `🧊 ${item.name} exporterad som IFC${r.radie ? " med radie och mått" : ""} (${r.tris.toLocaleString("sv-SE")} trianglar, ${(bytes.length / 1e6).toFixed(1).replace(".", ",")} MB).`;
+  const name0 = `${item.name.replace(/[^\wåäöÅÄÖ.-]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.ifc`, file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], name0, { type: "application/x-step" })), name = file.name;
+  downloadBlob(file, name);
+  let msg = `🧊 ${item.name} exporterad som IFC${r.radie ? " med radie och mått" : ""} (${r.tris.toLocaleString("sv-SE")} trianglar, ${(file.size / 1e6).toFixed(1).replace(".", ",")} MB).`;
   if (toTc && window.opener && !window.opener.closed && typeof askOpener === "function") {
-    try { const res = await askOpener("tcUpload", { folder: typeof DXF_TC_FOLDER !== "undefined" ? DXF_TC_FOLDER : "Lägesplan export", files: [new File([bytes], name, { type: "application/x-step" })] }, 5 * 60 * 1000); msg += ` Sparad i Trimble Connect (${res.folder || "Lägesplan export"}).`; }
+    try { const res = await askOpener("tcUpload", { folder: typeof DXF_TC_FOLDER !== "undefined" ? DXF_TC_FOLDER : "Lägesplan export", files: [file] }, 5 * 60 * 1000); msg += ` Sparad i Trimble Connect (${res.folder || "Lägesplan export"}).`; }
     catch (e) { msg += ` ⚠ Kunde inte spara i Trimble Connect: ${e.message}`; }
   } else if (toTc) msg += " Inte sparad i Trimble Connect – öppna lägesplanen via 🗺️ i 4D-planering för det.";
   l3Status(msg); if (typeof setSaveStatus === "function") setSaveStatus(msg);

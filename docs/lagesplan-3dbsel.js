@@ -413,11 +413,11 @@ async function l3bsExportIfc(opts = {}) {
         if (g.text) { sub.text = g.text; out.kMerged = true; } else out.kWhy = g.why;
       }
       // Säkerhetskopia (Victor 2026-12-03): filen laddas alltid ner till datorn först, så den finns kvar även om Trimble Connect inte svarar.
-      const bytes = l3bmStrBytes(sub.text);
-      try { downloadBlob(new File([bytes], name, { type: "application/x-step" }), name); } catch (e) { console.warn("Nedladdning", e); }
+      const file = await ifcOutFile(new File([l3bmStrBytes(sub.text)], name, { type: "application/x-step" })); name = file.name;
+      try { downloadBlob(file, name); } catch (e) { console.warn("Nedladdning", e); }
       busyProgress(key, `${lbl}: laddar upp`, f0 + fw * 0.75);
       let up = null, tcFailed = null;
-      try { up = await l3bmUpload(m, bytes, name); } catch (e) { tcFailed = String(e && e.message || e).split(".")[0]; }
+      try { up = await l3bmUpload(m, file); } catch (e) { tcFailed = String(e && e.message || e).split(".")[0]; }
       out.push({ name, folder: up && up.folder, found: sub.found.length, missing: sub.missing.length, tcFailed });
     }
     busyProgress(key, "", null);
@@ -463,11 +463,11 @@ async function l3ExportPlaceWithComments(ids, kText, name) {
   const g = ifcGraft(r.text, kText);
   if (!g.text) throw new Error(g.why || "okänd orsak");
   const stamp = typeof placeStamp === "function" ? placeStamp() : new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
-  const fn = `${String(name || "Etablering").replace(/\.ifc$/i, "").replace(/[\\/:*?"<>|]/g, "-")} ${stamp}.ifc`, file = new File([new TextEncoder().encode(g.text)], fn, { type: "application/x-step" });
-  try { downloadBlob(file, fn); } catch (e) { console.warn("Nedladdning", e); }
+  const fn = `${String(name || "Etablering").replace(/\.ifc(zip)?$/i, "").replace(/[\\/:*?"<>|]/g, "-")} ${stamp}.ifc`, file = await ifcOutFile(new File([new TextEncoder().encode(g.text)], fn, { type: "application/x-step" }));
+  try { downloadBlob(file, file.name); } catch (e) { console.warn("Nedladdning", e); }
   let tcFailed = null;
   if (!window.STANDALONE) { try { await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); } catch (e) { tcFailed = String(e && e.message || e).split(".")[0]; } }
-  return { name: fn, tcFailed };
+  return { name: file.name, tcFailed };
 }
 async function l3ExportSelected() {
   const nIfc = l3bs.sel.length, pids = [...l3.sel].filter(id => placements.some(p => p.id === id));
@@ -480,7 +480,7 @@ async function l3ExportSelected() {
   else if (nIfc) parts.push(`${nIfc} IFC-objekt ur modellen (en ny IFC-fil per modell, med dina flyttar och kopior)`);
   else parts.push(`${pids.length} etableringsobjekt (en ny IFC-fil)`);
   if (kl.length) parts.push(`${kl.length} ${kl.length === 1 ? "kommentar" : "kommentarer"} som skyltar i samma fil (${kl.map(x => x.nr).join(", ")})`);
-  if (!(await uiConfirm(`Exportera de markerade som IFC i Trimble Connect?\n\n• ${parts.join("\n• ")}\n\nDet blir nya filer med datum och klockslag i namnet – inget befintligt skrivs över.`, { ok: "Exportera" }))) { l3Status("Inget exporterades."); return; }
+  if (!(await uiConfirm(`Exportera de markerade som IFC i Trimble Connect?\n\n• ${parts.join("\n• ")}\n\nDet blir nya filer med datum och klockslag i namnet – inget befintligt skrivs över.`, { ok: "Exportera", extra: ifcFmtSeg() }))) { l3Status("Inget exporterades."); return; }
   const done = [], fail = [];
   let graft = null, pending = pids.slice(), kText = null, kLeft = kl.length > 0;
   if (kl.length) { try { if (typeof l3kImgReady === "function") await l3kImgReady(kl.map(x => x.c)); kText = l3kIfcBuild(kl).text; } catch (e) { fail.push("Kommentarerna kunde inte byggas: " + e.message); kLeft = false; } }
@@ -511,7 +511,7 @@ async function l3ExportSelected() {
       if (k) { done.push(k.name); if (k.tcFailed) fail.push(`${k.name}: Trimble Connect svarade inte (${k.tcFailed}) – filen ligger på datorn.`); kLeft = false; }
       else {
         try { await l3DownloadIfc({ name: nm, ids: pending }); } catch (e) { console.warn("Nedladdning", e); }   // alltid även till datorn
-        const r = await askOpener("placeSaveIfc", { ids: pending, fileName: nm, placementData: pending.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean) }, 0);
+        const r = await askOpener("placeSaveIfc", { ids: pending, fileName: nm, placementData: pending.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))).filter(Boolean), ...ifcFmtMsg() }, 0);
         if (r && r.n) (r.files || [r.name]).filter(Boolean).forEach(x => done.push(x)); else fail.push("Etableringsobjekten: ingenting att spara" + (r && r.why ? ` (${r.why})` : " (saknar form)") + ".");
       }
     } catch (e) { fail.push("Etableringsobjekten: " + e.message); }
