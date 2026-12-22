@@ -404,7 +404,7 @@ function l3dayIfcBuild(list) {
     [[1, 1], [-1, -1]].forEach(([sr, sn]) => { const meshes = []; let y = H / 2 - L3DAY_IFC.pad * 0.7;
       lines.forEach(({ t, h, c }) => { const msh = ifcTextSolid(doc, t, { h, t: L3DAY_IFC.tT, rx: 1, ry: 0, start: -W / 2 + L3DAY_IFC.pad, across: y - h / 2, style: c ? st : doc.textStyle }); if (msh) meshes.push(msh); y -= h * 1.4; });
       if (!meshes.length) return; const p = [center[0] + sn * n[0] * L3DAY_IFC.T / 2, center[1] + sn * n[1] * L3DAY_IFC.T / 2, center[2]];
-      elems.push(doc.proxy(`${nm.slice(0, 100)} – text`, "Text", "4D-dagsplantext", axes(p, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), it.id)); });
+      elems.push(doc.proxy(`${nm.slice(0, 100)} – text`, "Text", "4D-dagsplantext", axes(p, sr * r[0], sr * r[1], sn * n[0], sn * n[1]), doc.shape(meshes.join(","), "Tessellation"), it.id, `${it.id}|${sr > 0 ? "fram" : "bak"}`)); });
   });
   const fileName = `Dagsplan ${day} ${plan ? plan.name : ""}.ifc`.replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim();
   const fn = typeof tcUniqueName === "function" ? tcUniqueName(fileName) : fileName;

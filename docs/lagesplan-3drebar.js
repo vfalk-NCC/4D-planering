@@ -189,7 +189,12 @@ const l3rbVolume = o => o.L * o.B * o.H;
 function l3rbSchablon(type) { const E = (l3Prefs().rbExp || []).filter(e => e.type === type); const own = l3Prefs().rbSch || {}; if (E.length) return { v: E.reduce((a, e) => a + e.kgm3, 0) / E.length, src: `medel av ${E.length} uttag` }; return { v: Number(own[type]) || L3RB_SCH0[type], src: own[type] ? "egen schablon" : "exempelvärde" }; }
 /* ---- Lokal → världskoordinater ------------------------------------------------------------------------------------------------- */
 function l3rbWorld(o, u, v, w) { const c = Math.cos(o.yaw), s = Math.sin(o.yaw), du = u - o.L / 2, dv = v - o.B / 2; return [o.cx + du * c - dv * s, o.cy + du * s + dv * c, o.z0 + w]; }
-function l3rbSetBars(set) { if (set.kind === "manual") return (set.groups && set.groups.length && typeof l3rbExpandGroup === "function") ? [...(set.bars || []), ...set.groups.flatMap(l3rbExpandGroup)] : (set.bars || []); return set._bars || (set._bars = l3rbGenerate(set.type, set.obb, set.params, set.holes)); }
+/* Fast nummer per stav (b.k) i ett manuellt set, för fast GUID i IFC: en borttagen stavs nummer återanvänds inte och kopior får egna. set.bk = nästa lediga nummer. */
+function l3rbBarKeys(set) {
+  const used = new Set(); let nx = (set.bars || []).reduce((m, b) => Math.max(m, b.k == null ? 0 : b.k + 1), set.bk || 0);
+  (set.bars || []).forEach(b => { if (b.k == null || used.has(b.k)) b.k = nx++; used.add(b.k); }); set.bk = nx;
+}
+function l3rbSetBars(set) { if (set.kind === "manual") l3rbBarKeys(set); if (set.kind === "manual") return (set.groups && set.groups.length && typeof l3rbExpandGroup === "function") ? [...(set.bars || []), ...set.groups.flatMap(l3rbExpandGroup)] : (set.bars || []); return set._bars || (set._bars = l3rbGenerate(set.type, set.obb, set.params, set.holes)); }
 function l3rbSetWorld(set) { const o = set.obb; return l3rbSetBars(set).map(b => ({ ...b, w: b.pts.map(p => set.kind === "manual" && b.abs ? p : l3rbWorld(o, p[0], p[1], p[2])) })); }
 
 /* ---- 3D: stavar som rör (eller linjer vid mycket stora mängder) ---------------------------------------------------------------- */
