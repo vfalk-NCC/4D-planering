@@ -51,7 +51,7 @@ function l3n4Rita(h) {
     <div class="v3-n4-sok"><input type="search" class="v3-pp-q" id="v3N4Q" placeholder="Sök aktivitet, område …" value="${E(P.q || "")}" /><button type="button" id="v3N4F" class="${l3n4.filt ? "on" : ""} ${nF ? "satt" : ""}" aria-expanded="${l3n4.filt}" title="Filter">${uiIcon("filter")}${nF ? `<em>${nF}</em>` : ""}</button></div>
     <div class="v3-n4-snabb">${snabb.map(([k, t, on]) => `<button type="button" data-n4s="${k}" class="${on ? "on" : ""}" aria-pressed="${!!on}">${t}</button>`).join("")}</div>
     ${l3n4.filt ? l3n4Filter(P, alla) : ""}
-    <div class="v3-n4-grp"><span>Gruppera</span><select id="v3N4Gr" title="Rubrikerna i listan. Område kommer från tidplanen: kodbiblioteket du valde vid importen (t.ex. WBS), annars sammanfattningsraden.">${[["area", "WBS / område i tidplanen"], ["contractor", "Entreprenör"], ["activity", "Aktivitet"], ["-", "Ingen, en enda lista"]].map(([v, t]) => `<option value="${v}" ${(P.groupBy === undefined ? "area" : P.groupBy || "-") === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+    <div class="v3-n4-grp"><span>Gruppera</span><select id="v3N4Gr" title="Rubrikerna i listan. Område kommer från tidplanen: kodbiblioteket du valde vid importen (t.ex. WBS), annars sammanfattningsraden.">${[["area", "WBS / område"], ["contractor", "Entreprenör"], ["activity", "Aktivitet"], ["-", "Ingen, en enda lista"]].map(([v, t]) => `<option value="${v}" ${(P.groupBy === undefined ? "area" : P.groupBy || "-") === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="v3-n4-l">${l3n4Lista(acts, P, day) || `<div class="v3-n4-tomt"><b>Inget matchar</b><p>Ändra sökningen eller rensa filtret.</p></div>`}</div>
     <div class="v3-n4-fot">${nF || P.q ? `<span>${acts.length} av ${alla.length}</span><button type="button" id="v3N4Rensa">Rensa</button>` : `<span>${acts.length} aktiviteter</span>`}<button type="button" class="v3-primary" id="v3N4Visa" ${acts.some(a => a.coupled) ? "" : "disabled"} title="Markera aktiviteternas objekt i modellen och zooma dit">Visa i modellen</button></div></div>`;
   if (org) l3opBind(h);
@@ -123,3 +123,6 @@ function l3n4DockStil(d, w) {
   };
   if (document.readyState === "complete") start(); else window.addEventListener("load", start);
 })();
+
+/* Gantten: pilen vid ett område visar om det är ihopfällt. */
+window.addEventListener("load", () => l3nlOm("l3plDockRender", (f, a) => { const r = f(...a); if (l3ny.on) document.querySelectorAll("#v3PlanDock .v3-ga-fold").forEach(b => b.classList.toggle("ny-stangd", b.textContent.trim() !== "▾")); return r; }));
