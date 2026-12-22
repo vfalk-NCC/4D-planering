@@ -203,6 +203,7 @@ async function open3d() {
   l3Resize(); l3Render();
 }
 function close3d() {
+  if (typeof l3rkStoppa === "function") l3rkStoppa();   // så att läget den hann till sparas
   if (typeof l3spClose === "function" && typeof l3sp !== "undefined" && l3sp.open) l3spToggle(false);
   if (typeof l3w !== "undefined" && l3w.on) l3wExit(true);
   document.body.classList.remove("v3-open");
@@ -1757,6 +1758,7 @@ function l3VisRecord(label, fn) {
   }
 }
 function l3Undo() {
+  if (typeof l3rkStoppa === "function") l3rkStoppa();   // en pågående körning av rörliga delar läggs i listan först, så att det är den som ångras
   const v = l3VHist.u[l3VHist.u.length - 1];
   if (v && v.pl >= l3PlU()) {
     l3VHist.u.pop(); v.undo(); v.pr = l3PlR(); l3VHist.r.push(v);
@@ -1768,6 +1770,7 @@ function l3Undo() {
   l3Status("Ångrat.");
 }
 function l3Redo() {
+  if (typeof l3rkStoppa === "function") l3rkStoppa();
   const v = l3VHist.r[l3VHist.r.length - 1];
   if (v && v.pr >= l3PlR()) {
     l3VHist.r.pop(); v.redo(); v.pl = l3PlU(); l3VHist.u.push(v);
