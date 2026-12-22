@@ -37,10 +37,13 @@ function l3nyTecken(rot) {
 /* Snabbknapparna i egenskapspanelen: alltid en ikon, även där originalet har ett tecken. */
 const L3NY_AKT = { v3BsFormFit: "layers", v3BsForm: "box", v3BsEdit: "pencil" };
 function l3nyAkt(b) { if (b.querySelector(":scope > svg")) return; const k = b.querySelector(":scope > .ny-ik > svg"), ik = L3NY_AKT[b.id] && l3nyIkon(L3NY_AKT[b.id]); const t = document.createElement("span"); t.innerHTML = k ? k.outerHTML : ik || l3nyIkon("tool") || ""; const s = t.firstElementChild; if (!s) return; const txt = b.textContent.trim(); if (!b.title && txt) b.title = txt; s.classList.add("ny-akt"); b.prepend(s); b.querySelectorAll(":scope > .ny-ik").forEach(e => e.remove()); [...b.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) { const e = document.createElement("span"); e.textContent = n.nodeValue; n.replaceWith(e); } }); }
+/* Några texter i originalet är versaler eller kolliderar med ikonspråket. */
+const L3NY_ORD = [["Ritningar (RITNINGAR)", "Ritningar"], ["med ⚓-knappen", "med Bergförankring från PDF"], ["en fri bubbla med ➕", "en egen bubbla"], ["EXPERIMENTELL", "Experimentell"]];
+function l3nyOrd(r) { const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const n = w.currentNode; for (const [a, b] of L3NY_ORD) if (n.nodeValue.includes(a)) n.nodeValue = n.nodeValue.replace(a, b); } }
 let l3nyOb = null;
 function l3nyVakt(pa) {
   document.body.classList.toggle("ny-ui", pa); if (!pa) { if (l3nyOb) l3nyOb.disconnect(); l3nyOb = null; document.querySelectorAll("[data-nyst]").forEach(e => { if (l3nyOrig.has(e) && e.getAttribute("style") === e.dataset.nyst) e.setAttribute("style", l3nyOrig.get(e)); l3nyOrig.delete(e); delete e.dataset.nyst; }); return; } if (l3nyOb) return;
-  const ta = r => { if (r.nodeType !== 1 || r.closest("svg, canvas, #v3Labels, #v3Bubbles")) return; l3nyRad(r); r.querySelectorAll("[style]").forEach(l3nyRad); r.querySelectorAll(".v3-mn-it").forEach(b => { const e = b.querySelector(".v3-mn-tx em"); if (e && e.textContent && !b.title) b.title = e.textContent; }); l3nyTecken(r); r.querySelectorAll(".v3-acts .v3-act").forEach(l3nyAkt); }; ta(document.body);
+  const ta = r => { if (r.nodeType !== 1 || r.closest("svg, canvas, #v3Labels, #v3Bubbles")) return; l3nyRad(r); r.querySelectorAll("[style]").forEach(l3nyRad); r.querySelectorAll(".v3-mn-it").forEach(b => { const e = b.querySelector(".v3-mn-tx em"); if (e && e.textContent && !b.title) b.title = e.textContent; }); l3nyOrd(r); l3nyTecken(r); r.querySelectorAll(".v3-acts .v3-act").forEach(l3nyAkt); }; ta(document.body);
   l3nyOb = new MutationObserver(M => { M.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) ta(n); else if (n.nodeType === 3 && L3NY_TRE.test(n.nodeValue) && n.parentElement) l3nyTecken(n.parentElement); })); }); l3nyOb.observe(document.body, { childList: true, subtree: true });
 }
 function l3nyCss(t) {
