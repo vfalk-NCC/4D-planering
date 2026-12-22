@@ -99,7 +99,7 @@ const L3_SP_DEF = { tab: "lin", dx: 0, dy: 0, dz: 0, n: 1, x0: "", y0: "", z0: "
 let l3Sp = null; // { mode, v }
 /* I DXF-redigeringen (lagesplan-3ddxf.js) gäller Kopiera/Flytta special de markerade linjerna och texterna i stället för etableringsobjekt. */
 const l3SpDxf = () => typeof l3d !== "undefined" && !!l3d.rec;
-const l3SpSelN = () => (l3SpDxf() ? l3d.sel.size : l3.sel.size);
+function l3SpSelN() { return l3SpDxf() ? l3d.sel.size : l3.sel.size; }
 function l3SelCenter() {
   if (l3SpDxf() && typeof l3dSpCenter === "function") return l3dSpCenter();
   const list = l3SelList();

@@ -214,7 +214,7 @@ function l3rdSection() {
   if (!L.length) body += `<div class="v3-pal-hint">Inga ritningar än. Läs in en PDF eller bild med ＋ – den hamnar här och delas i projektet (inte i 2D-lägesplanen).</div>`;
   body += `<button type="button" class="v3-wide" data-rd-add="1" title="PDF (vektor) eller PNG/JPG – läggs ovanpå eller i modellerna och passas in med två punkter">＋ Läs in ritning…</button>`;
   const shut = (l3Prefs().layClosed || []).includes("ritn");
-  return `<section class="v3-lsec ${shut ? "shut" : ""}" data-lsec="ritn"><div class="v3-lg v3-lsec-h"><button type="button" class="v3-lsec-t" data-rd-fold="1" aria-expanded="${!shut}"><i>›</i>RITNINGAR <em class="v3-lsec-n">${L.length}</em></button><span class="v3-ldd"><button type="button" class="v3-ldd-b" data-rd-add="1" title="Läs in ritning (PDF eller bild)">＋</button></span></div>${shut ? "" : `<div class="v3-lsec-b">${body}</div>`}</section>`;
+  return `<section class="v3-lsec ${shut ? "shut" : ""}" data-lsec="ritn"><div class="v3-lg v3-lsec-h"><button type="button" class="v3-lsec-t" data-rd-fold="1" aria-expanded="${!shut}"><i>›</i>Ritningar <em class="v3-lsec-n">${L.length}</em></button><span class="v3-ldd"><button type="button" class="v3-ldd-b" data-rd-add="1" title="Läs in ritning (PDF eller bild)">＋</button></span></div>${shut ? "" : `<div class="v3-lsec-b">${body}</div>`}</section>`;
 }
 function l3rdInject() {
   const host = document.getElementById("v3PalLayers"); if (!host || host.classList.contains("hidden")) return; host.querySelectorAll('[data-lsec="ritn"]').forEach(x => x.remove());

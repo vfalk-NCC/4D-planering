@@ -1,0 +1,605 @@
+/* Nytt utseende: skalet. Allt ligger under .v3-ny och påverkar inte det gamla utseendet. */
+@font-face { font-family: "Open Sans"; src: url(vendor-cdn/open-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
+#view3d.v3-nordic.v3-ny { --n-acc: #7a3fc4; --n-acc2: #7a3fc4; --n-ink: #25222c; --n-mute: #6d6878; --n-line: #dcd9e2; --n-edge: #dcd9e2; --n-glass: #fff; --n-sh: none; --n-glow: none; --ny-val: #ece3f8; --ny-yta: #f6f5f8;
+  background: #fff !important; color: var(--n-ink); font-family: "Open Sans", system-ui, sans-serif !important; font-size: 12.5px; }
+#view3d.v3-ny :is(button, input, select, textarea) { font-family: inherit !important; }
+#view3d.v3-ny :focus-visible { outline: 2px solid #7a3fc4; outline-offset: -2px; }
+/* Verktygsraden */
+#view3d.v3-nordic.v3-ny .v3-bar { margin: 0 !important; padding: 0 6px !important; height: 42px; min-height: 42px; gap: 2px !important; border: 0 !important; border-bottom: 1px solid var(--n-line) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-bar > .v3-seg { background: none !important; border: 0 !important; padding: 0 !important; gap: 2px !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-bar > :is(button, .v3-seg, .v3-dd) button:is([data-v3tool], .v3-ghost, .v3-mn-btn, .v3-primary, .v3-multi, #v3Undo, #v3Redo), #view3d.v3-nordic.v3-ny .v3-bar > button { height: 32px !important; min-width: 32px !important; padding: 0 6px !important; border: 0 !important; border-radius: 4px !important; background: none !important; color: #3c3846 !important; box-shadow: none !important; gap: 1px !important; }
+#view3d.v3-nordic.v3-ny .v3-bar :is(.v3-ghost, [data-v3tool], .v3-multi, .v3-primary) > :is(span, kbd) { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-bar .v3-mn-car svg { width: 10px !important; height: 10px !important; opacity: .55; }
+#view3d.v3-nordic.v3-ny .v3-bar > :is(button, .v3-seg, .v3-dd) button:is([data-v3tool], .v3-ghost, .v3-mn-btn, .v3-primary, #v3Undo, #v3Redo):hover:not(:disabled), #view3d.v3-nordic.v3-ny .v3-bar > button:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-bar > :is(button, .v3-seg, .v3-dd) button:is([data-v3tool], .v3-ghost, .v3-mn-btn, .v3-multi, #v3Undo):is(.on, [aria-expanded="true"], [aria-pressed="true"]) { background: var(--ny-val) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny .v3-bar button:disabled { opacity: .35; }
+#view3d.v3-nordic.v3-ny .v3-mn-sep { height: 20px !important; margin: 0 4px !important; background: var(--n-line) !important; }
+/* Huvudytan: paneler kant i kant */
+#view3d.v3-nordic.v3-ny .v3-main { gap: 0 !important; padding: 0 !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-canvas, .v3-canvas canvas) { border-radius: 0 !important; box-shadow: none !important; border: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pal { margin: 0 !important; border: 0 !important; border-right: 1px solid var(--n-line) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; padding: 0 8px 8px !important; gap: 6px !important; }
+#view3d.v3-nordic.v3-ny .v3-dock { margin: 0 !important; border: 0 !important; border-left: 1px solid var(--n-line) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body { padding: 0 !important; background: #fff !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-docked { border: 0 !important; border-bottom: 1px solid var(--n-line) !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; }
+/* Flikarna: en rad ikoner */
+#view3d.v3-nordic.v3-ny .v3-pal-head { order: -2; margin: 0 -8px !important; padding: 0 4px !important; border-bottom: 1px solid var(--n-line); height: 36px; align-items: center; flex: none; }
+#view3d.v3-nordic.v3-ny .v3-paltabs { flex: 1; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-paltabs button { height: 36px !important; padding: 0 !important; border-radius: 0 !important; background: none !important; color: #5b5666 !important; box-shadow: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; }
+#view3d.v3-nordic.v3-ny .v3-paltabs button svg { display: block !important; width: 18px !important; height: 18px !important; }
+#view3d.v3-nordic.v3-ny .v3-paltabs button .v3-mu-tl { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-paltabs button.on { color: #7a3fc4 !important; border-bottom-color: #7a3fc4 !important; }
+#view3d.v3-nordic.v3-ny #v3PalClose { width: 24px; height: 28px; border: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pal-title { padding: 2px 0 0 !important; font-size: 13px !important; font-weight: 650 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny .v3-pal > .cl-all { order: -1; position: absolute; right: 8px; top: 41px; z-index: 2; width: auto; margin: 0 !important; border: 0 !important; background: #fff !important; color: var(--n-mute) !important; box-shadow: none !important; font-size: 11.5px; }
+/* Trädet: täta rader, versaler bort */
+#view3d.v3-nordic.v3-ny .v3-lsec { border: 0 !important; background: none !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; border-radius: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec-h { min-height: 28px !important; height: 28px; margin: 0 -8px !important; padding: 0 8px !important; border: 0 !important; border-top: 1px solid #ebe9ef !important; border-radius: 0 !important; background: var(--ny-yta) !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec-h::before { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec-t { text-transform: none !important; letter-spacing: 0 !important; font-size: 12.5px !important; font-weight: 620 !important; color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec-h .v3-ic { width: 22px !important; height: 22px !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+/* Menyer */
+#view3d.v3-nordic.v3-ny :is(.v3-pop, .v3-ctx) { border: 1px solid var(--n-line) !important; border-radius: 6px !important; background: #fff !important; box-shadow: 0 4px 16px rgba(30,22,50,.16) !important; padding: 4px !important; }
+#view3d.v3-nordic.v3-ny .v3-pop:not(.hidden) { animation: none !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-mn-pop, .v3-ctx, .v3-pop) > button { min-height: 28px; padding-top: 4px !important; padding-bottom: 4px !important; border-radius: 4px !important; font-weight: 450 !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pop, .v3-ctx) button b { font-weight: 550 !important; }
+/* Statusraden: en rad, tidslinjen ovanför vid behov */
+#view3d.v3-nordic.v3-ny .v3-foot { margin: 0 !important; padding: 0 6px !important; min-height: 30px; gap: 0 2px !important; border: 0 !important; border-top: 1px solid var(--n-line) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; font-size: 12px; }
+#view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-status-more, .v3-ft-t, .v3-snapbtn) { height: 26px !important; min-height: 0 !important; min-width: 26px; padding: 0 6px !important; border: 0 !important; border-radius: 4px !important; background: none !important; box-shadow: none !important; color: #4a4655 !important; font-weight: 500 !important; }
+#view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-ft-t, .v3-snapbtn):hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-ft-t).on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny .v3-foot #v3NyTid { order: -10; }
+#view3d.v3-nordic.v3-ny .v3-foot .v3-status { color: var(--n-mute) !important; font-size: 12px !important; padding: 0 8px; }
+#view3d.v3-nordic.v3-ny .v3-mu-ov > div > div { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-foot select { height: 24px !important; border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 2px !important; }
+#view3d.v3-nordic.v3-ny:not(.ny-tid) .v3-foot :is(.v3-date, .v3-dsl) { display: none !important; }
+#view3d:not(.v3-ny) #v3NyTid { display: none; }
+#view3d.v3-nordic.v3-ny .v3-snapbtn em { background: none !important; color: #7a3fc4 !important; }
+/* Flytande knappar i vyn */
+#view3d.v3-nordic.v3-ny .v3-qv-b { width: 32px !important; height: 32px !important; border-radius: 4px !important; border: 1px solid var(--n-line) !important; box-shadow: none !important; background: #fff !important; }
+#view3d.v3-nordic.v3-ny .v3-qv { gap: 4px !important; right: 8px; }
+#view3d.v3-nordic.v3-ny .v3-ctxbar { border: 1px solid var(--n-line) !important; border-radius: 6px !important; background: #fff !important; }
+/* Statusraden: verktygen är ikoner, namnet står i tipset */
+#view3d.v3-nordic.v3-ny .v3-foot > :is(.v3-bridge, .v3-status-more):has(> svg), #view3d.v3-nordic.v3-ny .v3-foot .v3-ft-t:has(> svg) { font-size: 0 !important; gap: 0 !important; justify-content: center; display: inline-flex; align-items: center; }
+#view3d.v3-nordic.v3-ny .v3-foot > .v3-bridge > span { display: none; }
+#view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-ft-t) > svg { width: 16px !important; height: 16px !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-foot .v3-ft-tg { border: 0 !important; background: none !important; padding: 0 !important; gap: 2px !important; margin: 0 !important; }
+/* Lugn text: inga versaler med spärr */
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock, .v3-pop, .v3-ctx) * { text-transform: none !important; letter-spacing: 0 !important; }
+/* Modellnamnet får hela raden, knapparna kommer när man pekar på den */
+@media (hover: hover) { #view3d.v3-nordic.v3-ny .v3-lr:not(:hover):not(:focus-within) :is(.v3-lr-zoom, .v3-lr-more, .v3-lr-del, .v3-lr-save-i, .v3-ic) { display: none !important; } }
+#view3d.v3-nordic.v3-ny .v3-bar { z-index: 60; }
+@media (min-width: 761px) {
+  #view3d.v3-nordic.v3-ny .v3-foot { flex-wrap: nowrap !important; }
+  #view3d.v3-nordic.v3-ny:not(.ny-tid) .v3-foot .v3-mn-br { display: none !important; }
+  #view3d.v3-nordic.v3-ny.ny-tid .v3-foot { flex-wrap: wrap !important; padding-top: 2px !important; padding-bottom: 2px !important; }
+  #view3d.v3-nordic.v3-ny.ny-tid .v3-foot .v3-status { flex: 1 1 200px; }
+}
+@media (max-width: 760px) {
+  #view3d.v3-nordic.v3-ny .v3-foot { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; min-height: 44px; }
+  #view3d.v3-nordic.v3-ny .v3-foot > * { flex: none !important; }
+  #view3d.v3-nordic.v3-ny .v3-foot > .v3-mn-br { display: none !important; }
+  #view3d.v3-nordic.v3-ny .v3-foot > .v3-dsl { width: 260px !important; }
+  #view3d.v3-nordic.v3-ny .v3-bar { height: 48px; min-height: 48px; overflow: visible; }
+  #view3d.v3-nordic.v3-ny .v3-bar > :is(button, .v3-seg, .v3-dd) button:is([data-v3tool], .v3-ghost, .v3-mn-btn, .v3-primary, .v3-multi, #v3Undo, #v3Redo), #view3d.v3-nordic.v3-ny .v3-bar > button { height: 40px !important; min-width: 40px !important; }
+  #view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-status-more, .v3-ft-t, .v3-snapbtn) { height: 38px !important; min-width: 38px; }
+  #view3d.v3-nordic.v3-ny .v3-paltabs button, #view3d.v3-nordic.v3-ny .v3-pal-head { height: 44px !important; }
+  #view3d.v3-nordic.v3-ny .v3-pal > .cl-all { top: 49px; }
+  #view3d.v3-nordic.v3-ny .v3-qv-b { width: 40px !important; height: 40px !important; }
+}
+
+/* ---- Panelerna efter förlagan (den nya editorn): 12 px text, 24 px rader, grå rubrikband, två spalter ---- */
+#view3d.v3-nordic.v3-ny { --n-ink: #1c2126; --n-mute: #5a646d; --n-line: #d9dcdf; --ny-yta: #f3f4f5; --mn-ink: #1c2126; --mn-line: #d9dcdf; font-size: 12px; }
+#view3d.v3-nordic.v3-ny .v3-mn-sep { align-self: center !important; }
+#view3d.v3-nordic.v3-ny .v3-bar button svg { stroke-width: 1.7; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) { color: var(--n-ink) !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(b, .v3-lsec-t, summary, summary span) { font-weight: 600 !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) em { font-style: normal !important; font-weight: 400 !important; font-size: 11.5px !important; color: var(--n-mute) !important; background: none !important; border: 0 !important; padding: 0 !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(.v3-pal-hint, .v3-sub) { font-size: 12px !important; line-height: 1.4 !important; color: var(--n-mute) !important; padding: 4px 0 !important; background: none !important; border: 0 !important; text-align: start !important; }
+#view3d.v3-nordic.v3-ny .v3-pal-hint > :is(.v3-emp, .v3-emp-ic, svg):first-child { display: none !important; }
+/* Fält */
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(input[type="search"], input[type="text"], input[type="number"], input[type="date"], input:not([type]), select, .v3-pp-q) { height: 26px !important; min-height: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background-color: #fff !important; box-shadow: none !important; font-size: 12px !important; font-weight: 400 !important; color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(input[type="search"], .v3-pp-q, #v3PalSearch) { background-color: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) input::placeholder { color: var(--n-mute); opacity: 1; }
+/* Vanliga knappar */
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(.v3-wide, .v3-gnew, #v3GfNew, #v3TcLogin, .v3-lyf-add, .v3-fc-b, .v3-ga-fbtns button, .v3-fc-r3 button, .v3-lv-recent button) { min-height: 0 !important; height: 26px !important; padding: 0 9px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; color: var(--n-ink) !important; font-size: 12px !important; font-weight: 400 !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(.v3-wide, .v3-gnew, #v3GfNew, #v3TcLogin, .v3-lyf-add, .v3-ga-fbtns button, .v3-fc-r3 button):hover:not(:disabled) { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lyf-add { border-color: transparent !important; color: var(--n-mute) !important; padding: 0 4px !important; }
+#view3d.v3-nordic.v3-ny .v3-pal > .cl-all { font-size: 0 !important; width: 26px !important; height: 26px !important; padding: 0 !important; justify-content: center; top: 38px; border-radius: 3px !important; }
+#view3d.v3-nordic.v3-ny .v3-pal > .cl-all svg { width: 15px; height: 15px; }
+#view3d.v3-nordic.v3-ny .v3-pal-title { line-height: 26px; padding: 0 !important; font-weight: 600 !important; }
+/* Rubrikband och rader */
+#view3d.v3-nordic.v3-ny .v3-lsec-h { height: 26px !important; min-height: 26px !important; border-top: 1px solid var(--n-line) !important; border-bottom: 1px solid var(--n-line) !important; margin-bottom: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec + .v3-lsec > .v3-lsec-h { margin-top: -1px !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec-t { font-size: 12px !important; background: none !important; padding: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-lsec-b { padding: 4px 0 8px !important; margin: 0 !important; border: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-lsub, #view3d.v3-nordic.v3-ny .v3-lsub-b { padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lsub-h { height: 24px !important; min-height: 24px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lsub-t { font-size: 12px !important; font-weight: 600 !important; padding: 0 2px !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lr { min-height: 24px !important; height: 24px; padding: 0 2px !important; margin: 0 !important; border: 0 !important; border-radius: 3px !important; background: none; font-size: 12px !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lr:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-lr :is(.v3-eye, .v3-ic) { width: 22px !important; height: 22px !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lr-n { font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lay-sw, #view3d.v3-nordic.v3-ny .v3-pal .v3-lay-sw :is(input, i) { width: 26px !important; height: 14px !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lay-sw i::after, #view3d.v3-nordic.v3-ny .v3-pal .v3-lay-sw i::before { width: 10px !important; height: 10px !important; top: 2px !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lay-sw input:checked + i::after { transform: translateX(12px) !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-ps, .v3-panel, .v3-card, .v3-org-sec, .v3-afold, .v3-geo details, .v3-props details) { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-panel { margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-panel .v3-panel-h { margin: 0 -8px !important; }
+#view3d.v3-nordic.v3-ny .v3-panel-b { padding: 6px 0 10px !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-ps, .v3-geo details, .v3-props details) > summary { height: 26px !important; min-height: 26px !important; margin: -1px -8px 0 !important; padding: 0 10px !important; border: 0 !important; border-block: 1px solid var(--n-line) !important; border-radius: 0 !important; background: var(--ny-yta) !important; font-size: 12px !important; color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny .v3-pp-k { height: 24px !important; min-height: 0 !important; padding: 0 4px !important; border: 0 !important; border-radius: 3px !important; font-size: 12px !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pp-k:hover { background: var(--ny-yta) !important; }
+/* Biblioteket */
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-top { height: 28px; gap: 4px !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-seg { height: 26px !important; flex: 1; min-width: 0; padding: 0 !important; gap: 2px !important; background: none !important; border: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-seg button { flex: 1; height: 26px !important; padding: 0 6px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; box-shadow: none !important; color: var(--n-ink) !important; font-weight: 400 !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-seg button.on { border-color: #7a3fc4 !important; color: #7a3fc4 !important; font-weight: 600 !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-seg .v3-lv-c { background: none !important; padding: 0 !important; color: var(--n-mute) !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-gear { width: 26px !important; height: 26px !important; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-h { font-size: 12px !important; font-weight: 600 !important; color: var(--n-ink) !important; padding: 6px 0 2px !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-sec { height: 26px !important; min-height: 0 !important; padding: 0 4px !important; border: 0 !important; border-radius: 3px !important; background: none !important; font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-sec span { font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-sec:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-grid { gap: 4px !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child { height: 56px !important; padding: 4px 2px !important; font-size: 10.5px !important; line-height: 1.2 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis; border-color: var(--n-line) !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-mu-chips { gap: 4px !important; }
+#view3d.v3-nordic.v3-ny .v3-mu-chips button { height: 24px !important; padding: 0 7px !important; border-radius: 3px !important; font-weight: 400 !important; font-size: 12px !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-mu-chips button.on { border: 1px solid #7a3fc4 !important; background: #fff !important; color: #7a3fc4 !important; font-weight: 600 !important; }
+/* Höger: egenskaper */
+#view3d.v3-nordic.v3-ny .v3-dock .v3-docked { padding: 0 8px 8px !important; gap: 0 !important; background: #fff !important; }
+#view3d.v3-nordic.v3-ny .v3-side-h { height: 34px !important; min-height: 34px !important; margin: 0 !important; padding: 0 0 0 2px !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-side-h::before { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-side-h b { font-size: 13px !important; }
+#view3d.v3-nordic.v3-ny .v3-side-h button { box-shadow: none !important; background: none !important; border: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-side > .v3-sub { padding: 0 2px 6px !important; margin: -4px 0 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts { display: flex !important; flex-wrap: wrap; gap: 0 !important; margin: 0 -8px 6px !important; padding: 2px 5px !important; border-block: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:has(> svg) { width: 28px !important; min-width: 28px !important; height: 28px !important; padding: 0 !important; justify-content: center !important; border: 0 !important; border-radius: 3px !important; background: none !important; box-shadow: none !important; font-size: 0 !important; color: #3c4248 !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:has(> svg) > span { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act svg { width: 17px !important; height: 17px !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny .v3-dock table { width: 100% !important; border: 0 !important; border-collapse: collapse !important; }
+#view3d.v3-nordic.v3-ny .v3-dock tr { border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock :is(td, th) { border: 0 !important; padding: 3px 2px !important; font-size: 12px !important; background: none !important; vertical-align: top; }
+#view3d.v3-nordic.v3-ny .v3-dock :is(td:first-child, th) { color: var(--n-mute) !important; font-weight: 400 !important; width: 44%; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-gadd { border-style: solid !important; color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-glbl { font-size: 12px !important; color: var(--n-mute) !important; font-weight: 400 !important; }
+/* Statusraden som i förlagan */
+#view3d.v3-nordic.v3-ny .v3-foot { background: var(--ny-yta) !important; min-height: 28px; }
+#view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-ft-t, .v3-snapbtn, .v3-status-more):hover { background: #e6e8ea !important; }
+#view3d.v3-nordic.v3-ny .v3-foot :is(.v3-chk, .v3-snapbtn, select, .v3-ft-t, .v3-save, .v3-coord) { font-size: 12px !important; font-weight: 400 !important; color: var(--n-mute) !important; }
+#view3d.v3-nordic.v3-ny .v3-foot .v3-ft-t:has(> svg) { font-size: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-foot .v3-dsl button { width: 24px !important; height: 24px !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-foot input[type="date"] { height: 24px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; box-shadow: none !important; }
+@media (max-width: 760px) {
+  #view3d.v3-nordic.v3-ny :is(.v3-lr, .v3-lsub-h, .v3-pp-k, .v3-lv-sec, .v3-lsec-h) { height: 38px !important; min-height: 38px !important; }
+  #view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(.v3-wide, .v3-gnew, #v3GfNew, #v3TcLogin, .v3-ga-fbtns button, .v3-fc-r3 button, .v3-lv-seg button, .v3-mu-chips button) { height: 38px !important; }
+  #view3d.v3-nordic.v3-ny .v3-lv-seg, #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-top { height: 40px !important; }
+  #view3d.v3-nordic.v3-ny .v3-lr :is(.v3-eye, .v3-ic) { width: 34px !important; height: 34px !important; }
+  #view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-dock) :is(input:not([type="checkbox"]):not([type="range"]):not([type="color"]), select) { height: 38px !important; font-size: 16px !important; }
+  #view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:has(> svg) { width: 40px !important; height: 40px !important; }
+}
+
+/* ---- Toppraden med sökfält och verktygslisten över modellen ---- */
+#view3d.v3-nordic.v3-ny #v3NyTitel { font-size: 13px; font-weight: 600; padding: 0 8px 0 2px; white-space: nowrap; }
+@media (min-width: 901px) {
+  #view3d.v3-nordic.v3-ny .v3-bar { height: 40px; min-height: 40px; position: relative; overflow: visible !important; }
+  #view3d.v3-nordic.v3-ny .v3-bar > :is(#v3MnSep1, #v3MnSep2) { display: none !important; }
+  #view3d.v3-nordic.v3-ny .v3-bar #v3LaunchBtn { position: absolute !important; left: 50%; top: 7px; transform: translateX(-50%) !important; width: min(380px, 34vw) !important; height: 26px !important; justify-content: flex-start !important; gap: 8px !important; padding: 0 8px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: var(--ny-yta) !important; color: var(--n-mute) !important; }
+  #view3d.v3-nordic.v3-ny .v3-bar #v3LaunchBtn > :is(span, kbd) { display: inline !important; font-size: 12px !important; font-weight: 400 !important; color: inherit !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; font-family: inherit !important; }
+  #view3d.v3-nordic.v3-ny .v3-bar #v3LaunchBtn > kbd { margin-left: auto; }
+  #view3d.v3-nordic.v3-ny .v3-bar #v3LaunchBtn svg { width: 14px !important; height: 14px !important; }
+  #v3NyList { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 1px; padding: 2px; background: #fff; border: 1px solid var(--n-line); border-radius: 4px; z-index: 5; }
+  #view3d.v3-nordic.v3-ny #v3NyList .v3-seg { background: none !important; border: 0 !important; padding: 0 !important; gap: 1px !important; box-shadow: none !important; }
+  #view3d.v3-nordic.v3-ny #v3NyList :is([data-v3tool], .v3-mn-btn, .v3-multi) { height: 30px !important; min-width: 34px !important; padding: 0 7px !important; border: 0 !important; border-radius: 3px !important; background: none !important; box-shadow: none !important; color: #1c2126 !important; gap: 1px !important; }
+  #view3d.v3-nordic.v3-ny #v3NyList :is([data-v3tool], .v3-mn-btn, .v3-multi) > span { display: none !important; }
+  #view3d.v3-nordic.v3-ny #v3NyList :is([data-v3tool], .v3-mn-btn, .v3-multi) svg { width: 17px !important; height: 17px !important; }
+  #view3d.v3-nordic.v3-ny #v3NyList .v3-mn-car svg { width: 9px !important; height: 9px !important; }
+  #view3d.v3-nordic.v3-ny #v3NyList :is([data-v3tool], .v3-mn-btn, .v3-multi):hover { background: var(--ny-yta) !important; }
+  #view3d.v3-nordic.v3-ny #v3NyList :is([data-v3tool], .v3-mn-btn, .v3-multi):is(.on, [aria-expanded="true"]) { background: #7a3fc4 !important; color: #fff !important; }
+}
+/* Småmenyer och högerklick: en stil för alla */
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) { min-width: 210px; max-width: 290px; overflow-y: auto; padding: 4px !important; border: 1px solid var(--n-line) !important; border-radius: 5px !important; background: #fff !important; box-shadow: 0 6px 20px rgba(28, 33, 38, .16) !important; font-size: 12px !important; color: var(--n-ink) !important; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) > button { display: flex !important; align-items: center !important; gap: 8px !important; width: 100% !important; height: 26px !important; min-height: 0 !important; padding: 0 8px !important; border: 0 !important; border-radius: 3px !important; background: none !important; color: inherit !important; font-size: 12px !important; font-weight: 400 !important; text-align: start !important; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) > button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) > button:hover:not(:disabled) { background: var(--ny-yta) !important; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) > button.on { color: #7a3fc4 !important; font-weight: 600 !important; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) > button.v3-danger { color: #b3261e !important; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) .v3-ctx-ic { width: 15px !important; height: 15px !important; flex: none; opacity: .8; margin: 0 !important; }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) kbd { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: inherit; font-weight: 400; color: var(--n-mute); }
+#view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) hr { margin: 4px 0 !important; border: 0 !important; border-top: 1px solid #e6e8ea !important; }
+#view3d.v3-ny :is(.v3-pop-menu .v3-pm-t, .v3-ctx .v3-pm-t) { padding: 4px 8px 5px !important; font-size: 12px !important; font-weight: 600 !important; color: var(--n-ink) !important; text-transform: none !important; letter-spacing: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { #view3d.v3-ny :is(.v3-pop-menu, .v3-lyfm, .v3-ctx) > button { height: 40px !important; font-size: 14px !important; } }
+/* Resten av panelerna */
+#view3d.v3-nordic.v3-ny .v3-pal { padding-left: 10px !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lsec-h .v3-ldd-b, #view3d.v3-nordic.v3-ny .v3-pal :is(.v3-lay-foldb, #v3AfNew) { width: 22px !important; height: 22px !important; border: 0 !important; background: none !important; box-shadow: none !important; color: #3c4248 !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lay-top { margin-bottom: 8px; }
+#view3d.v3-nordic.v3-ny .v3-lsec-t i, #view3d.v3-nordic.v3-ny .v3-lsub-t i { color: var(--n-mute) !important; }
+#view3d.v3-nordic.v3-ny .v3-pcomments { padding: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pcomments > * { margin-inline: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pcomments .v3-lsec-h { margin: 0 -8px 0 -10px !important; }
+#view3d.v3-nordic.v3-ny .v3-kc-opts { gap: 4px !important; }
+#view3d.v3-nordic.v3-ny .v3-kc-opts .v3-chk { height: 24px !important; padding: 0 8px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; color: var(--n-ink) !important; font-weight: 400 !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-kc-opts .v3-chk:has(input:checked) { border-color: #7a3fc4 !important; color: #7a3fc4 !important; }
+#view3d.v3-nordic.v3-ny .v3-af { border: 0 !important; border-radius: 3px !important; background: none !important; box-shadow: none !important; padding: 2px 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pcomments :is(.v3-wide, .v3-ph-add, .v3-kc-list > button, section > button, section div > button.v3-gnew) { border-radius: 3px !important; }
+#view3d.v3-nordic.v3-ny .v3-grs { border: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-emp, #view3d.v3-nordic.v3-ny .v3-grs .v3-pal-hint { border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pal-hint::before { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-org-h b { color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny .v3-pl-gpill { height: 28px !important; min-height: 28px !important; margin: 0 !important; padding: 0 2px !important; border: 0 !important; border-radius: 3px !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pl-gpill::before { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pl-gpill button { padding: 0 !important; background: none !important; color: var(--n-ink) !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-panel-b, #view3d.v3-nordic.v3-ny .v3-panel-b > *, #view3d.v3-nordic.v3-ny .v3-ga-filters { border: 0 !important; box-shadow: none !important; padding-inline: 0 !important; background: none !important; margin-inline: 0 !important; width: auto !important; }
+#view3d.v3-nordic.v3-ny .v3-panel .v3-panel-h { margin: 0 -8px 0 -10px !important; }
+#view3d.v3-nordic.v3-ny .v3-ga-filters :is(button, select) { height: 26px !important; min-height: 0 !important; font-size: 12px !important; font-weight: 400 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background-color: #fff !important; color: var(--n-ink) !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:not(:has(> svg)) { font-size: 0 !important; width: 28px !important; min-width: 28px !important; height: 28px !important; padding: 0 !important; justify-content: center; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:not(:has(> svg)) > span { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock .v3-acts .v3-act:not(:has(> svg))::before { content: ""; width: 15px; height: 13px; border: 1.6px solid currentColor; border-top: 0; border-radius: 1px; font-size: 12px; }
+#view3d.v3-nordic.v3-ny :is(.v3-geo, .v3-props) summary { margin-inline: -8px !important; }
+#view3d.v3-nordic.v3-ny .v3-dock :is(.v3-geo, .v3-props) button:not(.v3-act) { box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child :is(span, b, em):last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
+#view3d.v3-nordic.v3-ny .v3-lsub-h { background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-ctxbar { box-shadow: none !important; border-radius: 4px !important; padding: 2px !important; }
+#view3d.v3-nordic.v3-ny .v3-ctxbar button { width: 30px !important; height: 28px !important; border-radius: 3px !important; }
+#view3d.v3-nordic.v3-ny .v3-cb-n { background: none !important; font-size: 12px !important; font-weight: 600 !important; }
+/* Översikten när inget är markerat: rader i stället för kort */
+#view3d.v3-nordic.v3-ny .v3-mu-ov { padding: 10px !important; gap: 4px !important; font-size: 12px !important; }
+/* Det som inte går för det markerade: grått, säger varför när man trycker */
+#view3d.v3-ny .v3-nej { opacity: .38 !important; }
+#view3d.v3-nordic.v3-ny .v3-ctxbar[data-ifc] button { display: inline-flex; }
+@media (max-width: 760px) { #view3d.v3-nordic.v3-ny .v3-ctxbar { max-width: calc(100vw - 16px) !important; overflow-x: auto !important; } #view3d.v3-nordic.v3-ny .v3-ctxbar > * { flex: none !important; } }
+
+/* ---- Lager: en lista för allt som tänds och släcks ---- */
+#view3d.v3-nordic.v3-ny :is([data-paltab="comments"], #v3AnBtn, #pmDig) { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-nl-vis { display: flex; gap: 6px; margin: 0 0 8px; }
+#view3d.v3-nordic.v3-ny .v3-nl-vis select { flex: 1; min-width: 0; height: 26px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background-color: #fff !important; font-size: 12px !important; color: var(--n-ink) !important; }
+#view3d.v3-nordic.v3-ny .v3-nl-vis button { height: 26px; padding: 0 9px; border: 1px solid var(--n-line); border-radius: 3px; background: #fff; color: var(--n-ink); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-nl-vis button:hover { background: var(--ny-yta); }
+#view3d.v3-nordic.v3-ny .v3-nl-delat { display: flex; margin: 2px 0 4px; border: 1px solid var(--n-line); border-radius: 3px; overflow: hidden; }
+#view3d.v3-nordic.v3-ny .v3-nl-delat button { flex: 1; height: 24px; border: 0; background: #fff; color: var(--n-mute); font: inherit; font-size: 12px; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-nl-delat button + button { border-left: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-nl-delat button.on { background: #f1eaf9; color: #6a31b3; font-weight: 600; }
+#view3d.v3-nordic.v3-ny .v3-eye.del { opacity: .5; }
+#view3d.v3-nordic.v3-ny .v3-nl-fall { width: 16px; height: 20px; padding: 0; border: 0; background: none; color: var(--n-mute); cursor: pointer; flex: none; }
+#view3d.v3-nordic.v3-ny .v3-nl-fall i { display: inline-block; font-style: normal; }
+#view3d.v3-nordic.v3-ny .v3-nl-fall[aria-expanded="true"] i { transform: rotate(90deg); }
+#view3d.v3-nordic.v3-ny .v3-nl-barn { padding-left: 22px !important; }
+#view3d.v3-nordic.v3-ny .v3-nl-ny { font-size: 14px !important; }
+#view3d.v3-nordic.v3-ny .v3-layers > .v3-pcomments { display: block; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; max-height: none !important; flex: none !important; }
+#view3d.v3-nordic.v3-ny .v3-layers > .v3-pcomments .v3-kc-top { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-layers > .v3-pcomments .v3-lsec-h { margin: -1px -8px 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-ksec-b.v3-nl-tom, #view3d.v3-nordic.v3-ny section.v3-nl-tom > :not(.v3-lsec-h) { display: none !important; }
+
+/* ---- 4D-planering ---- */
+#view3d.v3-nordic.v3-ny #v3PalPlan.v3-n4-h { padding: 0 !important; margin: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+#view3d.v3-nordic.v3-ny .v3-n4-h.hidden { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-n4 { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 10px; font-size: 12px; color: var(--n-ink); }
+#view3d.v3-nordic.v3-ny .v3-n4 :is(button, select, input) { font-family: inherit; }
+#view3d.v3-nordic.v3-ny .v3-n4 > div:not(.v3-n4-l) { flex: none; }
+#view3d.v3-nordic.v3-ny .v3-n4 :is(select, .v3-n4-v) { height: 26px !important; min-width: 0; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background-color: #fff !important; color: var(--n-ink) !important; font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-n4 :is(select, .v3-n4-v, .v3-n4-sok button).satt { border-color: #7a3fc4 !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-topp { display: flex; gap: 4px; align-items: center; }
+#view3d.v3-nordic.v3-ny .v3-n4-topp select { flex: 1; font-weight: 600 !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-topp .v3-ic { width: 26px; height: 26px; border: 0; background: none; font-size: 16px; color: var(--n-ink); border-radius: 3px; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-topp .v3-ic:hover { background: var(--ny-yta); }
+#view3d.v3-nordic.v3-ny .v3-n4-sum { margin: 4px 0 0; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-vyer { display: flex; margin: 10px 0; border: 1px solid var(--n-line); border-radius: 3px; overflow: hidden; }
+#view3d.v3-nordic.v3-ny .v3-n4-vyer button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; border: 0; background: #fff; color: var(--n-ink); font-size: 12px; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-vyer button + button { border-left: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-n4-vyer button:hover { background: var(--ny-yta); }
+#view3d.v3-nordic.v3-ny .v3-n4-vyer button.on { background: #f1eaf9; color: #6a31b3; font-weight: 600; }
+#view3d.v3-nordic.v3-ny .v3-n4-r { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 30px; }
+#view3d.v3-nordic.v3-ny .v3-n4-r > span { color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-v { text-align: left; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-tid { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-n4-dag { display: flex; align-items: stretch; height: 28px; border: 1px solid var(--n-line); border-radius: 3px; overflow: hidden; background: #fff; }
+#view3d.v3-nordic.v3-ny .v3-n4-dag button { border: 0; background: none; width: 28px; color: var(--n-ink); font-size: 15px; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-dag button.v3-n4-idag { width: auto; padding: 0 10px; font-size: 12px; border-left: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-n4-dag button:disabled { color: #9aa2a9; cursor: default; }
+#view3d.v3-nordic.v3-ny .v3-n4-dag button:hover:not(:disabled) { background: var(--ny-yta); }
+#view3d.v3-nordic.v3-ny .v3-n4-dag label { position: relative; flex: 1; display: grid; place-items: center; cursor: pointer; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-n4-dag input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-dag label:focus-within { outline: 2px solid #7a3fc4; outline-offset: -2px; }
+#view3d.v3-nordic.v3-ny .v3-n4-spel { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+#view3d.v3-nordic.v3-ny .v3-n4-spel button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 3px; background: #7a3fc4; color: #fff; cursor: pointer; flex: none; }
+#view3d.v3-nordic.v3-ny .v3-n4-spel input { flex: 1; min-width: 0; accent-color: #7a3fc4; }
+#view3d.v3-nordic.v3-ny .v3-n4-sok { display: flex; gap: 6px; }
+#view3d.v3-nordic.v3-ny .v3-n4-sok input { flex: 1; min-width: 0; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-sok button { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid var(--n-line); border-radius: 3px; background: #fff; color: var(--n-ink); cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-sok button.on { background: #f1eaf9; }
+#view3d.v3-nordic.v3-ny .v3-n4-sok em { font-style: normal; font-weight: 600; }
+#view3d.v3-nordic.v3-ny .v3-n4-snabb { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+#view3d.v3-nordic.v3-ny .v3-n4-snabb button { height: 24px; padding: 0 7px; border: 1px solid var(--n-line); border-radius: 3px; background: #fff; color: var(--n-ink); font-size: 11.5px; white-space: nowrap; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-snabb button:hover { background: var(--ny-yta); }
+#view3d.v3-nordic.v3-ny .v3-n4-snabb button.on { border-color: #7a3fc4; background: #f1eaf9; color: #6a31b3; }
+#view3d.v3-nordic.v3-ny .v3-n4-filt { padding: 4px 0 8px; }
+#view3d.v3-nordic.v3-ny .v3-n4-l { flex: 1 1 0; min-height: 80px; overflow: auto; margin: 0 -10px; border-top: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-n4-g { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; height: 26px; padding: 0 10px; background: var(--ny-yta); border-bottom: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-n4-g button { border: 0; background: none; color: var(--n-ink); font-size: 12px; cursor: pointer; padding: 0; height: 100%; }
+#view3d.v3-nordic.v3-ny .v3-n4-g button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-weight: 600; text-align: left; }
+#view3d.v3-nordic.v3-ny .v3-n4-g span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-n4-g i { font-style: normal; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-g [aria-expanded="true"] i { transform: rotate(90deg); }
+#view3d.v3-nordic.v3-ny .v3-n4-g em { font-style: normal; font-weight: 400; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-g .v3-n4-mk { width: 24px; display: grid; place-items: center; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-a { position: relative; display: grid !important; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 0 8px; align-items: center; min-height: 40px; margin: 0 !important; padding: 5px 10px !important; border: 0 !important; border-bottom: 1px solid #eceef0 !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-a:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-a:is(.vald, .v3-multisel) { background: #f1eaf9 !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-p { width: 8px; height: 8px; border-radius: 50%; }
+#view3d.v3-nordic.v3-ny .v3-n4-t { min-width: 0; display: grid; gap: 1px; }
+#view3d.v3-nordic.v3-ny .v3-n4-t :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-n4-t b { font-weight: 500 !important; font-size: 12px; }
+#view3d.v3-nordic.v3-ny .v3-n4-t span, #view3d.v3-nordic.v3-ny .v3-n4-a em { font-size: 11px; font-style: normal; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-a u { position: absolute; left: 26px; right: 10px; bottom: 0; height: 2px; background: #eceef0; }
+#view3d.v3-nordic.v3-ny .v3-n4-a s { display: block; height: 2px; }
+#view3d.v3-nordic.v3-ny .v3-n4-fot { display: flex; align-items: center; gap: 8px; margin: 0 -10px; padding: 7px 10px; border-top: 1px solid var(--n-line); background: #fff; }
+#view3d.v3-nordic.v3-ny .v3-n4-fot span { flex: 1; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-fot button { height: 28px; padding: 0 10px; border: 1px solid var(--n-line); border-radius: 3px; background: #fff; color: var(--n-ink); font-size: 12px; cursor: pointer; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-n4 .v3-primary { background: #7a3fc4 !important; border-color: #7a3fc4 !important; color: #fff !important; font-weight: 600; }
+#view3d.v3-nordic.v3-ny .v3-n4 .v3-primary:disabled { background: #eceef0 !important; border-color: #eceef0 !important; color: #8b949b !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-tomt { padding: 28px 12px; text-align: center; }
+#view3d.v3-nordic.v3-ny .v3-n4-tomt p { margin: 4px 0 14px; color: var(--n-mute); }
+#view3d.v3-nordic.v3-ny .v3-n4-tomt button { height: 30px; padding: 0 12px; border-radius: 3px; font-size: 12px; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-n4-bak { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 -10px; padding: 0 10px; border: 0; background: none; color: var(--n-ink); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; flex: none; }
+#view3d.v3-nordic.v3-ny .v3-n4-bak span { font-size: 18px; font-weight: 400; }
+#view3d.v3-nordic.v3-ny .v3-n4-bak:hover { background: var(--ny-yta); }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-n4-l { padding: 8px 10px; }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-panel { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-panel-h { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-panel-b { padding: 0 !important; }
+@media (max-width: 900px) {
+  #view3d.v3-nordic.v3-ny .v3-n4 :is(select, .v3-n4-v, .v3-n4-sok input, .v3-n4-sok button, .v3-n4-vyer button, .v3-n4-topp .v3-ic, .v3-n4-fot button), #view3d.v3-nordic.v3-ny .v3-nl-vis :is(select, button) { height: 38px !important; }
+  #view3d.v3-nordic.v3-ny .v3-n4 :is(select, input) { font-size: 16px !important; }
+  #view3d.v3-nordic.v3-ny .v3-n4-dag { height: 40px; } #view3d.v3-nordic.v3-ny .v3-n4-dag button, #view3d.v3-nordic.v3-ny .v3-n4-sok button { min-width: 40px; }
+  #view3d.v3-nordic.v3-ny .v3-n4-spel button { width: 40px; height: 40px; } #view3d.v3-nordic.v3-ny .v3-n4-snabb button { height: 34px; padding: 0 10px; font-size: 12.5px; }
+  #view3d.v3-nordic.v3-ny .v3-n4-a { min-height: 48px; } #view3d.v3-nordic.v3-ny .v3-n4-g { height: 38px; } #view3d.v3-nordic.v3-ny .v3-n4-g .v3-n4-mk { width: 40px; } #view3d.v3-nordic.v3-ny .v3-nl-delat button { height: 36px; }
+  #view3d.v3-nordic.v3-ny .v3-n4-r { min-height: 42px; }
+}
+
+#view3d.v3-nordic.v3-ny .v3-n4-lage { margin-bottom: 6px; } #view3d.v3-nordic.v3-ny .v3-n4-lage select { width: 100%; }
+#view3d.v3-nordic.v3-ny :is(.v3-nl-delat, .v3-n4-vyer, .v3-n4-dag) button { border-radius: 0 !important; box-shadow: none !important; }
+/* Lager: tomma avsnitt visar bara rubrik och ＋ */
+#view3d.v3-nordic.v3-ny .v3-layers .v3-lsec:is([data-lsec="pc"], [data-lsec="site2d"], [data-lsec="ritn"], [data-lsec="rd"], [data-lsec="map"]) .v3-lsec-b > .v3-pal-hint { display: none !important; }
+/* ---- Tavla och Gantt: fast panel under modellen ---- */
+#v3NyMitt { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+#v3NyMitt > .v3-canvas { flex: 1 1 0 !important; min-height: 0; width: auto !important; }
+#view3d.v3-nordic.v3-ny #v3NyMitt > .v3-pldock { position: relative; inset: auto; flex: none; min-height: 0; border: 0 !important; border-top: 1px solid var(--n-line) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; animation: none !important; overflow: hidden; }
+#view3d.v3-nordic.v3-ny #v3NyMitt > .v3-pldock.full { position: absolute; inset: 0; z-index: 30; }
+#view3d.v3-nordic.v3-ny .v3-pldock-grip { position: absolute; top: 0; left: 0; right: 0; height: 6px; margin: 0; z-index: 5; cursor: ns-resize; background: none !important; touch-action: none; }
+#view3d.v3-nordic.v3-ny .v3-pldock-grip::before, #view3d.v3-nordic.v3-ny .v3-pldock-grip::after { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock-grip:hover { background: #7a3fc4 !important; opacity: .5; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; height: 34px; min-height: 34px; padding: 0 8px !important; margin: 0 !important; border: 0 !important; border-bottom: 1px solid var(--n-line) !important; border-radius: 0 !important; background: var(--ny-yta) !important; box-shadow: none !important; overflow-x: auto; scrollbar-width: none; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 > * { flex: none; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 :is(button, input) { height: 26px !important; min-height: 0 !important; border-radius: 3px !important; box-shadow: none !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 #v3PlQ { flex: 0 1 200px; min-width: 90px; margin-right: auto !important; background-color: #fff !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-segs { display: flex; gap: 0; padding: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; box-shadow: none !important; overflow: hidden; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-segs button { height: 24px !important; padding: 0 9px !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: var(--n-ink) !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-segs button + button { border-left: 1px solid var(--n-line) !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-segs button.on { background: #f1eaf9 !important; color: #6a31b3 !important; font-weight: 600 !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 :is(.v3-ga-ib, .v3-ga-viewbtn) { border: 0 !important; background: none !important; color: var(--n-ink) !important; min-width: 26px; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 :is(.v3-ga-ib, .v3-ga-viewbtn):hover:not(:disabled) { background: #e8eaec !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-ga-ib:disabled { opacity: .35; }
+#view3d.v3-nordic.v3-ny .v3-pldock :is(#v3GaHide, .v3-gm-row) { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-gm-time { flex-wrap: nowrap; overflow-x: auto; height: 34px; min-height: 34px; padding: 0 8px !important; margin: 0 !important; border: 0 !important; border-bottom: 1px solid var(--n-line) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; scrollbar-width: none; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-gm-time > * { flex: none; } #view3d.v3-nordic.v3-ny .v3-pldock .v3-gm-time #v3GmSlider { flex: 1 1 120px; min-width: 120px; accent-color: #7a3fc4; }
+#view3d.v3-nordic.v3-ny .v3-pldock .v3-gm-time :is(button, input:not([type="range"])) { height: 26px !important; border-radius: 3px !important; box-shadow: none !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-min > :not(.v3-ga-row1, .v3-pldock-grip) { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-pop { display: grid; gap: 6px; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-n4-pop .v3-ga-sel { display: grid; grid-template-columns: 70px 1fr; align-items: center; } #view3d.v3-nordic.v3-ny .v3-n4-pop .v3-ga-dates { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } #view3d.v3-nordic.v3-ny .v3-n4-pop .v3-ga-dates input { flex: 1 1 90px; min-width: 0; }
+@media (max-width: 900px) { #view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 { height: 44px; min-height: 44px; } #view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 :is(button, input) { height: 36px !important; } #view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-segs button { height: 34px !important; } #view3d.v3-nordic.v3-ny .v3-pldock .v3-ga-row1 .v3-ga-ib { min-width: 36px; } #view3d.v3-nordic.v3-ny .v3-n4-min { height: 45px !important; } }
+
+/* ---- Ett typsnitt och en stil för alla fält, knappar och rutor ---- */
+body.ny-ui, body.ny-ui :is(#view3d, .ui-dlg, .ui-dlg-back, #v3GaMultiPop, .v3-gm-pop) :not(svg, svg *) { font-family: "Open Sans", "Segoe UI", system-ui, sans-serif !important; }
+body.ny-ui :is(b, strong, h1, h2, h3, h4, th, summary) { font-weight: 600; }
+body.ny-ui .ny-ik { display: inline-grid; place-items: center; vertical-align: -3px; margin-right: 5px; } body.ny-ui .ny-ik svg { width: 15px; height: 15px; } body.ny-ui button > .ny-ik:only-child, body.ny-ui .ui-ic-only > .ny-ik { margin: 0; }
+body.ny-ui #view3d kbd { font-size: 11px !important; font-weight: 400 !important; color: #5a646d !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+/* dialogrutor */
+body.ny-ui .ui-dlg { border: 1px solid #d9dcdf !important; border-radius: 4px !important; background: #fff !important; color: #1c2126 !important; box-shadow: 0 8px 28px rgba(28, 33, 38, .18) !important; font-size: 12px !important; }
+body.ny-ui .ui-dlg-title { font-size: 13px !important; font-weight: 600 !important; }
+body.ny-ui .ui-dlg-ic { display: none !important; }
+body.ny-ui .ui-dlg :is(button, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"]), select) { min-height: 0 !important; height: 28px !important; border-radius: 3px !important; font-size: 12px !important; box-shadow: none !important; }
+body.ny-ui .ui-dlg button { padding: 0 12px !important; border: 1px solid #d9dcdf !important; background: #fff !important; color: #1c2126 !important; font-weight: 400 !important; }
+body.ny-ui .ui-dlg button:hover { background: #f3f4f5 !important; }
+body.ny-ui .ui-dlg button:is(.primary, .ui-dlg-ok) { background: #7a3fc4 !important; border-color: #7a3fc4 !important; color: #fff !important; font-weight: 600 !important; }
+body.ny-ui .ui-dlg button.danger { background: #c62f3b !important; border-color: #c62f3b !important; }
+body.ny-ui .ui-dlg :is(input, select, textarea) { border: 1px solid #d9dcdf !important; background-color: #fff !important; color: #1c2126 !important; }
+body.ny-ui .ui-dlg textarea { border-radius: 3px !important; }
+/* fält och knappar i alla paneler över modellen */
+#view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-side, .v3-info, .v3-dock, .v3-pal) :is(button, input, select, textarea):not([type="range"], [type="checkbox"], [type="radio"]) { border-radius: 3px !important; box-shadow: none !important; }
+
+/* ---- Lagerordning: verktygsraden ligger under dialoger, menyer ligger alltid överst ---- */
+@media (min-width: 761px) { #view3d.v3-nordic.v3-ny .v3-bar { z-index: auto; transform: none !important; filter: none !important; backdrop-filter: none !important; } #view3d.v3-nordic.v3-ny #v3NyList { z-index: 4; } }
+#view3d.v3-nordic.v3-ny :is(.v3-foot, .v3-dd) { z-index: auto; } #view3d.v3-nordic.v3-ny .v3-pop { z-index: 80 !important; }
+/* ---- En enda menymall: 28 px rader, ikon, text, kortkommando ---- */
+#view3d.v3-nordic.v3-ny .v3-pop { padding: 4px !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; box-shadow: 0 6px 20px rgba(28, 33, 38, .14) !important; background: #fff !important; backdrop-filter: none !important; gap: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-mn-it, .v3-pop-row, .v3-ui-row > button, .v3-ui-row, summary, .sh-h), #view3d.v3-nordic.v3-ny .v3-pop > button:not(.v3-wide), #view3d.v3-nordic.v3-ny .v3-pop details > button { display: flex; align-items: center; justify-content: flex-start !important; gap: 8px !important; width: 100%; height: 28px !important; min-height: 28px !important; margin: 0 !important; padding: 0 8px !important; border: 0 !important; border-radius: 3px !important; background: none; box-shadow: none !important; color: #1c2126 !important; font-size: 12px !important; font-weight: 400 !important; text-align: left !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .hidden { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-ui-row { padding: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-mn-it, .v3-pop-row, .v3-ui-row, summary, .sh-h):hover, #view3d.v3-nordic.v3-ny .v3-pop > button:not(.v3-wide):hover, #view3d.v3-nordic.v3-ny .v3-pop details > button:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-mn-it.on, .v3-ui-row.on) { background: var(--ny-val) !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-mn-it > .v3-mn-ic { display: grid !important; place-items: center; flex: 0 0 16px; width: 16px; height: 16px; color: #5a646d !important; background: none !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-mn-ic svg { width: 15px !important; height: 15px !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-mn-it > .v3-mn-tx { display: block !important; flex: 1; min-width: 0; color: inherit !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-mn-tx b { display: block; font-weight: 400 !important; font-size: 12px !important; color: inherit !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #view3d.v3-nordic.v3-ny .v3-pop .v3-mn-tx em { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pop kbd { display: inline !important; margin-left: auto !important; } #view3d.v3-nordic.v3-ny .v3-pop kbd:empty { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-pop-l, .v3-mn-h) { height: 24px; padding: 6px 8px 0 !important; margin: 0 !important; color: #5a646d !important; font-size: 11px !important; font-weight: 600 !important; line-height: 16px !important; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(hr, .v3-mn-sep, .v3-mn-hr) { height: 1px !important; margin: 4px 0 !important; border: 0 !important; background: var(--n-line) !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-wide { height: 28px !important; min-height: 28px !important; width: 100%; padding: 0 8px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; color: #1c2126 !important; font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-vgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px !important; padding: 4px !important; margin: 0 !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-vgrid button { justify-content: center !important; height: 28px !important; min-height: 0 !important; padding: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-vchk, .v3-vd) { gap: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-vd { border-top: 1px solid var(--n-line) !important; margin-top: 4px !important; padding-top: 4px !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary { list-style: none; } #view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary::-webkit-details-marker { display: none; } #view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary::marker { content: ""; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary::before { content: "" !important; flex: 0 0 5px; width: 5px; height: 5px; margin: 0 4px 0 2px; border: solid #5a646d; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); } #view3d.v3-nordic.v3-ny .v3-pop .v3-vd[open] > summary::before { transform: rotate(45deg); }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary > * { flex: 0 0 auto; } #view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary button { height: 22px !important; min-height: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; color: #1c2126 !important; font-size: 11px !important; padding: 0 6px !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-vd > summary > :is(span, b):first-of-type { flex: 1 1 auto; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-chk { height: 28px; margin: 0 !important; padding: 0 8px !important; display: flex; align-items: center; gap: 8px; font-size: 12px !important; color: #1c2126 !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-sv-new { display: flex; gap: 4px; padding: 4px !important; margin: 0 !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-sv-new input { flex: 1; min-width: 0; height: 26px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; padding: 0 8px !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-pop .v3-sv-new button { height: 26px !important; padding: 0 9px !important; border-radius: 3px !important; font-size: 12px !important; flex: none; } #view3d.v3-nordic.v3-ny .v3-pop .v3-sv-new button + button { background: #fff !important; color: #1c2126 !important; border: 1px solid var(--n-line) !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-pop-hint { padding: 4px 8px !important; font-size: 11px !important; color: #5a646d !important; }
+/* reglage ser likadana ut överallt */
+#view3d.v3-nordic.v3-ny .v3-pop :is(label, .v3-ssrow, .v3-lib-sw):has(input[type="checkbox"]) { min-height: 28px !important; }
+/* ---- Visa-menyn ---- */
+#view3d.v3-nordic.v3-ny #v3ShHead { background: #fff !important; padding: 4px !important; } #view3d.v3-nordic.v3-ny #v3ShQ { height: 26px !important; border-radius: 3px !important; } #view3d.v3-nordic.v3-ny .v3-pop .sh-h svg { color: #5a646d !important; }
+#view3d.v3-nordic.v3-ny #v3BldgBtn { height: 28px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; color: #1c2126 !important; font-weight: 400 !important; }
+/* ---- Verktygets egna val: en rad under verktygsraden ---- */
+@media (min-width: 761px) {
+  #view3d.v3-nordic.v3-ny #v3SnapBar { top: 50px !important; width: max-content !important; max-width: calc(100% - 24px); height: 34px !important; min-height: 0 !important; padding: 2px !important; gap: 1px !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--n-line) !important; border-radius: 4px !important; background: #fff !important; box-shadow: none !important; }
+  #view3d.v3-nordic.v3-ny #v3SnapBar :is(.v3-seg, .v3-segs, [class*="seg"]) { background: none !important; border: 0 !important; padding: 0 !important; gap: 1px !important; box-shadow: none !important; flex-wrap: nowrap !important; }
+  #view3d.v3-nordic.v3-ny #v3SnapBar button { height: 28px !important; min-height: 0 !important; padding: 0 9px !important; border: 0 !important; border-radius: 3px !important; font-size: 12px !important; font-weight: 400 !important; white-space: nowrap; box-shadow: none !important; } #view3d.v3-nordic.v3-ny #v3SnapBar button.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+  #view3d.v3-nordic.v3-ny #v3MnPill { top: 50px !important; } #view3d.v3-nordic.v3-ny #v3Canvas:has(#v3SnapBar:not(.hidden)) #v3MnPill { top: 90px !important; }
+}
+#view3d.v3-nordic.v3-ny #v3MnPill { height: 30px !important; padding: 2px 2px 2px 10px !important; gap: 8px !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; background: #fff !important; color: #1c2126 !important; box-shadow: none !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny #v3MnPill * { color: inherit; font-weight: 400 !important; } #view3d.v3-nordic.v3-ny #v3MnPill > i { display: none; } #view3d.v3-nordic.v3-ny #v3MnPill button { height: 24px !important; min-height: 0 !important; padding: 0 9px !important; border: 0 !important; border-radius: 3px !important; background: var(--ny-val) !important; color: #6a31b3 !important; font-size: 12px !important; box-shadow: none !important; }
+/* handtagets lilla etikett */
+#view3d.v3-nordic.v3-ny .v3-gz-b { height: 26px !important; padding: 0 8px !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; background: #fff !important; color: #1c2126 !important; box-shadow: none !important; font-size: 11px !important; font-weight: 400 !important; } #view3d.v3-nordic.v3-ny .v3-gz-b * { color: inherit !important; font-weight: 400 !important; }
+/* ---- Paneler över modellen ---- */
+#view3d.v3-nordic.v3-ny :is(.v3-primary, .v3-side .primary), #view3d.v3-nordic.v3-ny :is(.v3-primary, .v3-side .primary) * { color: #fff !important; }
+#view3d.v3-nordic.v3-ny .v3-gd-top, #view3d.v3-nordic.v3-ny .v3-gd-top * { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; color: #1c2126 !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-side, .v3-info, .v3-dock, .v3-pal) :is(.v3-wide, .v3-primary, .primary, #v3SpGo, #v3SpClose, #v3ClashGo, #v3ClashClose, #v3OffGo, #v3XhGo, #v3FlPreview, #v3FlPause, #v3FlRec, #v3Reset3d) { height: 28px !important; min-height: 0 !important; padding: 0 12px !important; font-size: 12px !important; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny #v3Reset3d { width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-side, .v3-dock) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { height: 28px !important; min-height: 0 !important; font-size: 12px !important; border: 1px solid var(--n-line) !important; background-color: #fff !important; }
+#view3d.v3-nordic.v3-ny input[type="file"] { height: 30px !important; padding: 2px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny input[type="file"]::file-selector-button { height: 24px; margin-right: 8px; padding: 0 9px; border: 0; border-radius: 3px; background: var(--ny-yta); color: #1c2126; font: 400 12px "Open Sans", sans-serif; }
+#view3d.v3-nordic.v3-ny .fe-row:has(> [data-vr="src"]) { display: grid !important; gap: 4px; } #view3d.v3-nordic.v3-ny .fe-row > [data-vr="src"] { width: 100% !important; overflow: hidden; text-overflow: ellipsis; background: #fff !important; color: #1c2126 !important; border: 1px solid var(--n-line) !important; } #view3d.v3-nordic.v3-ny .fe-row > [data-vr="src"].primary, #view3d.v3-nordic.v3-ny .fe-row > [data-vr="src"].primary * { background: var(--ny-val) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny .fe-h button { background: none !important; border: 0 !important; }
+/* importrutan: vanliga flikar, en stängknapp */
+#view3d.v3-nordic.v3-ny .pm-tabs, body.ny-ui .pm-tabs { display: inline-flex; gap: 0 !important; padding: 0 !important; border: 1px solid #d9dcdf !important; border-radius: 3px !important; background: #fff !important; overflow: hidden; } body.ny-ui .pm-tabs button { height: 28px !important; border: 0 !important; border-radius: 0 !important; background: #fff !important; color: #1c2126 !important; box-shadow: none !important; font-size: 12px !important; } body.ny-ui .pm-tabs button.active { background: #efe7f9 !important; color: #6a31b3 !important; }
+body.ny-ui .pm-tabs ~ #pmClose { display: none !important; } body.ny-ui :is(#pmToken, #pmLogin) { height: 28px !important; border-radius: 3px !important; font-size: 12px !important; } body.ny-ui #view3d a { color: #6a31b3; } body.ny-ui #view3d .hint { color: #5a646d !important; }
+/* ---- Biblioteket: favoriter som korta rader, inga avhuggna ord ---- */
+#view3d.v3-nordic.v3-ny .v3-lv-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 0 4px !important; padding: 0 !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t { position: relative; height: 26px !important; min-height: 0 !important; min-width: 0; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 7px !important; width: 100%; height: 26px !important; min-height: 0 !important; padding: 0 6px !important; border: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child > :not(span) { flex: 0 0 12px !important; width: 12px !important; height: 12px !important; min-width: 0 !important; margin: 0 !important; border-radius: 2px !important; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button > span { flex: 1; min-width: 0; font-size: 12px !important; font-weight: 400 !important; line-height: 26px !important; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; text-align: left !important; color: #1c2126 !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > .v3-lv-star { display: none; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t:hover > .v3-lv-star { display: grid; place-items: center; position: absolute; right: 2px; top: 3px; width: 20px; height: 20px !important; min-height: 0 !important; padding: 0 !important; background: #fff !important; border: 0 !important; font-size: 12px !important; color: #7a3fc4 !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-sec { height: 24px !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-lv-gear, #view3d.v3-nordic.v3-ny .v3-lv-gear .ny-ik { display: grid; place-items: center; margin: 0; }
+/* ---- Film: vanliga växlar i stället för piller ---- */
+#view3d.v3-nordic.v3-ny .v3-n4-sida :is([class*="chip"], .v3-fc-b, [data-fx], .v3-fl-tog) { border-radius: 3px !important; }
+/* ---- Översikt till höger ---- */
+#view3d.v3-nordic.v3-ny .v3-mu-ov { padding: 0 !important; } #view3d.v3-nordic.v3-ny .v3-mu-ov-h { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px !important; margin: 0 !important; border-bottom: 1px solid var(--n-line); } #view3d.v3-nordic.v3-ny .v3-mu-ov-h b { font-size: 13px !important; }
+#view3d.v3-nordic.v3-ny .v3-mu-kpis { display: block !important; padding: 4px 0 !important; margin: 0 !important; } #view3d.v3-nordic.v3-ny .v3-mu-kpis > div { display: flex !important; flex-direction: row-reverse !important; align-items: center; justify-content: space-between !important; height: 26px; padding: 0 12px !important; border: 0 !important; border-radius: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny .v3-mu-kpis b { font-size: 12px !important; font-weight: 400 !important; } #view3d.v3-nordic.v3-ny .v3-mu-kpis span { font-size: 12px !important; color: #5a646d !important; }
+#view3d.v3-nordic.v3-ny .v3-mu-hint { padding: 8px 12px !important; margin: 0 !important; border-top: 1px solid var(--n-line); font-size: 12px !important; line-height: 1.5; }
+/* ---- Montageordning och Historik ---- */
+#view3d.v3-nordic.v3-ny :is(.v3-mt-bar, .v3-mt-grip) { background: #fff !important; } #view3d.v3-nordic.v3-ny .v3-mt-bar { border-bottom: 1px solid var(--n-line) !important; } #view3d.v3-nordic.v3-ny .v3-mt-title { padding: 0 !important; border: 0 !important; background: none !important; color: #1c2126 !important; box-shadow: none !important; font-size: 13px !important; } #view3d.v3-nordic.v3-ny #v3Mont { background: #fff !important; }
+#view3d.v3-nordic.v3-ny .v3-log-h button { height: 24px !important; border-radius: 3px !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny :has(> .v3-log-h) { opacity: 1 !important; background: #fff !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; box-shadow: 0 6px 20px rgba(28, 33, 38, .14) !important; backdrop-filter: none !important; z-index: 70 !important; }
+/* ---- Gantten ---- */
+#view3d.v3-nordic.v3-ny .v3-pl-week { border-radius: 0 !important; background: #fff !important; } #view3d.v3-nordic.v3-ny .v3-pl-week.cur { background: var(--ny-val) !important; } #view3d.v3-nordic.v3-ny .v3-pl-rows { background-image: none !important; }
+#view3d.v3-nordic.v3-ny #v3GmScaleBtn { border-radius: 3px !important; height: 26px !important; }
+
+/* ---- Dialogrutor över modellen: samma mall som resten ---- */
+#view3d.v3-nordic.v3-ny .v3-dlg { z-index: 40 !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; box-shadow: 0 8px 28px rgba(28, 33, 38, .18) !important; }
+#view3d.v3-nordic.v3-ny .v3-dlg button { border-radius: 3px !important; } #view3d.v3-nordic.v3-ny .v3-dlg :is(.v3-wide, .v3-primary, .v3-dlg-b > button, .v3-btns button, #v3SpGo, #v3SpClose, #v3ClashGo, #v3ClashClose) { height: 28px !important; min-height: 0 !important; padding: 0 12px !important; font-size: 12px !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-dlg :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, .v3-dlg-pick) { height: 28px !important; min-height: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background-color: #fff !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-dlg textarea { border-radius: 3px !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-dlg input[type="color"] { height: 28px !important; border-radius: 3px !important; padding: 3px !important; }
+/* mått med enhet: en ram runt båda */
+#view3d.v3-nordic.v3-ny .v3-in { display: flex !important; align-items: center; height: 28px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; overflow: hidden; } #view3d.v3-nordic.v3-ny .v3-in > input { flex: 1; min-width: 0; height: 26px !important; border: 0 !important; border-radius: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny .v3-in > em { padding: 0 8px !important; font-style: normal; font-size: 11px !important; color: #5a646d !important; } #view3d.v3-nordic.v3-ny .v3-in:focus-within { border-color: #7a3fc4 !important; }
+#view3d.v3-nordic.v3-ny .v3-qv { z-index: 3 !important; } #view3d.v3-nordic.v3-ny #v3CPop { z-index: 30 !important; }
+#view3d.v3-nordic.v3-ny .v3-in input:focus { outline: 0 !important; box-shadow: none !important; }
+/* ---- Placerat objekt till höger: samma sektioner som för byggdelar ---- */
+#view3d.v3-nordic.v3-ny .v3-side.v3-docked > details { margin: 0 -12px !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; } 
+#view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > summary { display: flex !important; align-items: center; gap: 8px; height: 28px !important; min-height: 0 !important; margin: 0 !important; padding: 0 12px !important; border: solid var(--n-line) !important; border-width: 1px 0 0 !important; border-radius: 0 !important; background: var(--ny-yta) !important; font-size: 12px !important; font-weight: 600 !important; color: #1c2126 !important; list-style: none; }
+#view3d.v3-nordic.v3-ny .v3-side.v3-docked > details[open] > summary { border-bottom-width: 1px !important; } #view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > summary::after { display: none !important; } #view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > summary::-webkit-details-marker { display: none; }
+#view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > summary::before { content: "" !important; position: static !important; flex: 0 0 5px; width: 5px !important; height: 5px !important; margin: 0 2px !important; border: solid #5a646d; border-width: 0 1.5px 1.5px 0; background: none !important; transform: rotate(-45deg); } #view3d.v3-nordic.v3-ny .v3-side.v3-docked > details[open] > summary::before { transform: rotate(45deg); }
+#view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > :not(summary) { margin-left: 0 !important; margin-right: 0 !important; padding: 8px 12px !important; } #view3d.v3-nordic.v3-ny .v3-side.v3-docked { padding: 0 12px 12px !important; }
+#view3d.v3-nordic.v3-ny .v3-side .v3-side-h { height: 40px; align-items: center; gap: 4px; margin: 0 !important; padding: 0 !important; } #view3d.v3-nordic.v3-ny .v3-side .v3-side-h .v3-chip { display: block !important; flex: 0 0 10px; width: 10px; height: 10px; border-radius: 2px; } #view3d.v3-nordic.v3-ny .v3-side .v3-side-h .v3-name { flex: 1; border-color: transparent !important; font-size: 13px !important; font-weight: 600 !important; padding: 0 6px !important; } #view3d.v3-nordic.v3-ny .v3-side .v3-side-h .v3-name:is(:hover, :focus) { border-color: var(--n-line) !important; }
+#view3d.v3-nordic.v3-ny .v3-side > .v3-sub { margin: -6px 0 8px 20px !important; font-size: 11px !important; } #view3d.v3-nordic.v3-ny .v3-side > .v3-replace { display: grid !important; grid-template-columns: 84px 1fr; align-items: center; margin: 0 0 8px !important; }
+#view3d.v3-nordic.v3-ny .v3-side .v3-btns { padding: 10px 0 0 !important; margin: 0 -12px !important; padding: 10px 12px 0 !important; border-top: 1px solid var(--n-line); display: grid !important; grid-template-columns: 1fr 1fr; gap: 4px !important; } #view3d.v3-nordic.v3-ny .v3-side .v3-btns button { height: 28px !important; width: 100% !important; justify-content: center; font-weight: 400 !important; }
+/* ---- Film ---- */
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-chips { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0 8px !important; } #view3d.v3-nordic.v3-ny .v3-n4-sida .v3-chip { display: flex !important; align-items: center; gap: 7px; height: 26px; min-width: 0; padding: 0 !important; margin: 0 !important; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-chip input { position: static !important; appearance: auto !important; opacity: 1 !important; display: block !important; width: 14px !important; height: 14px !important; margin: 0 !important; flex: none; accent-color: #7a3fc4; pointer-events: auto !important; clip: auto !important; } #view3d.v3-nordic.v3-ny .v3-n4-sida .v3-chip span { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: #1c2126 !important; font-size: 12px !important; font-weight: 400 !important; box-shadow: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-card-h { position: static !important; padding: 0 !important; margin: 4px 0 8px !important; background: none !important; font-size: 12px !important; color: #1c2126 !important; } #view3d.v3-nordic.v3-ny .v3-n4-sida .v3-card-h::before { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-n4-sida .v3-card > .v3-lsec-h { margin: 0 -16px !important; border-radius: 0 !important; }
+/* ---- Småsaker i menyerna ---- */
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-ssrow, label) > :is(.v3-sw, i.v3-lib-sw-k, .v3-switch) { margin-left: auto !important; } #view3d.v3-nordic.v3-ny .v3-pop label > input[type="checkbox"].v3-sw, #view3d.v3-nordic.v3-ny #v3SnapPop label > :last-child, #view3d.v3-nordic.v3-ny .v3-pop:has(#v3Step) label > :last-child { margin-left: auto !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-chk, #view3d.v3-nordic.v3-ny .v3-pop .v3-chk * { font-weight: 400 !important; } #view3d.v3-nordic.v3-ny #v3UiUnlock { display: none !important; }
+#view3d.v3-nordic.v3-ny #v3Views { width: 264px !important; } #view3d.v3-nordic.v3-ny #v3TcvAll { display: none !important; } #view3d.v3-nordic.v3-ny #v3TcvD > summary > * { white-space: nowrap; } #view3d.v3-nordic.v3-ny #v3TcvRef svg { width: 14px !important; height: 14px !important; } #view3d.v3-nordic.v3-ny #v3TcvRef { width: 24px !important; padding: 0 !important; margin-left: auto !important; }
+#view3d.v3-nordic.v3-ny .ifc-fmt { display: flex !important; align-items: center; height: 28px; padding: 0 8px !important; margin: 0 !important; } #view3d.v3-nordic.v3-ny .ifc-fmt-l { flex: 1; font-size: 12px !important; font-weight: 400 !important; color: #1c2126 !important; } #view3d.v3-nordic.v3-ny .ifc-fmt-h { display: none !important; } #view3d.v3-nordic.v3-ny .ifc-fmt-s { padding: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; overflow: hidden; } #view3d.v3-nordic.v3-ny .ifc-fmt-s button { height: 22px !important; min-height: 0 !important; padding: 0 9px !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: #1c2126 !important; font-size: 11px !important; font-weight: 400 !important; box-shadow: none !important; } #view3d.v3-nordic.v3-ny .ifc-fmt-s button.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+/* kommentarsrutan */
+#view3d.v3-nordic.v3-ny .v3-cpop { border: 1px solid var(--n-line) !important; border-radius: 4px !important; box-shadow: 0 8px 28px rgba(28, 33, 38, .18) !important; background: #fff !important; backdrop-filter: none !important; } #view3d.v3-nordic.v3-ny .v3-cpop-badge { width: 20px !important; height: 20px !important; border-radius: 3px !important; box-shadow: none !important; } #view3d.v3-nordic.v3-ny .v3-cpop-badge svg { width: 12px !important; height: 12px !important; } #view3d.v3-nordic.v3-ny .v3-cpop-t em { display: none !important; } #view3d.v3-nordic.v3-ny .v3-cpop-cols button { width: 16px !important; height: 16px !important; min-height: 0 !important; } #view3d.v3-nordic.v3-ny .v3-cpop button:not(.v3-cpop-cols button) { height: 28px !important; min-height: 0 !important; border-radius: 3px !important; box-shadow: none !important; font-weight: 400 !important; }
+/* hjälpen */
+#view3d.v3-nordic.v3-ny .v3-help-rust, #view3d.v3-nordic.v3-ny .v3-wide[onclick*="rust3d"] { width: auto !important; height: 26px !important; border: 0 !important; padding: 0 !important; background: none !important; color: #6a31b3 !important; font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-montp, #view3d.v3-nordic.v3-ny .v3-mt { background: #fff !important; }
+
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child:is([data-v3add], [data-lvgrp]) { min-height: 0 !important; height: 26px !important; flex-direction: row !important; padding: 0 6px !important; border: 0 !important; gap: 7px !important; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button:first-child > span { display: block !important; -webkit-line-clamp: none; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t > button.v3-lv-star:not(:hover) { opacity: 0; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-t:hover > button.v3-lv-star { opacity: 1; }
+#view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > summary { justify-content: flex-start !important; } #view3d.v3-nordic.v3-ny .v3-side.v3-docked > details > summary > * { flex: 0 1 auto; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-side, .v3-dlg, .v3-vp, .v3-dock) .v3-in > input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) { height: 26px !important; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-card-h::after { display: none !important; } #view3d.v3-nordic.v3-ny .v3-n4-sida .v3-chips { grid-template-columns: 1fr !important; }
+/* Visa-menyn: rader i samma höjd, förklaringen kommer när man håller över */
+#view3d.v3-nordic.v3-ny #v3Show :is(em, small).sh-d, #view3d.v3-nordic.v3-ny .v3-pop .sh-r em, #view3d.v3-nordic.v3-ny .v3-pop .sh-r small { display: none !important; }
+
+/* ---- En och samma växel och radhöjd i alla menyer ---- */
+#view3d.v3-nordic.v3-ny :is(.v3-snappop button.v3-snaprow, .v3-pop .v3-orig-row, .v3-pop .v3-lay-sw-row, .v3-ldd-m label.v3-lib-sw, .v3-ldd-m label) { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; min-height: 28px !important; padding: 0 8px !important; margin: 0 !important; border-radius: 3px !important; background: none !important; font-size: 12px !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-snappop button.v3-snaprow, .v3-pop .v3-orig-row, .v3-pop .v3-lay-sw-row):hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .v3-orig-row > span:first-child { flex: 1; } #view3d.v3-nordic.v3-ny .v3-pop :is(.v3-orig-row, .v3-lay-sw-row) b { font-size: 12px !important; font-weight: 400 !important; color: #1c2126 !important; } #view3d.v3-nordic.v3-ny .v3-pop :is(.v3-orig-row, .v3-lay-sw-row) small { display: none !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-lib-sw-k, .v3-snaprow > i) { position: relative; flex: 0 0 26px !important; width: 26px !important; height: 14px !important; margin: 0 !important; border: 0 !important; border-radius: 7px !important; background: #c3c8cd !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-lib-sw-k, .v3-snaprow > i)::after { content: ""; position: absolute; left: 2px !important; top: 2px !important; width: 10px !important; height: 10px !important; border-radius: 50% !important; background: #fff !important; box-shadow: none !important; transform: none !important; }
+#view3d.v3-nordic.v3-ny input:checked ~ .v3-lib-sw-k, #view3d.v3-nordic.v3-ny .v3-snaprow.on > i { background: #7a3fc4 !important; } #view3d.v3-nordic.v3-ny input:checked ~ .v3-lib-sw-k::after, #view3d.v3-nordic.v3-ny .v3-snaprow.on > i::after { transform: translateX(12px) !important; }
+#view3d.v3-nordic.v3-ny .v3-snappop { width: 200px !important; } #view3d.v3-nordic.v3-ny .v3-snapstep { display: flex !important; align-items: center; justify-content: space-between; height: 32px; padding: 0 8px !important; margin: 0 !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-snapstep select { width: 80px !important; height: 26px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .sh-b { padding: 0 0 4px 24px !important; } #view3d.v3-nordic.v3-ny .v3-pop .sh-h { font-weight: 600 !important; } #view3d.v3-nordic.v3-ny .v3-pop .sh-h > :last-child { margin-left: auto; }
+#view3d.v3-nordic.v3-ny .v3-pop :is(.v3-segs, .v3-seg) { display: flex !important; gap: 0 !important; padding: 0 !important; margin: 2px 8px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; overflow: hidden; box-shadow: none !important; } #view3d.v3-nordic.v3-ny .v3-pop :is(.v3-segs, .v3-seg) button { flex: 1; justify-content: center !important; height: 26px !important; min-height: 0 !important; padding: 0 4px !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: #1c2126 !important; font-size: 11px !important; font-weight: 400 !important; box-shadow: none !important; } #view3d.v3-nordic.v3-ny .v3-pop :is(.v3-segs, .v3-seg) button.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+/* inställningsrutorna i Lager */
+#view3d.v3-nordic.v3-ny .v3-ldd-m { padding: 4px !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; background: #fff !important; box-shadow: 0 6px 20px rgba(28, 33, 38, .14) !important; } #view3d.v3-nordic.v3-ny .v3-ldd-m :is(b, strong, span) { font-weight: 400 !important; } #view3d.v3-nordic.v3-ny .v3-ldd-m :is(em, small) { display: none !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-set-h, .v3-ldd-m .v3-set-h) { height: 24px; margin: 4px 0 0 !important; padding: 6px 8px 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: #5a646d !important; font-size: 11px !important; font-weight: 600 !important; line-height: 16px !important; }
+#view3d.v3-nordic.v3-ny .v3-ldd-m > div:has(input[type="range"]) { padding: 4px 8px !important; margin: 0 !important; } #view3d.v3-nordic.v3-ny .v3-ldd-m #v3Reset3d { margin: 4px 0 !important; border: 1px solid var(--n-line) !important; background: #fff !important; color: #1c2126 !important; border-radius: 3px !important; }
+/* flikar i dialoger (Kopiera special med flera) */
+#view3d.v3-nordic.v3-ny .v3-dlg .v3-segs { display: flex !important; gap: 0 !important; padding: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; overflow: hidden; } #view3d.v3-nordic.v3-ny .v3-dlg .v3-segs button { flex: 1; height: 26px !important; min-height: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; color: #1c2126 !important; font-weight: 400 !important; box-shadow: none !important; } #view3d.v3-nordic.v3-ny .v3-dlg .v3-segs button.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+
+/* ---- Kommentaren i högermenyn ---- */
+#view3d.v3-nordic.v3-ny .v3-dock-body:has(> #v3CPop:not(.hidden)) > :not(#v3CPop) { display: none !important; }
+#view3d.v3-nordic.v3-ny #v3CPop.v3-vp { left: auto !important; right: 12px !important; top: 50px !important; opacity: 1 !important; width: 300px; padding: 0 12px 12px !important; }
+#view3d.v3-nordic.v3-ny #v3CPop.v3-docked { position: static !important; width: auto !important; max-width: none !important; max-height: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible; }
+#view3d.v3-nordic.v3-ny #v3CPop.v3-vp .v3-cpop-h { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0 -12px 10px !important; padding: 0 8px 0 12px !important; border-bottom: 1px solid var(--n-line); } #view3d.v3-nordic.v3-ny #v3CPop.v3-vp .v3-cpop-badge { min-width: 20px !important; padding: 0 !important; font-size: 11px !important; } #view3d.v3-nordic.v3-ny #v3CPop.v3-vp .v3-cpop-t b { font-size: 13px !important; font-weight: 600 !important; }
+#view3d.v3-nordic.v3-ny #v3CPop .v3-cpop-tb button { width: 26px !important; height: 26px !important; padding: 0 !important; border: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny #v3CPop .v3-cpop-tb button:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny #v3CPop .v3-cpop-st { gap: 0 !important; padding: 0 !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; overflow: hidden; } #view3d.v3-nordic.v3-ny #v3CPop .v3-cpop-st button { height: 26px !important; border: 0 !important; border-radius: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny #v3CPop .v3-cpop-st button.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny #v3CPop textarea { border: 1px solid var(--n-line) !important; border-radius: 3px !important; font-size: 12px !important; box-shadow: none !important; } #view3d.v3-nordic.v3-ny #v3CPop textarea:focus { border-color: #7a3fc4 !important; outline: 0 !important; } #view3d.v3-nordic.v3-ny #v3CPop.v3-docked .v3-cpop-body { max-height: none !important; }
+#view3d.v3-nordic.v3-ny #v3CPop .v3-csec { margin: 0 -12px !important; border: 0 !important; border-radius: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny #v3CPop .v3-csec > summary { display: flex; align-items: center; height: 28px !important; min-height: 0 !important; margin: 0 !important; padding: 0 12px !important; border-top: 1px solid var(--n-line); border-radius: 0 !important; background: var(--ny-yta) !important; font-size: 12px !important; font-weight: 600 !important; } #view3d.v3-nordic.v3-ny #v3CPop .v3-csec[open] > summary { border-bottom: 1px solid var(--n-line); } #view3d.v3-nordic.v3-ny #v3CPop .v3-csec > :not(summary) { padding-left: 12px !important; padding-right: 12px !important; }
+/* ---- Biblioteket: sök + kugghjul, favoriter, kategorier som träd ---- */
+#view3d.v3-nordic.v3-ny .v3-lv-seg, #view3d.v3-nordic.v3-ny #v3MuLibChips, #view3d.v3-nordic.v3-ny .v3-lv-gearp label:has(#v3PlacedSw) { display: none !important; }
+#view3d.v3-nordic.v3-ny #v3PalAdd.v3-lv-on { position: relative; } #view3d.v3-nordic.v3-ny .v3-lv-top { position: absolute !important; right: 0; top: 0; z-index: 3; height: 28px; margin: 0 !important; padding: 0 !important; } #view3d.v3-nordic.v3-ny .v3-lv-gear { width: 28px !important; height: 28px !important; border: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny .v3-lv-gear:hover { background: var(--ny-yta) !important; } #view3d.v3-nordic.v3-ny #v3PalAdd #v3PalSearch { width: calc(100% - 34px) !important; margin: 0 0 8px !important; }
+#view3d.v3-nordic.v3-ny .v3-lv-gearp { right: 0 !important; left: auto !important; top: 32px !important; width: 220px !important; padding: 4px !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; background: #fff !important; box-shadow: 0 6px 20px rgba(28, 33, 38, .14) !important; } #view3d.v3-nordic.v3-ny .v3-lv-gbtns { display: block !important; padding: 0 !important; } #view3d.v3-nordic.v3-ny .v3-lv-gbtns button, #view3d.v3-nordic.v3-ny .v3-lv-gearp label { display: flex !important; align-items: center; justify-content: flex-start; width: 100%; height: 28px !important; min-height: 0 !important; padding: 0 8px !important; margin: 0 !important; border: 0 !important; background: none !important; font-size: 12px !important; font-weight: 400 !important; } #view3d.v3-nordic.v3-ny .v3-lv-gearp label { justify-content: space-between; } #view3d.v3-nordic.v3-ny .v3-lv-gearp em { display: none !important; } #view3d.v3-nordic.v3-ny .v3-lv-gearp b { font-weight: 400 !important; } #view3d.v3-nordic.v3-ny .v3-lv-gbtns button:hover { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny #v3Lib .v3-lv-h { display: flex; align-items: center; height: 28px; margin: 4px -8px 0 -10px !important; padding: 0 10px !important; border: solid var(--n-line); border-width: 1px 0; background: var(--ny-yta) !important; font-size: 12px !important; font-weight: 600 !important; color: #1c2126 !important; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-h a { margin-left: auto; font-weight: 400 !important; font-size: 11px !important; color: #6a31b3 !important; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-h + .v3-lv-grid { padding: 4px 0 !important; }
+#view3d.v3-nordic.v3-ny #v3Lib button.v3-lv-sec { display: flex !important; align-items: center; gap: 8px !important; width: 100%; height: 26px !important; min-height: 0 !important; margin: 0 !important; padding: 0 4px !important; border: 0 !important; border-radius: 3px !important; background: none !important; font-size: 12px !important; font-weight: 400 !important; color: #1c2126 !important; } #view3d.v3-nordic.v3-ny #v3Lib button.v3-lv-sec:hover { background: var(--ny-yta) !important; } #view3d.v3-nordic.v3-ny #v3Lib button.v3-lv-sec > i { flex: 0 0 5px; width: 5px; height: 5px; margin: 0 4px !important; font-size: 0 !important; border: solid #5a646d; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); } #view3d.v3-nordic.v3-ny #v3Lib button.v3-lv-sec.open > i { transform: rotate(45deg); } #view3d.v3-nordic.v3-ny #v3Lib button.v3-lv-sec > span { flex: 1; text-align: left; } #view3d.v3-nordic.v3-ny #v3Lib button.v3-lv-sec > em { font-style: normal; font-size: 11px !important; color: #5a646d !important; } #view3d.v3-nordic.v3-ny #v3Lib .v3-lv-sec + .v3-lv-grid { grid-template-columns: 1fr !important; padding: 0 0 4px 20px !important; }
+#view3d.v3-nordic.v3-ny .v3-mu-ov, #view3d.v3-nordic.v3-ny .v3-mu-kpis { background: #fff !important; }
+/* listrutor: hela texten syns i höjdled */
+#view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-side, .v3-dock, .v3-dlg) select { padding: 0 22px 0 8px !important; line-height: normal !important; }
+/* samma växel även i Lagers inställningar, bubblor och utskrift */
+#view3d.v3-nordic.v3-ny .v3-lay-sw { position: relative; flex: 0 0 26px !important; width: 26px !important; height: 14px !important; margin: 0 !important; } #view3d.v3-nordic.v3-ny .v3-lay-sw > i { position: absolute; inset: 0 !important; width: 26px !important; height: 14px !important; margin: 0 !important; border: 0 !important; border-radius: 7px !important; background: #c3c8cd !important; box-shadow: none !important; } #view3d.v3-nordic.v3-ny .v3-lay-sw > i::after { content: ""; position: absolute; left: 2px !important; top: 2px !important; width: 10px !important; height: 10px !important; border-radius: 50% !important; background: #fff !important; box-shadow: none !important; transform: none !important; } #view3d.v3-nordic.v3-ny .v3-lay-sw > input:checked ~ i { background: #7a3fc4 !important; } #view3d.v3-nordic.v3-ny .v3-lay-sw > input:checked ~ i::after { transform: translateX(12px) !important; }
+#view3d.v3-nordic.v3-ny .v3-ldd-m .v3-pcs { padding: 0 !important; border: 0 !important; background: none !important; }
+#view3d.v3-nordic.v3-ny .v3-ldd-m .v3-pcs > .v3-set-h { border: 0 !important; background: none !important; box-shadow: none !important; }
+#view3d.v3-nordic.v3-ny .v3-ldd-m .v3-pcs > button { height: 26px !important; min-height: 0 !important; width: calc(100% - 16px) !important; margin: 4px 8px !important; padding: 0 8px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; color: #1c2126 !important; font-size: 11px !important; font-weight: 400 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-ldd-m .v3-pcs-g output { margin-left: auto; color: #5a646d; font-size: 11px !important; } #view3d.v3-nordic.v3-ny .v3-ldd-m .v3-pcs-g input[type="range"] { flex: 0 0 90px; width: 90px !important; }
+#view3d.v3-nordic.v3-ny #v3MontDock { background: #fff !important; }
+
+#view3d.v3-nordic.v3-ny #v3CPop.v3-vp > :is(.v3-cpop-h, .v3-csec) { max-width: none !important; width: auto !important; }
+/* ---- Foten: lugna textknappar, inga färgade piller ---- */
+#view3d.v3-nordic.v3-ny .v3-foot button { border-radius: 3px !important; box-shadow: none !important; font-size: 12px !important; font-weight: 400 !important; } #view3d.v3-nordic.v3-ny .v3-foot button.on { background: none !important; color: #6a31b3 !important; } #view3d.v3-nordic.v3-ny .v3-foot button:hover { background: #e6e8ea !important; } #view3d.v3-nordic.v3-ny .v3-foot :is(label, span, select, em, b) { font-size: 12px !important; font-weight: 400 !important; }
+/* ---- Bubblor, armering, utskrift och övriga verktygspaneler ---- */
+#view3d.v3-nordic.v3-ny .v3-vp h4 { margin: 0 !important; font-size: 13px !important; font-weight: 600 !important; } #view3d.v3-nordic.v3-ny .v3-vp .badge { padding: 0 6px !important; border: 0 !important; border-radius: 3px !important; background: var(--ny-yta) !important; color: #5a646d !important; font-size: 11px !important; font-weight: 400 !important; text-transform: none !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-dock, .v3-side) :is(.warn, .v3-warn) { border: 0 !important; border-left: 2px solid #d08a00 !important; border-radius: 0 !important; background: #fbf7ee !important; color: #1c2126 !important; padding: 6px 8px !important; font-size: 11px !important; } #view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-dock) .warn * { color: inherit !important; }
+#view3d.v3-nordic.v3-ny :is(.v3-vp, .v3-dock) button:not(.v3-dock-grip, .v3-lsec-t, [data-kcol]) { min-height: 0 !important; } #view3d.v3-nordic.v3-ny .v3-vp button.go, #view3d.v3-nordic.v3-ny .v3-vp button.pri { height: 28px !important; border-radius: 3px !important; font-weight: 400 !important; font-size: 12px !important; }
+
+/* ---- Rubrikraden i alla paneler: rubrik, A–Ö, fäll ihop. Ligger kvar tillsammans med filtret när man rullar ---- */
+@media (min-width: 701px) {
+  #view3d.v3-nordic.v3-ny .v3-pal { padding: 0 0 8px !important; } #view3d.v3-nordic.v3-ny .v3-pal > .v3-pal-head { position: sticky; top: 0; z-index: 12; background: #fff; margin: 0 !important; }
+  #view3d.v3-nordic.v3-ny #v3PalTitle { position: sticky; top: 36px; z-index: 11; display: flex; align-items: center; height: 36px !important; margin: 0 !important; padding: 0 12px !important; background: #fff; font-size: 13px !important; line-height: 36px !important; }
+  #view3d.v3-nordic.v3-ny .v3-pal > :is(.cl-all, .v3-nv-az) { position: absolute !important; top: 41px !important; z-index: 13 !important; width: 26px !important; height: 26px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; display: grid !important; place-items: center; border: 0 !important; border-radius: 3px !important; background: none !important; color: #5a646d !important; } #view3d.v3-nordic.v3-ny .v3-pal > .cl-all { right: 8px !important; } #view3d.v3-nordic.v3-ny .v3-pal > .v3-nv-az { right: 36px !important; } #view3d.v3-nordic.v3-ny .v3-pal > .v3-nv-az[hidden] { display: none !important; }
+  #view3d.v3-nordic.v3-ny .v3-pal > .v3-paltab { padding: 0 12px !important; } #view3d.v3-nordic.v3-ny .v3-pal > #v3PalPlan { padding: 0 !important; }
+  #view3d.v3-nordic.v3-ny .v3-pal > .v3-paltab > :is(.v3-lay-top, .v3-pp-q, #v3PalSearch, .v3-nv-q) { position: sticky !important; top: 72px !important; z-index: 10; margin: 0 0 8px !important; } #view3d.v3-nordic.v3-ny .v3-pal > .v3-paltab > .v3-lay-top { background: #fff; } #view3d.v3-nordic.v3-ny #v3LayFold { display: none !important; } #view3d.v3-nordic.v3-ny .v3-pal > .v3-paltab > .v3-lay-top input { flex: 1; width: 100% !important; }
+  #view3d.v3-nordic.v3-ny .v3-pal .v3-pp-q, #view3d.v3-nordic.v3-ny .v3-pal #v3PalSearch, #view3d.v3-nordic.v3-ny .v3-side .v3-psearch { background-color: #f3f4f5 !important; }
+  #view3d.v3-nordic.v3-ny .v3-pal > .v3-paltab.v3-lv-on > .v3-lv-top { position: sticky !important; top: 72px !important; float: right; z-index: 14; } #view3d.v3-nordic.v3-ny .v3-pal > .v3-paltab.v3-lv-on > #v3PalSearch { display: block; }
+}
+#view3d.v3-nordic.v3-ny .v3-nv-az { display: grid !important; place-items: center; width: 26px !important; height: 26px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 3px !important; background: none !important; color: #5a646d !important; } #view3d.v3-nordic.v3-ny .v3-nv-az:hover, #view3d.v3-nordic.v3-ny .cl-all:hover { background: var(--ny-yta) !important; } #view3d.v3-nordic.v3-ny .v3-nv-az.on { background: var(--ny-val) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny [hidden].v3-gr, #view3d.v3-nordic.v3-ny [hidden].v3-grp { display: none !important; }
+/* ---- Avsnittsrubriker: samma list, kant till kant, överallt ---- */
+#view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-side, .v3-vp) details.v3-ps { margin: 0 -12px !important; border: 0 !important; background: none !important; } #view3d.v3-nordic.v3-ny :is(.v3-pal, .v3-side, .v3-vp) details.v3-ps > summary { display: flex !important; align-items: center; gap: 8px; height: 28px !important; min-height: 0 !important; margin: 0 !important; padding: 0 12px !important; border: solid var(--n-line) !important; border-width: 1px 0 !important; border-radius: 0 !important; background: var(--ny-yta) !important; font-size: 12px !important; font-weight: 600 !important; list-style: none; } #view3d.v3-nordic.v3-ny details.v3-ps + details.v3-ps > summary { border-top-width: 0 !important; }
+#view3d.v3-nordic.v3-ny details.v3-ps > summary > em { margin-left: auto; font-size: 11px !important; font-weight: 400 !important; color: #5a646d !important; } #view3d.v3-nordic.v3-ny details.v3-ps > :not(summary) { box-sizing: border-box; margin-left: 12px !important; margin-right: 12px !important; width: calc(100% - 24px) !important; }
+#view3d.v3-nordic.v3-ny details.v3-ps > summary::before, #view3d.v3-nordic.v3-ny .v3-lsec-t > i:first-child { content: "" !important; position: static !important; flex: 0 0 5px !important; width: 5px !important; height: 5px !important; min-width: 0 !important; margin: 0 4px 0 2px !important; font-size: 0 !important; border: solid #5a646d !important; border-width: 0 1.5px 1.5px 0 !important; background: none !important; transform: rotate(-45deg) !important; } #view3d.v3-nordic.v3-ny details.v3-ps[open] > summary::before, #view3d.v3-nordic.v3-ny .v3-lsec-t[aria-expanded="true"] > i:first-child { transform: rotate(45deg) !important; } #view3d.v3-nordic.v3-ny details.v3-ps > summary::after { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-lsec-h { height: 28px !important; margin: 0 -12px !important; padding: 0 12px !important; border-radius: 0 !important; border: solid var(--n-line) !important; border-width: 1px 0 !important; background: var(--ny-yta) !important; } #view3d.v3-nordic.v3-ny .v3-pal .v3-lsec, #view3d.v3-nordic.v3-ny .v3-pal .v3-msec { margin: -1px 0 0 !important; padding: 0 !important; border: 0 !important; } #view3d.v3-nordic.v3-ny .v3-pal .v3-lsec-b { padding: 4px 0 !important; } #view3d.v3-nordic.v3-ny .v3-lsec.shut > .v3-lsec-b, #view3d.v3-nordic.v3-ny .v3-lsec-b:empty { display: none !important; }
+#view3d.v3-nordic.v3-ny #v3PalLayers > #v3PalComments { padding: 0 !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pp-asm { padding: 0 0 8px !important; } #view3d.v3-nordic.v3-ny .v3-pp-asm .v3-pp-ck { display: flex; align-items: center; gap: 8px; height: 26px; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-pal .v3-n4-topp, #view3d.v3-nordic.v3-ny .v3-n4 > * { margin-left: 0 !important; margin-right: 0 !important; } #view3d.v3-nordic.v3-ny .v3-n4-sida .v3-card > .v3-lsec-h { margin: 0 -12px !important; } #view3d.v3-nordic.v3-ny .v3-n4-sida .v3-n4-l { padding: 0 12px !important; }
+/* byggdel till höger */
+#view3d.v3-nordic.v3-ny .v3-side .v3-acts { margin: 0 -12px !important; padding: 2px 8px !important; border: solid var(--n-line); border-width: 1px 0; } #view3d.v3-nordic.v3-ny .v3-side .v3-acts .v3-act { width: 26px !important; height: 26px !important; min-width: 0 !important; border: 0 !important; background: none !important; }
+/* menydetaljer */
+#view3d.v3-nordic.v3-ny .v3-snaprow.on, #view3d.v3-nordic.v3-ny .v3-snaprow.on > span { color: #1c2126 !important; } #view3d.v3-nordic.v3-ny .v3-pop .sh-h :is(svg:first-child, .ui-ic) { width: 15px !important; height: 15px !important; color: #5a646d !important; stroke: currentColor; } #view3d.v3-nordic.v3-ny .v3-pop .sh-h :is(em, i, small, .sh-n) { background: none !important; padding: 0 !important; font-size: 11px !important; font-weight: 400 !important; font-style: normal; color: #5a646d !important; } #view3d.v3-nordic.v3-ny #v3BldgBtn { width: calc(100% - 8px) !important; }
+#view3d.v3-nordic.v3-ny .v3-pop .sh-sec, #view3d.v3-nordic.v3-ny .v3-pop [data-sh] { margin: 0 !important; padding: 0 !important; } #view3d.v3-nordic.v3-ny #v3ShQ { background-color: #f3f4f5 !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny #v3ShHead button { font-size: 12px !important; height: 26px !important; }
+#view3d.v3-nordic.v3-ny :is(#v3GaViewPop, .v3-ga-vp) { padding: 4px 8px 8px !important; border: 1px solid var(--n-line) !important; border-radius: 4px !important; background: #fff !important; backdrop-filter: none !important; opacity: 1 !important; box-shadow: 0 6px 20px rgba(28, 33, 38, .14) !important; }
+
+@media (min-width: 701px) { #view3d.v3-nordic.v3-ny #v3Pal.v3-pal > button.cl-all, #view3d.v3-nordic.v3-ny #v3Pal.v3-pal > button.v3-nv-az { top: 41px !important; transform: none !important; } #view3d.v3-nordic.v3-ny #v3Pal #v3PalPlan .v3-n4 > * { margin-left: 0 !important; margin-right: 0 !important; } }
+#view3d.v3-nordic.v3-ny .v3-geo-b button { font-weight: 400 !important; }
+
+#view3d.v3-nordic.v3-ny .v3-n4-grp { display: flex; align-items: center; gap: 8px; padding: 0 12px 8px !important; font-size: 12px; color: #5a646d; } #view3d.v3-nordic.v3-ny .v3-n4-grp select { flex: 1; min-width: 0; height: 26px !important; font-size: 12px !important; }
