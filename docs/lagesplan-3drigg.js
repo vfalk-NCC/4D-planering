@@ -2,6 +2,7 @@
    – Ett reglage och ett fält per led: sväng, bomvinkel, jibbvinkel, utskjut, krokhöjd, sticka, skopa … Ritas direkt medan man drar.
    – Sparas på placeringen (p.led, svängen i p.slew), följer med i kopior, 4D och IFC-exporten.
    – Lägen (knappar), vallistor (redskap, lastklass) och mått på valda punkter kommer ur riggen. Delar som hör till ett annat val ritas inte.
+   – Egna lägen sparas på placeringen (p.rlagen), och lägesknapparna kör modellen dit (lagesplan-3drorelse.js).
    – Spetsens och krokens radie och höjd räknas om när riggen har punkterna "spets" och "krok". */
 
 const l3rgFmt = v => String(Math.round(v * 10) / 10).replace(".", ",");
@@ -30,6 +31,27 @@ function l3riggInfo(p) {
   const L = placeRiggLos(p), rad = ([n, t, nar, bara]) => { const q = L.galler(nar) ? placeRiggPunkt(p, n) : null; return q ? `${escHtml(t)}: ${bara === "h" ? "" : `radie <b>${l3rgFmt(Math.hypot(q[0], q[1]))} m</b>, `}höjd <b>${l3rgFmt(q[2])} m</b>` : ""; };
   return (rig.visa && rig.visa.length ? rig.visa : [["spets", "Spets"], ["krok", "Krok"], ["skopa", "Skopspets"]]).map(rad).filter(Boolean).join("<br>");
 }
+/* Lägger ett eller flera värden på placeringen. Utgångsvärdet sparas inte. */
+function l3riggSatt(p, varden) {
+  const n = { ...(p.led || {}) }, leder = placeRiggOf(p).leder;
+  Object.entries(varden).forEach(([id, v]) => {
+    if (id === "slew") { p.slew = Math.round(placeKranSlew({ slew: v }) * 10) / 10; if (!p.slew) delete p.slew; return; }
+    const l = leder.find(x => x.id === id); if (!l) return;
+    const r = Math.round(Math.max(l.min ?? -Infinity, Math.min(l.max ?? Infinity, v)) * 100) / 100; if (Math.abs(r - l.v0) < 0.0051) delete n[id]; else n[id] = r;
+  });
+  if (Object.keys(n).length) p.led = n; else delete p.led;
+}
+/* Reglagen, fälten och måtten i rutan efter ställningen i p. alla: även reglaget som har fokus (under en körning). */
+function l3riggVisa(side, p, alla) {
+  const L = placeRiggLos(p); if (!side || !L) return;
+  const V = L.varden, ledig = i => document.activeElement !== i || (alla && i.type !== "text");
+  l3riggLeder(p).forEach(l => { if (!l.nar) return; const r = side.querySelector(`[data-rigg-rad="${CSS.escape(l.id)}"]`); if (r) r.style.display = L.galler(l.nar) ? "block" : "none"; });
+  side.querySelectorAll("[data-rigg]").forEach(i => { if (ledig(i)) i.value = V[i.dataset.rigg]; });
+  side.querySelectorAll("[data-rigg-n]").forEach(i => { if (ledig(i)) i.value = l3rgFmt(V[i.dataset.riggN]); });
+  const sl = side.querySelector('[data-kran="slew"]'), sn = side.querySelector('[data-kran="slewN"]'); if (sl && ledig(sl)) sl.value = V.slew; if (sn && ledig(sn)) sn.value = l3rgFmt(V.slew);   // rutan Kran
+  const el = side.querySelector("[data-rigg-info]"); if (el) el.innerHTML = l3riggInfo(p);
+  const ki = side.querySelector("[data-kran-info]"), k = ki && placeKranOf(p.type); if (k) ki.innerHTML = placeRiggInfo(p, k.info).map(([a, b]) => `${escHtml(a)} <b>${escHtml(b)}</b>`).join(" · ");
+}
 const l3riggRing = p => Number(p.R) > 0 && !!p.reachMode && p.reachMode !== "off";
 function l3riggHtml(p) {
   const A = (placeLib(p.type) || {}).model;
@@ -46,7 +68,7 @@ function l3riggHtml(p) {
       <div class="v3-in" style="width:76px;"><input type="text" inputmode="decimal" data-rigg-n="${esc(l.id)}" value="${l3rgFmt(V[l.id])}" /><em>${m ? "m" : esc(l.enhet ?? "°")}</em></div></div></label>`;
   };
   return `<div class="v3-sec">Rörliga delar</div>
-    ${(rig.lagen || []).length ? `<div class="v3-kran-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 0 8px;">${rig.lagen.map((x, i) => `<button type="button" data-rigg-lage="${i}" title="Ställer alla rörliga delar i läget ${esc(x.namn)}">${esc(x.namn)}</button>`).join("")}</div>` : ""}
+    ${l3rkHtml([p])}
     ${leder.map(falt).join("")}
     ${rv ? `<label class="v3-chk" style="display:block;margin:6px 0;" title="Största räckvidden från svängaxeln. Färg och form ställs under Räckvidd."><input type="checkbox" data-rigg-ring ${l3riggRing(p) ? "checked" : ""} /> Visa räckvidden ${l3rgFmt(rv)} m som ring</label>` : ""}
     <div class="v3-kran-btns" style="margin:2px 0 6px;"><button type="button" data-rigg-0 style="width:100%;" title="Alla rörliga delar som i biblioteket">Återställ ställningen</button></div>
@@ -55,31 +77,14 @@ function l3riggHtml(p) {
 function l3riggBind(side, p) {
   const leder = l3riggLeder(p); if (!leder.length) return;
   let snap = false, t = 0;
-  const start = () => { if (!snap) { placeSnapshot(); snap = true; } };
+  const start = () => { l3rkStoppa(p.id); if (!snap) { placeSnapshot(); snap = true; } };
   const save = () => { clearTimeout(t); t = setTimeout(() => { placeTouch(p); l3Changed(); }, 120); };
-  const show = () => {
-    const L = placeRiggLos(p), V = L.varden;
-    leder.forEach(l => { if (!l.nar) return; const r = side.querySelector(`[data-rigg-rad="${CSS.escape(l.id)}"]`); if (r) r.style.display = L.galler(l.nar) ? "block" : "none"; });
-    side.querySelectorAll("[data-rigg]").forEach(i => { if (document.activeElement !== i) i.value = V[i.dataset.rigg]; });
-    side.querySelectorAll("[data-rigg-n]").forEach(i => { if (document.activeElement !== i) i.value = l3rgFmt(V[i.dataset.riggN]); });
-    const el = side.querySelector("[data-rigg-info]"); if (el) el.innerHTML = l3riggInfo(p);
-    const ki = side.querySelector("[data-kran-info]"), k = ki && placeKranOf(p.type); if (k) ki.innerHTML = placeRiggInfo(p, k.info).map(([a, b]) => `${escHtml(a)} <b>${escHtml(b)}</b>`).join(" · ");
-  };
-  /* Lägger ett eller flera värden på placeringen. Utgångsvärdet sparas inte. */
-  const satt = varden => {
-    const n = { ...(p.led || {}) };
-    Object.entries(varden).forEach(([id, v]) => {
-      if (id === "slew") { p.slew = Math.round(placeKranSlew({ slew: v }) * 10) / 10; if (!p.slew) delete p.slew; return; }
-      const l = placeRiggOf(p).leder.find(x => x.id === id); if (!l) return;
-      const r = Math.round(Math.max(l.min ?? -Infinity, Math.min(l.max ?? Infinity, v)) * 100) / 100; if (r === l.v0) delete n[id]; else n[id] = r;
-    });
-    if (Object.keys(n).length) p.led = n; else delete p.led;
-  };
+  const show = () => l3riggVisa(side, p), satt = varden => l3riggSatt(p, varden);
   const rita = () => { l3riggApply(p); if (typeof l3kranRiggMoved === "function") l3kranRiggMoved(p, side); l3Render(); show(); save(); };
-  const set = (id, v) => { start(); satt({ [id]: v }); rita(); };
+  const set = (id, v) => { start(); satt({ [id]: v }); rita(); const i = side.querySelector(`[data-rigg="${CSS.escape(id)}"]`); if (i) i.value = v; };   // avbröts en körning står reglaget kvar där man drar
   side.querySelectorAll("[data-rigg]").forEach(i => { i.oninput = () => set(i.dataset.rigg, Number(i.value)); i.onchange = () => { snap = false; }; });
   side.querySelectorAll("[data-rigg-n]").forEach(i => { i.onchange = () => { const v = Number(String(i.value).replace(",", ".")); if (isFinite(v)) set(i.dataset.riggN, v); snap = false; i.blur(); show(); }; });
-  side.querySelectorAll("[data-rigg-lage]").forEach(b => { b.onclick = () => { snap = false; start(); satt(placeRiggOf(p).lagen[Number(b.dataset.riggLage)].varden); rita(); snap = false; }; });
+  l3rkBind(side, [p]);
   const ring = side.querySelector("[data-rigg-ring]");
   if (ring) ring.onchange = () => { snap = false; start(); if (ring.checked) { p.R = Math.round(placeRiggOf(p).rackvidd * placeScale(p) * 100) / 100; if (p.reachMode !== "cyl") p.reachMode = "ring"; } else p.reachMode = "off"; placeTouch(p); l3RebuildOne(p); l3Changed(); snap = false; side.dataset.id = ""; l3RenderSide(); };
   const z = side.querySelector("[data-rigg-0]");

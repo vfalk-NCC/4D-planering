@@ -81,7 +81,7 @@ const PP = [
     console.log(`OK: hissmasten växer från ${h0.topp} till ${h1.topp} m, likadant i IFC:n`);
 
     // 4) betongpumpen: färdigt läge med en tryckning, räckvidden som ring, ett ångra-steg, återställ
-    const B = await ny('maskin-betongpump'), b0 = await lage(B); await page.evaluate(() => document.querySelector('[data-rigg-lage="1"]').onclick()); const b1 = await lage(B);
+    await page.evaluate(() => l3SetPref('rkTempo', 0)); const B = await ny('maskin-betongpump'), b0 = await lage(B); await page.evaluate(() => document.querySelector('[data-rigg-lage="1"]').onclick()); const b1 = await lage(B);
     await page.evaluate(() => { const r = document.querySelector('[data-rigg-ring]'); r.checked = true; r.onchange(); }); const b2 = await lage(B);
     if (!b1.led || b1.topp === b0.topp || b2.ring !== 'ring' || Math.abs(b2.R - 37.3) > 0.01) fail('Pumpen: ' + J([b0, b1, b2]));
     await page.evaluate(() => document.querySelector('[data-rigg-0]').onclick()); const b3 = await lage(B); if (b3.led || b3.topp !== b0.topp) fail('Återställ: ' + J(b3));

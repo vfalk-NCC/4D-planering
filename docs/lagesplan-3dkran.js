@@ -33,14 +33,14 @@ function l3kranHtml(p) {
 function l3kranBind(side, p) {
   const k = placeKranOf(p.type); if (!k) return;
   let snap = false, t = 0;
-  const start = () => { if (!snap) { if (typeof placeSnapshot === "function") placeSnapshot(); snap = true; } };
+  const start = () => { if (typeof l3rkStoppa === "function") l3rkStoppa(p.id); if (!snap) { if (typeof placeSnapshot === "function") placeSnapshot(); snap = true; } };
   const save = () => { clearTimeout(t); t = setTimeout(() => { if (typeof placeTouch === "function") placeTouch(p); if (typeof l3Changed === "function") l3Changed(); }, 120); };
   const rng = side.querySelector('[data-kran="slew"]'), num = side.querySelector('[data-kran="slewN"]');
   const show = () => { const v = placeKranSlew(p); if (rng && document.activeElement !== rng) rng.value = v; if (num && document.activeElement !== num) num.value = l3kranFmt(v); };
   const set = v => { start(); p.slew = Math.round(placeKranSlew({ slew: v }) * 10) / 10; if (!p.slew) delete p.slew; l3kranApplySlew(p); show(); save(); };
-  if (rng) { rng.oninput = () => { set(Number(rng.value)); if (num) num.value = l3kranFmt(placeKranSlew(p)); }; rng.onchange = () => { snap = false; }; }
+  if (rng) { rng.oninput = () => { set(Number(rng.value)); rng.value = placeKranSlew(p); if (num) num.value = l3kranFmt(placeKranSlew(p)); }; rng.onchange = () => { snap = false; }; }
   if (num) num.onchange = () => { const v = Number(String(num.value).replace(",", ".")); if (isFinite(v)) set(v); snap = false; show(); };
-  side.querySelectorAll("[data-kran-step]").forEach(b => { b.onclick = () => { const d = Number(b.dataset.kranStep); set(d === 0 ? 0 : d === 180 ? placeKranSlew(p) + 180 : placeKranSlew(p) + d); snap = false; }; });
+  side.querySelectorAll("[data-kran-step]").forEach(b => { b.onclick = () => { const d = Number(b.dataset.kranStep); if (typeof l3rkStoppa === "function") l3rkStoppa(p.id); set(d === 0 ? 0 : d === 180 ? placeKranSlew(p) + 180 : placeKranSlew(p) + d); snap = false; }; });
   const st = side.querySelector('[data-kran="state"]');
   if (st) st.onchange = () => {
     const nk = placeKranById.get(st.value); if (!nk || nk.id === k.id) return;
