@@ -262,8 +262,8 @@ function l3rbIfcBuild(sets, fileName) {
 }
 async function l3rbExportIfc() {
   const sets = l3rb.sets.filter(s => !s.hide); if (!sets.length) { l3Status("Det finns ingen armering att exportera.", true); return; }
-  const name = `Armering ${l3rbStamp()}.ifc`; let r; try { r = l3rbIfcBuild(sets, name); } catch (err) { l3Status("Kunde inte skriva IFC: " + err.message, true); return; } if (!r) { l3Status("Inga stavar att exportera.", true); return; }
-  const file = new File([new TextEncoder().encode(r.text)], name, { type: "application/x-step" });
+  let name = `Armering ${l3rbStamp()}.ifc`, r; try { r = l3rbIfcBuild(sets, name); } catch (err) { l3Status("Kunde inte skriva IFC: " + err.message, true); return; } if (!r) { l3Status("Inga stavar att exportera.", true); return; }
+  const file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], name, { type: "application/x-step" })); name = file.name;
   try {
     if (typeof askOpener === "function" && window.opener && !window.opener.closed) { busyProgress("rbifc", `Sparar ${name}`, 0.3); const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); busyProgress("rbifc", "", null); l3Toast(`${r.n} stavar sparade som IfcReinforcingBar i Trimble Connect: ${name}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 9000); }
     else { l3rbDl(name, file); l3Toast(`${r.n} stavar hämtade som IFC (${name}).${r.capped ? " Max 30 000 stavar per fil." : ""}`, null, null, 8000); }

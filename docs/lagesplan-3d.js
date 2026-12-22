@@ -1895,10 +1895,10 @@ async function l3DownloadIfc(opts = {}) {
     let extra = []; if (typeof placeModelIfcFiles === "function") { try { extra = await placeModelIfcFiles(stamp, only); } catch (e) { console.warn("Egna IFC-modeller kunde inte tas med", e); } }
     if (!r && !extra.length) { l3Status("Det finns inga objekt att exportera – markera något eller placera objekt först.", true); return; }
     const safe = s => String(s).replace(/[\\/:*?"<>|]/g, "-"), dflt = ids.length === 1 ? (placements.find(p => p.id === ids[0]).name || "Objekt") : ids.length ? `Etablering urval ${ids.length} objekt` : `Etablering ${proj || "4D-planering"}`;
-    const given = opts.name != null ? opts.name : await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till):", dflt, { ok: "Ladda ner" });
+    const given = opts.name != null ? opts.name : await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till):", dflt, { ok: "Ladda ner", extra: ifcFmtSeg() });
     if (given == null) { l3Status("Nedladdningen avbröts."); return; }
-    const base = String(given).replace(/\.ifc$/i, "").trim() || dflt;
-    const files = [...(r ? [new File([new TextEncoder().encode(r.text)], safe(`${base} ${stamp}.ifc`), { type: "application/x-step" })] : []), ...extra];
+    const base = String(given).replace(/\.ifc(zip)?$/i, "").trim() || dflt;
+    const files = await Promise.all([...(r ? [new File([new TextEncoder().encode(r.text)], safe(`${base} ${stamp}.ifc`), { type: "application/x-step" })] : []), ...extra].map(f => ifcOutFile(f)));
     files.forEach(f => downloadBlob(f, f.name));
     const n = (r ? r.n : 0) + extra.length, msg = `✓ ${n} objekt som IFC till datorn (${files.map(f => f.name).join(", ")}).`; l3Status(msg); l3Toast(msg);
   } catch (e) { l3Status("Kunde inte skapa IFC-filen: " + e.message, true); }
@@ -1921,11 +1921,11 @@ async function l3SaveIfc() {
     await placeSaveNow();
     const ids = [...l3.sel].filter(id => placements.some(p => p.id === id)), one = ids.length === 1 ? placements.find(p => p.id === ids[0]) : null;
     const dflt = one ? one.name : ids.length ? `Etablering urval ${ids.length} objekt` : "Etablering " + (typeof projectName !== "undefined" && projectName ? projectName : "");
-    fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect" });
+    fileName = await uiPrompt(ids.length ? "Namn på IFC-filen med det markerade (datum och klockslag läggs till):" : "Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", dflt, { ok: "Spara i Trimble Connect", extra: ifcFmtSeg() });
     if (fileName == null) { l3Status("Sparandet avbröts."); b.disabled = false; return; }
     // Säkerhetskopia (Victor 2026-12-03): IFC-filen laddas alltid ner till datorn också, så den finns kvar även om Trimble Connect inte svarar.
     try { await l3DownloadIfc({ name: fileName }); dl = true; } catch (e) { console.warn("Nedladdning", e); }
-    const r = await askOpener("placeSaveIfc", ids.length ? { ids, fileName: String(fileName).trim(), placementData: ids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))) } : { fileName: String(fileName).trim() }, 0);
+    const r = await askOpener("placeSaveIfc", ids.length ? { ids, fileName: String(fileName).trim(), placementData: ids.map(id => JSON.parse(JSON.stringify(placements.find(p => p.id === id)))), ...ifcFmtMsg() } : { fileName: String(fileName).trim(), ...ifcFmtMsg() }, 0);
     const msg = r && r.n ? `✓ ${r.n} objekt sparade som IFC i Trimble Connect${r.files ? ` (${r.files.join(", ")})` : ""}${dl ? " och på datorn" : ""}.` : "Inget att spara." + (r && r.why ? ` (${r.why})` : r && r.n === undefined ? " (4D-planering svarade inte som väntat – ladda om tillägget i Trimble Connect så att det får den senaste versionen)" : "");
     l3Status(msg); l3Toast(msg);
   } catch (e) {

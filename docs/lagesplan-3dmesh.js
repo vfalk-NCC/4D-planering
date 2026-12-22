@@ -129,9 +129,8 @@ async function l3msExportIfc(m) {
   return l3msDeliver(r);
 }
 async function l3msDeliver(r) {
-  let bytes = new TextEncoder().encode(r.text), name = r.fileName, type = "application/x-step"; const raw = bytes.length;
-  if (raw > 6e6) { try { await l3msScript("vendor/three/fflate.min.js", () => typeof fflate !== "undefined"); bytes = ifcZipBytes(r.text, name); name = name.replace(/\.ifc$/i, ".ifczip"); type = "application/zip"; } catch (e) { console.warn("Kunde inte packa", e); } }
-  const file = new File([bytes], name, { type }), mb = v => (v / 1e6).toFixed(1).replace(".", ","), info = `${r.n} delar, ${r.stats.reused ? r.stats.reused + " delar delar geometri, " : ""}${mb(bytes.length)} MB${bytes.length < raw ? ` (packad från ${mb(raw)} MB)` : ""}`;
+  const plain = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" }), raw = plain.size;
+  const file = await ifcOutFile(plain, { autoZip: 6e6 }), name = file.name, mb = v => (v / 1e6).toFixed(1).replace(".", ","), info = `${r.n} delar, ${r.stats.reused ? r.stats.reused + " delar delar geometri, " : ""}${mb(file.size)} MB${file.size < raw ? ` (packad från ${mb(raw)} MB)` : ""}`;
   try {
     if (!window.opener || window.opener.closed || typeof askOpener !== "function") { const url = URL.createObjectURL(file), a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); l3Toast(`IFC hämtad: ${name} – ${info}.`, null, null, 10000); return r; }
     const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); l3Toast(`Sparat i Trimble Connect: ${name} – ${info}${up && up.folder ? ` (${up.folder})` : ""}.`, null, null, 10000); return r;

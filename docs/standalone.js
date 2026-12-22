@@ -88,9 +88,11 @@ if (STANDALONE) {
       return Promise.resolve({ uploaded: files.length, folder: "Hämtade filer (Hämtningar)", link: null });
     }
     if (type === "placeUploadIfc") {   // ritade objekt som IFC: i fristående läge blir det en nedladdning
-      const nm = ((String(extra.fileName || "").replace(/\.ifc$/i, "").trim() || "Ritade objekt") + " " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".") + ".ifc").replace(/[\\/:*?"<>|]/g, "-");
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([String(extra.text || "")], { type: "application/x-step" })); a.download = nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-      return Promise.resolve({ n: Number(extra.n) || 0, name: nm, files: [nm] });
+      const nm = ((String(extra.fileName || "").replace(/\.ifc(zip)?$/i, "").trim() || "Ritade objekt") + " " + new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", ".") + ".ifc").replace(/[\\/:*?"<>|]/g, "-");
+      return ifcOutFile(new File([String(extra.text || "")], nm, { type: "application/x-step" }), { fmt: extra.fmt || "ifc" }).then(f => {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        return { n: Number(extra.n) || 0, name: f.name, files: [f.name] };
+      });
     }
     return origAsk(type, extra, timeoutMs, onProgress);
   };

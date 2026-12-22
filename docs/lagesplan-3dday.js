@@ -412,7 +412,7 @@ function l3dayIfcBuild(list) {
 }
 async function l3dayExportIfc() {
   const list = l3dayList(); if (!list.length) { l3Status("Det finns inga skyltar att exportera för " + (l3day.show === "all" ? "projektet" : l3day.day) + " – rita eller placera först.", true); return null; }
-  const r = l3dayIfcBuild(list), file = new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" }), key = "dayifc";
+  const r = l3dayIfcBuild(list), file = await ifcOutFile(new File([new TextEncoder().encode(r.text)], r.fileName, { type: "application/x-step" })), key = "dayifc"; r.fileName = file.name;
   busyProgress(key, `Sparar ${r.fileName}`, 0.3);
   try {
     if (!window.opener || window.opener.closed) { const u = URL.createObjectURL(file), a = document.createElement("a"); a.href = u; a.download = r.fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); busyProgress(key, "", null); l3Toast(`${r.n} skyltar hämtade som IFC (${r.fileName}). Öppna lägesplanen från Trimble Connect för att spara direkt dit.`, null, null, 9000); return r; }

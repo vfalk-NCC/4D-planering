@@ -206,12 +206,13 @@ function l3ssRenderSide(side) {
     on2("v3SsHide", () => { setLayersVisible([key], false); l3ssSelect(null); l3sRefresh(0); if (typeof l3LayersRender === "function") l3LayersRender(); });
     on2("v3SsIfc", async () => {
       const btn = side.querySelector("#v3SsIfc"), d = new Date(), p2 = n => String(n).padStart(2, "0"), stamp = `${String(d.getFullYear()).slice(2)}${p2(d.getMonth() + 1)}${p2(d.getDate())} ${p2(d.getHours())}${p2(d.getMinutes())}`;
-      const nm = await uiPrompt("Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", r.name); if (nm == null) return;
+      const nm = await uiPrompt("Namn på IFC-filen (datum och klockslag läggs till så att inget skrivs över):", r.name, { extra: ifcFmtSeg() }); if (nm == null) return;
       btn.disabled = true; const key2 = "ifc:" + r.id; busyProgress(key2, `Skapar IFC av ${r.name}`, 0.2);
       try {
         const res = await exportCadRecIfc(r, `${String(nm).trim() || r.name} ${stamp}`); busyProgress(key2, `Sparar ${res.name}`, 0.7);
-        downloadBlob(new Blob([res.bytes], { type: "application/x-step" }), res.name);
-        let tc = ""; if (window.opener && !window.opener.closed || window.STANDALONE) { try { const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [new File([res.bytes], res.name, { type: "application/x-step" })] }, 10 * 60 * 1000); tc = ` och i Trimble Connect (${(up && up.folder) || "Lägesplan"})`; } catch (e) { tc = ` – men inte i Trimble Connect (${e.message})`; } }
+        const file = await ifcOutFile(new File([res.bytes], res.name, { type: "application/x-step" })); res.name = file.name;
+        downloadBlob(file, file.name);
+        let tc = ""; if (window.opener && !window.opener.closed || window.STANDALONE) { try { const up = await askOpener("tcUpload", { folder: "Lägesplan", files: [file] }, 10 * 60 * 1000); tc = ` och i Trimble Connect (${(up && up.folder) || "Lägesplan"})`; } catch (e) { tc = ` – men inte i Trimble Connect (${e.message})`; } }
         const msg = `✓ ${res.name}: ${res.out.faces.toLocaleString("sv-SE")} ytor, ${res.out.segs.toLocaleString("sv-SE")} linjer som stavar${res.out.cut ? ` (${res.out.cut.toLocaleString("sv-SE")} uteslutna för att hålla filen lätt)` : ""} – sparad${tc || " som nedladdning"}.`;
         l3Status(msg); l3Toast(msg);
       } catch (e) { l3Status("Kunde inte exportera IFC: " + e.message, true); }
