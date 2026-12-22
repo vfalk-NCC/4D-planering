@@ -20,7 +20,7 @@ const PM_FORMATS = [
   ["Paket", [["ZIP", "Modell + texturer"], ["KMZ", "Google Earth/3D Warehouse"]]],
 ];
 const SF_TOKEN_KEY = "4dplan-sketchfab-token";
-const PM_MAX_TRIS = 200000;
+const PM_MAX_TRIS = 500000;
 const PM_MAX_DOWNLOAD = 80 * 1048576, PM_MAX_IFC = 40 * 1048576;
 
 let placeAssets = [];

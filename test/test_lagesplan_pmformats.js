@@ -90,7 +90,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
       const glb = new Uint8Array(12 + 8 + jp.length + 8 + bp.length), dv = new DataView(glb.buffer); dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, glb.length, true); dv.setUint32(12, jp.length, true); dv.setUint32(16, 0x4E4F534A, true); glb.set(jp, 20); const o = 20 + jp.length; dv.setUint32(o, bp.length, true); dv.setUint32(o + 4, 0x004E4942, true); glb.set(bp, o + 8);
       const b = await pmModelFromBuffer(glb.buffer, 'tri.glb'); return { gltf: a.tris, glb: b.tris }; });
     // tunga nät glesas ut
-    await tryIt('decimate', async () => { const N = 400, pts = [], ix = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) pts.push(i * 0.1, j * 0.1, Math.sin(i / 20) * Math.cos(j / 20)); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; ix.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
+    await tryIt('decimate', async () => { const N = 600, pts = [], ix = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) pts.push(i * 0.1, j * 0.1, Math.sin(i / 20) * Math.cos(j / 20)); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; ix.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
       const G = pmxGroups(); G.add([0.5, 0.5, 0.5], 0, pts, ix); const r = pmxFinish(G); return { from: ix.length / 3, tris: r.tris, note: r.note }; });
     return out;
   });
@@ -107,7 +107,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   ok(R.fbx.tris === 12 && R.fbx.d && Math.abs(Math.max(...R.fbx.d) - 400) < 1, 'FBX (ASCII, centimeter utan enhet → behåller talen): ' + JSON.stringify(R.fbx));
   ok(R.gltf.gltf === 1 && R.gltf.glb === 1, 'glTF och GLB: ' + JSON.stringify(R.gltf));
   ok(R.step.tris >= 12 && dimOk(R.step.d, [2, 3, 4]), 'STEP-låda: ' + JSON.stringify(R.step));
-  ok(R.decimate.tris <= 200000 && R.decimate.tris > 50000 && /Förenklad/.test(R.decimate.note), 'Tunga nät glesas ut till taket: ' + JSON.stringify(R.decimate));
+  ok(R.decimate.tris <= 500000 && R.decimate.tris > 100000 && /Förenklad/.test(R.decimate.note), 'Tunga nät glesas ut till taket: ' + JSON.stringify(R.decimate));
   ok(!errors.length, 'JS-fel: ' + errors.join('|'));
   console.log('OK: fler 3D-format – STL, PLY, Rhino, LandXML-terräng, GeoTIFF-höjdmodell, STEP och förenkling av tunga nät');
   await browser.close(); server.close();
