@@ -14,6 +14,7 @@ function startChoiceAsk(first, resolve) {
   if (q.get("start") === "fraga") l3scSet("");
   if (navigator.webdriver && q.get("start") !== "visa") return resolve("");   // automatiska tester frågas inte (?start=visa tvingar fram frågan)
   if (!first || q.get("view") || q.get("item") || window.STANDALONE || window.__STANDALONE || /[?&]fristaende=1/.test(location.search)) return resolve("");
+  if (typeof skMobilstart === "function" && skMobilstart()) return resolve("2d");   // telefonen börjar på Fotogrammetri (lagesplan-skanna.js)
   const can3d = !!(first && first.calib), remembered = l3scGet();
   if (remembered === "3d" && can3d) { l3scNote("3D-editorn (ditt val)"); return resolve("3d"); }
   if (remembered === "2d") { l3scNote("2D-lägesplanen (ditt val)"); return resolve("2d"); }
