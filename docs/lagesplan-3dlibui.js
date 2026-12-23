@@ -153,8 +153,7 @@ function l3lvBind() {
   });
 }
 (function l3lvInit() {
-  const t0 = Date.now(), t = setInterval(() => {
-    if (Date.now() - t0 > 30000) return clearInterval(t);
+  const t = setInterval(() => {
     if (typeof l3RenderLib !== "function" || !l3RenderLib._mu || l3RenderLib._lv || !document.getElementById("v3Lib") || !document.getElementById("v3PalSearch")) return;
     clearInterval(t);
     const r0 = l3RenderLib, f = function () { const out = r0.apply(this, arguments); try { l3lvBind(); l3lvApply(); } catch (e) { console.warn("Biblioteket", e); } return out; };

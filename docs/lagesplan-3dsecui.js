@@ -32,4 +32,4 @@ function l3suInit() {
   l3su.obs = new MutationObserver(() => { if (!l3su.raf) l3su.raf = requestAnimationFrame(l3suApply); });
   l3su.obs.observe(host, { childList: true, subtree: true }); l3suApply();
 }
-(() => { const t = setInterval(() => { if (document.getElementById("v3PalPlan")) { clearInterval(t); l3suInit(); } }, 500); setTimeout(() => clearInterval(t), 120000); })();
+(() => { const t = setInterval(() => { if (document.getElementById("v3PalPlan")) { clearInterval(t); l3suInit(); } }, 500); })();

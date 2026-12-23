@@ -169,7 +169,7 @@ function l3txCommit() {
   const t = setInterval(() => { const fit = document.getElementById("v3Fit"); if (!fit || document.getElementById("v3TextBtn")) { if (document.getElementById("v3TextBtn")) clearInterval(t); return; }
     const b = document.createElement("button"); b.type = "button"; b.id = "v3TextBtn"; b.className = "v3-ghost"; b.title = "3D-text – bokstäver som slutna kroppar med valfritt typsnitt, storlek och tjocklek (som Contour plate i Tekla)"; b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>3D-text</span>'; fit.parentNode.insertBefore(b, fit);
     b.onclick = () => { const d = document.getElementById("v3TextDlg"); if (d && !d.classList.contains("hidden")) l3txClose(); else l3txOpen(); }; clearInterval(t); }, 500);
-  setTimeout(() => clearInterval(t), 180000);
+ 
 })();
 
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-txedit]"); if (b) { e.stopPropagation(); l3txOpen(); } }, true);

@@ -47,4 +47,4 @@ function l3dkGrips() {
   });
   l3dk.grips.forEach((G, key) => { if (!seen.has(key) || !G.el || !G.el.isConnected) { G.w.style.display = "none"; G.h.style.display = "none"; if (G.el && !G.el.isConnected) { G.w.remove(); G.h.remove(); l3dk.grips.delete(key); } } });
 }
-(() => { const t = setInterval(() => { if (document.getElementById("v3Canvas") && document.querySelector("#view3d .v3-main")) { clearInterval(t); l3dkInit(); } }, 400); setTimeout(() => clearInterval(t), 180000); })();
+(() => { const t = setInterval(() => { if (document.getElementById("v3Canvas") && document.querySelector("#view3d .v3-main")) { clearInterval(t); l3dkInit(); } }, 400); })();

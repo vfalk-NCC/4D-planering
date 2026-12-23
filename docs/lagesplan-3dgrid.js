@@ -235,5 +235,5 @@ function l3gdZoom(g) {
   const t = setInterval(() => { const bar = document.querySelector("#view3d .v3-bar"), fit = document.getElementById("v3Fit"); if (!bar || !fit || document.getElementById("v3GridBtn")) { if (document.getElementById("v3GridBtn")) clearInterval(t); return; }
     const b = document.createElement("button"); b.type = "button"; b.id = "v3GridBtn"; b.className = "v3-ghost"; b.title = "Rutnät / axlar – skapa och styr gridlinjer (färg, tjocklek, synlighet)"; b.innerHTML = L3GD_ICO + "<span>Rutnät</span>"; fit.parentNode.insertBefore(b, fit); b.onclick = () => { const d = document.getElementById("v3GridDlg"); if (d && !d.classList.contains("hidden")) { l3gd.edit = null; l3gdDraw(); l3DlgClose("v3GridDlg"); } else l3gdOpen(); };
     if (typeof l3gdLoad === "function" && typeof l3 !== "undefined" && l3 && l3.renderer) l3gdLoad(); clearInterval(t); }, 500);
-  setTimeout(() => clearInterval(t), 180000);
+ 
 })();

@@ -362,4 +362,4 @@ function l3scEnsureEntry() {
   const b = document.createElement("button"); b.type = "button"; b.id = "v3ScenBtn"; b.textContent = "Tidplansscenarier…"; b.title = "Samma modell och datum i flera tidplaner bredvid varandra (kontrakt, nuvarande, tidigare plan), skillnadsvy och rapportbild";
   b.onclick = () => { if (typeof l3HideMenus === "function") l3HideMenus(); l3scOpen(); }; after.after(b); return true;
 }
-{ let n = 0; const iv = setInterval(() => { if (l3scEnsureEntry() || ++n > 120) clearInterval(iv); }, 1000); }
+{ const iv = setInterval(() => { if (l3scEnsureEntry()) clearInterval(iv); }, 1000); }

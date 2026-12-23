@@ -414,7 +414,7 @@ function l3muLabels() {
     h._mn = true; window.l3HideMenus = h; try { l3HideMenus = h; } catch (e) { /* function-deklaration: window-tilldelningen räcker */ }
     return true;
   };
-  const t = setInterval(() => { wrap(); if (l3muBuild() || l3mu.built) { if (document.getElementById("v3GridBtn") || Date.now() - t0 > 8000) clearInterval(t); } }, 250); const t0 = Date.now();
+  const t = setInterval(() => { wrap(); if (l3muBuild() || l3mu.built) { t0 = t0 || Date.now(); if (document.getElementById("v3GridBtn") || Date.now() - t0 > 8000) clearInterval(t); } }, 250); let t0 = 0;
   // Knappar som andra filer lägger till senare (Rutnät, 3D-text, Punkter …) är dolda med CSS och nås via menyerna.
 })();
 

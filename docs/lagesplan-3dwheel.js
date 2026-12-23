@@ -49,5 +49,5 @@ document.addEventListener("click", e => {
 }, true);
 (function l3whBtn() {
   const add = () => { const b = document.getElementById("view3d"); if (!b) return false; { const old = document.getElementById("v3WheelBtn"); if (old) old.remove(); } return true; };   // ◎-knappen är borttagen (Victor 2026-10-24: finns på mushjulet) – hjulet nås med Tab
-  if (!add()) { const iv = setInterval(() => { if (add()) clearInterval(iv); }, 800); setTimeout(() => clearInterval(iv), 120000); }
+  if (!add()) { const iv = setInterval(() => { if (add()) clearInterval(iv); }, 800); }
 })();

@@ -24,7 +24,7 @@ function l3pnInit() {
   new MutationObserver(() => { const h = side.querySelector(".v3-side-h"); if (!h) return; const c = h.querySelector(":scope > .v3-rcol"), b = h.querySelector(":scope > .v3-pin"); if (!(c && b && h.lastElementChild === c && c.previousElementSibling === b)) l3pnEnsure(); }).observe(side, { childList: true, subtree: true });
   l3pnEnsure(); if (l3Prefs().rightHide === true) l3RightMenu(false); if (l3Prefs().sidePin && typeof l3RenderSide === "function") l3RenderSide();
 }
-(() => { const t = setInterval(() => { if (document.getElementById("v3Side") && typeof l3Prefs === "function") { clearInterval(t); l3pnInit(); } }, 500); setTimeout(() => clearInterval(t), 180000); })();
+(() => { const t = setInterval(() => { if (document.getElementById("v3Side") && typeof l3Prefs === "function") { clearInterval(t); l3pnInit(); } }, 500); })();
 
 /* Fällbara avsnitt i objektpanelen (Victor 2026-11-12: "en collapse på denna meny också … exakt lika snygg som Armering, Formvirke och Betong"): Läge, Mått, Skylt, Redigera, Utseende, 4D
    får samma rullgardin (details.v3-sm-fold) som alternativgrupperna. Knapparna längst ner (Ställ på ytan, Duplicera …) ligger kvar synliga. Öppet/stängt sparas per avsnitt. Prefix l3sf. */
@@ -44,4 +44,4 @@ function l3sfFold() {
     });
   });
 }
-(() => { const t = setInterval(() => { const side = document.getElementById("v3Side"); if (!side) return; clearInterval(t); let raf = 0; new MutationObserver(() => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (side.querySelector(".v3-sec")) l3sfFold(); }); }).observe(side, { childList: true, subtree: true }); l3sfFold(); }, 600); setTimeout(() => clearInterval(t), 180000); })();
+(() => { const t = setInterval(() => { const side = document.getElementById("v3Side"); if (!side) return; clearInterval(t); let raf = 0; new MutationObserver(() => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (side.querySelector(".v3-sec")) l3sfFold(); }); }).observe(side, { childList: true, subtree: true }); l3sfFold(); }, 600); })();
