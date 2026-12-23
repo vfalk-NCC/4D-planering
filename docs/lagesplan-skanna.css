@@ -42,3 +42,25 @@ body.sk-ny #n2Top#n2Top #btn3d, body.sk-ny #n2Top .n2-hoger > .n2-str:last-of-ty
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
 body.sk-fraga .ui-dlg-wrap { z-index: 100002 !important; }
 #skSida #btnSkFoto { display: none !important; }
+
+/* Kamerans reglage. Samma utseende som i AR (lagesplan-3dny.css), men de måste finnas här: den lätta sidan skanna.html laddar inte 3D-stilen. */
+#skKam button { font: 400 13px/1.2 "Open Sans", system-ui, sans-serif; cursor: pointer; box-sizing: border-box; } #skKam .ar-ark { box-sizing: border-box; } #skKam .ar-kn.p { background: #7a3fc4; border-color: #7a3fc4; color: #fff; font-weight: 600; }
+#skKam .ar-topp { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; right: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+#skKam .ar-topp > * { pointer-events: auto; }
+#skKam .ar-ib { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: #fff; color: #1f2933; }
+#skKam .ar-ib.on { background: #efe6fa; color: #7a3fc4; }
+#skKam .ar-ib.s { margin: -8px -10px -8px 0; background: none; color: #5b6673; }
+#skKam .ar-lage { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 4px; background: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+#skKam .ar-lage i { width: 8px; height: 8px; border-radius: 50%; background: #8a94a0; }
+#skKam .ar-lage.ok i { background: #16a34a; }
+#skKam .ar-lage.varn i { background: #d97706; }
+#skKam .ar-info { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 9px 14px; border-radius: 4px; background: #1f2933; color: #fff; text-align: center; }
+#skKam .ar-info[hidden] { display: none; }
+#skKam .ar-ark { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 14px); background: #fff; touch-action: auto; }
+#skKam .ar-ark p { margin: 10px 0 12px; color: #5b6673; }
+#skKam .ar-rad { display: flex; gap: 8px; }
+#skKam .ar-kn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 10px; border: 1px solid #cfd5dc; border-radius: 4px; background: #fff; color: #1f2933; white-space: nowrap; }
+#skKam .ar-kn.p { background: #7a3fc4; border-color: #7a3fc4; color: #fff; font-weight: 600; }
+#skKam .ar-kn.on { background: #efe6fa; border-color: #7a3fc4; color: #7a3fc4; }
+#skKam .ar-kn:disabled { background: #eef0f3; border-color: #e3e6ea; color: #8a94a0; }
+#skKam .ar-topp, #skKam .ar-ark { z-index: 21; }
