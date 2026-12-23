@@ -145,7 +145,7 @@ function pdfVecRecorder() {
     let w = (meas.font = S.font, meas.measureText(s).width);
     if (Number.isFinite(maxW) && maxW > 0 && w > maxW) w = maxW; // canvas trycker ihop texten – PDF:en krymper den
     const wt = (S.font.match(/(^|\s)(bold|[6-9]00)(\s|$)/) || [])[0];
-    items.push({ t: "T", s, p: T([x, y]), rot: Math.atan2(S.m[1], S.m[0]), size: px * k, w: w * k, bold: !!wt, italic: /italic/.test(S.font),
+    items.push({ t: "T", s, p: T([x, y]), rot: Math.atan2(S.m[1], S.m[0]), size: px * k, w: w * k, bold: !!wt, wt: wt ? wt.trim() : "", fam: (S.font.match(/px(?:\/\S+)?\s+(.+)$/) || [])[1] || "", italic: /italic/.test(S.font),
       align: { start: "left", left: "left", center: "center", right: "right", end: "right" }[S.textAlign] || "left", base: S.textBaseline, hex: c.hex, a, mode, lw: S.lineWidth * k, join: S.lineJoin, clip: S.clip });
   }
   return rec;
@@ -270,7 +270,7 @@ function pdfVecReplay(ctx, rec) {
     else if (it.t === "S") { ctx.strokeStyle = it.hex; ctx.lineWidth = it.lw; ctx.lineCap = it.cap; ctx.lineJoin = it.join; ctx.setLineDash(it.dash || []); path(it.subs); ctx.stroke(); ctx.setLineDash([]); }
     else if (it.t === "T") {
       ctx.save(); ctx.translate(it.p[0], it.p[1]); ctx.rotate(it.rot);
-      ctx.font = `${it.italic ? "italic " : ""}${it.bold ? "600 " : ""}${it.size}px "Segoe UI", Arial, sans-serif`; ctx.textAlign = it.align; ctx.textBaseline = it.base;
+      ctx.font = `${it.italic ? "italic " : ""}${it.bold ? (it.wt || "600") + " " : ""}${it.size}px ${it.fam || '"Segoe UI", Arial, sans-serif'}`; ctx.textAlign = it.align; ctx.textBaseline = it.base;
       if (it.mode === "stroke") { ctx.strokeStyle = it.hex; ctx.lineWidth = it.lw; ctx.lineJoin = "round"; ctx.strokeText(it.s, 0, 0); } else { ctx.fillStyle = it.hex; ctx.fillText(it.s, 0, 0); }
       ctx.restore();
     }

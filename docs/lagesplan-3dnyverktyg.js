@@ -290,3 +290,44 @@ window.addEventListener("load", () => {
   l3nlOm("l3GzPlace", (f0, a) => { const o = l3 && l3.gizmo && l3.gizmo.object; if (!o || o !== l3u.proxy || !l3ny.on) return f0(...a); o.userData.bmove = false; try { return f0(...a); } finally { o.userData.bmove = true; } });
   const t = setInterval(() => { if (typeof l3 === "undefined" || !l3 || !l3.gizmoR) return; clearInterval(t); [l3.gizmo, l3.gizmoR].forEach(g => g.addEventListener("dragging-changed", e => { if (!e.value) setTimeout(() => { if (l3.gizmo.object) l3GzApply(); }, 0); })); }, 300);
 });
+
+/* ---- DXF-redigeringen i 3D: samma uppbyggnad som CAD-redigeringen i 2D – verktygen som ikonrad över vyn, värdena i högerpanelen ---- */
+const L3NX_VERK = [["sel", "Markera", "Välj linjer och texter: tryck, Skift lägger till, dra en ruta (Esc)"], ["draw", "Linje", "Rita punkt för punkt. Enter eller dubbelklick avslutar"], ["cont", "Fortsätt", "Rita vidare från änden av en linje"], ["text", "Text", "Tryck där texten ska stå"], 0,
+  ["move", "Flytta", "Från en punkt till en annan. Håll Ctrl för att kopiera"], ["rot", "Vrid", "Vridpunkt, utgångsriktning och ny riktning"], 0, ["trim", "Trimma", "Tryck på delen som ska bort"], ["extend", "Förläng", "Tryck nära änden som ska dras ut till närmaste linje"], 0,
+  ["del", "Ta bort", "Tar bort det markerade (Delete)"], ["undo", "Ångra", "Ctrl+Z"], ["redo", "Gör om", "Ctrl+Y"], 0, ["las", "Lås 2D", "Planvy rakt uppifrån utan att kameran snurrar"]];
+const L3NX_ID = { draw: "v3DxDraw", cont: "v3DxCont", text: "v3DxText", trim: "v3DxTrim", extend: "v3DxExt", las: "v3DxLock" };
+const l3nxLage = () => l3d.draw ? (l3d.draw.text ? "text" : l3d.draw.cont ? "cont" : "draw") : l3d.trim ? "trim" : l3d.extend ? "extend" : l3.tool === "move" ? "move" : l3.tool === "rotate" ? "rot" : "sel";
+function l3nxVal(k) {
+  if (!l3d.rec) return; const nu = l3nxLage(), klick = id => { const b = document.getElementById(id); if (b) b.click(); };
+  if (k === "undo" || k === "redo") { klick(k === "undo" ? "v3Undo" : "v3Redo"); return; } if (k === "del") { if (l3d.sel.size) l3dDelete(); return; } if (k === "las") { klick(L3NX_ID.las); return; }
+  l3dStopDraw(); l3dToolCancel(); l3d.trim = l3d.extend = false; const verktyg = k === nu ? "select" : k === "move" ? "move" : k === "rot" ? "rotate" : "select"; if (l3.tool !== verktyg) l3SetTool(verktyg); l3RenderSide();
+  if (k !== nu && L3NX_ID[k]) klick(L3NX_ID[k]); l3nxSynk();
+}
+function l3nxSynk() {
+  const b = document.getElementById("v3DxBanner"); if (!b || !b.classList.contains("v3-dxverk") || !l3d.rec) return; const nu = l3nxLage();
+  b.querySelectorAll("[data-nx]").forEach(x => { const k = x.dataset.nx, pa = k === nu || (k === "las" && l3d.lock2d); x.classList.toggle("on", !!pa); x.setAttribute("aria-pressed", String(!!pa)); if (k === "del") x.disabled = !l3d.sel.size; if (k === "undo" || k === "redo") { const u = document.getElementById(k === "undo" ? "v3Undo" : "v3Redo"); x.disabled = !!(u && u.disabled); } });
+}
+function l3nxPanel(side) {
+  const q = id => side.querySelector("#" + id), n = l3d.sel.size, el = (t, c, h = "") => { const e = document.createElement(t); e.className = c; e.innerHTML = h; return e; }, falt = (inp, enhet) => { const s = el("span", "nx-falt"); s.append(inp); if (enhet) s.append(el("i", "", enhet)); return s; }, rad = (namn, ...x) => { const r = el("div", "nx-rad", `<span>${namn}</span>`); const h = el("div", "nx-h"); h.append(...x); r.append(h); return r; };
+  const knapp = (id, t, prim) => { const b = q(id); b.className = "nx-kn" + (prim ? " prim" : ""); b.innerHTML = t; b.setAttribute("aria-label", t.replace(/<[^>]*>/g, "").trim() || b.title); return b; };
+  const ned = q("v3DxDl"); ned.title = "Ladda ner den redigerade ritningen som DXF till datorn"; const ut = el("div", "nx"), huv = el("div", "nx-huv", `<b>CAD-redigering</b><span>${l3d.dirty ? "Osparade ändringar" : "Inga ändringar"}</span>`), spar = el("div", "nx-spar");
+  spar.append(knapp("v3DxSave", "Spara som ny", 1), knapp("v3DxDl", typeof cdepSvg === "function" ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>' : "↓"), knapp("v3DxEnd", "Avsluta")); q("v3DxDl"); ned.setAttribute("aria-label", "Ladda ner DXF");
+  ut.append(huv, el("div", "nx-namn", escHtml(l3d.rec.name)), spar);
+  if (n) {
+    const [nl, nt] = l3dSelCount(); ut.append(el("div", "nx-band", `<b>Markerat</b><span>${[nl && `${nl} ${nl === 1 ? "linje" : "linjer"}`, nt && `${nt} ${nt === 1 ? "text" : "texter"}`].filter(Boolean).join(" · ")}</span>`)); const k = el("div", "nx-kropp"), ph = (id, t) => { const i = q(id); i.placeholder = t; return i; };
+    if (q("v3DxTs")) k.append(rad("Text", q("v3DxTs"))); if (q("v3DxTh")) k.append(rad("Höjd", falt(q("v3DxTh"), "m")), rad("Vinkel", falt(q("v3DxTr"), "°"), knapp("v3DxTApply", "Ändra")));
+    k.append(rad("Flytta", falt(ph("v3DxX", "dX"), "m"), falt(ph("v3DxY", "dY"), "m")), rad("", knapp("v3DxMove", "Flytta"), knapp("v3DxCopy", "Kopiera")), rad("Vrid", falt(ph("v3DxR", "grader"), "°"), knapp("v3DxRot", "Vrid")), rad("Lager", q("v3DxSetLayer"))); ut.append(k);
+    const L = new Set([...l3d.ents, ...l3d.texts].filter(x => l3d.sel.has(x.id)).map(x => x.layer)), s = k.querySelector("#v3DxSetLayer"); s.options[0].textContent = L.size === 1 ? [...L][0] : "Flera lager";
+  }
+  const hint = side.querySelector(".v3-pal-hint"); ut.append(el("div", "nx-band", `<b>Rita på lager</b><span>${l3d.ents.filter(e => !e.del).length} linjer · ${l3d.texts.filter(t => !t.del).length} texter</span>`)); const k2 = el("div", "nx-kropp"); k2.append(rad("Lager", q("v3DxLayer"))); ut.append(k2); if (hint) ut.append(el("p", "nx-tips", hint.innerHTML));
+  const dold = el("div", "nx-dold"); ["v3DxSel", ...Object.values(L3NX_ID)].forEach(id => { const b = q(id); if (b) dold.append(b); }); const rest = q("v3DxDel"); if (rest) dold.append(rest); ut.append(dold); side.replaceChildren(ut);
+}
+window.addEventListener("load", () => {
+  l3nlOm("l3dRenderSide", (f0, a) => { const r = f0(...a); if (l3ny.on && l3d.rec) { l3nxPanel(a[0]); l3nxSynk(); } return r; });
+  l3nlOm("l3dBanner", (f0, a) => {
+    const r = f0(...a), b = document.getElementById("v3DxBanner"); if (!a[0] || !b || !l3ny.on) return r; if (innerWidth < 701) { const P = document.getElementById("v3Pal"), o = document.getElementById("v3PalOpen"); if (P && o) { P.classList.add("hidden"); o.classList.remove("hidden"); } }
+    b.className = "v3-dxverk"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "CAD-verktyg"); b.innerHTML = L3NX_VERK.map(v => v ? `<button type="button" data-nx="${v[0]}" title="${v[1]}: ${v[2]}" aria-label="${v[1]}">${v[0] === "las" ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3"/></svg>' : cdepSvg(v[0])}</button>` : "<i></i>").join("");
+    b.querySelectorAll("[data-nx]").forEach(x => x.onclick = () => l3nxVal(x.dataset.nx)); l3nxSynk(); return r;
+  });
+  ["l3SetTool", "l3UndoBtns"].forEach(n => l3nlOm(n, (f0, a) => { const r = f0(...a); if (l3d.rec) l3nxSynk(); return r; }));
+});

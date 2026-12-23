@@ -68,6 +68,7 @@ function hideObjFams(keys, hide) {
     fams.forEach(f => fset.delete(f.key));
     h.ids = h.ids.filter(id => !ids.has(id));
     h.acts = h.acts.filter(a => !acts.has(a));
+    const stabila = new Set(fams.flatMap(f => f.rows.map(objStableKey))); h.keys = (h.keys || []).filter(k => !stabila.has(k)); // annars förblir ett objekt som släckts för sig släckt
   }
   h.fams = [...fset];
   setObjHidden(h);

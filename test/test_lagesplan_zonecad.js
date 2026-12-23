@@ -1,7 +1,7 @@
 // Zonerna som DXF och IFC (Victors önskemål 2026-10-05): DXF med zonkonturer per status,
 // överzonernas kontur och "kod namn" i zonen; IFC med 0,5 m tjocka plattor i statusfärg på
 // arbetsytans kalibrerade maxhöjd och kod + namn som liggande 3D-text ovanpå.
-const { chromium } = require('playwright');
+const { chromium } = (require('./_klocka')('2026-10-01'), require('playwright'));
 const path = require('path'), http = require('http'), fs = require('fs');
 const DOCS = path.join(__dirname, '..', 'docs');
 const PORT = 8978;
@@ -20,7 +20,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   } }) }) };`;
 (async () => {
   const server = http.createServer((q, r) => fs.readFile(path.join(DOCS, q.url.split('?')[0]), (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': q.url.includes('.js') ? 'application/javascript' : 'text/html' }); r.end(d); } })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const fail = m => { throw new Error(m); };
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
   await require('./_dialogs').bridge(page); // appens egna dialogrutor

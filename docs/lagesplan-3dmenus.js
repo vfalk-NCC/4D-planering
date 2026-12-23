@@ -283,7 +283,7 @@ function l3muSync() {
   l3muOverview();
   // Tom 2D-högermeny göms medan 3D är öppet (annars två högerpaneler)
   const rd = document.getElementById("rdock"), rb = rd && rd.querySelector(".rd-body");
-  const empty = !rb || !rb.children.length, was = document.body.classList.contains("v3-rd-empty");
+  const empty = !rb || ![...rb.children].some(e => e.id !== "n2Tom" && !e.hidden && !e.classList.contains("hidden")), was = document.body.classList.contains("v3-rd-empty");
   document.body.classList.toggle("v3-rd-empty", empty);
   if (was !== empty && typeof l3Resize === "function" && typeof l3 !== "undefined" && l3 && l3.renderer) requestAnimationFrame(() => { l3Resize(); if (typeof l3Render === "function") l3Render(); });
 }

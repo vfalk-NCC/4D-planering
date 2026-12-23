@@ -22,7 +22,7 @@
 // ---------------------------------------------------------------------
 
 let labelBoxes = new Map();   // rutor för etiketter i översta duken (sätts om i drawSiteLayers)
-const PAKO_URL = "https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js";
+const PAKO_URL = "vendor-cdn/pako.min.js";
 const ORTHO_MAX_PX = 6144;   // längsta sida på den nedskalade bilden som sparas i 4D-data
 const SITE_KINDS = {
   pdfobj:  { label: "PDF-objekt",  icon: "📄", clicks: -2 }, // ur en importerad PDF (lagesplan-pdfobj.js) – skapas inte med verktyg
@@ -1294,7 +1294,8 @@ const scaffoldSegOn = x => (x.sSeg !== undefined ? !!x.sSeg : (x.pts || []).leng
   .sp-sc .sc-chip input:checked+span{background:#2563eb;border-color:#2563eb;color:#fff}.sp-sc .sc-chip input:focus-visible+span{outline:2px solid #93c5fd}
   .sp-tools{float:right;display:flex;gap:4px;margin-top:-2px}.sp-tools button{height:24px!important;width:26px;padding:0!important;border:1px solid #cbd5e1;background:#fff;border-radius:6px;display:grid;place-items:center;color:#475569;cursor:pointer}.sp-tools button.on{background:#2563eb;border-color:#2563eb;color:#fff}
   .sp-sc .sc-3d{width:100%}
-  .sp-clip{margin:6px 0 8px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}.sp-clip-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:6px}.sp-clip-b{display:flex;gap:6px}.sp-clip-b button{flex:1}.sp-clip-a{display:flex;gap:6px;align-items:center;font-size:12px;color:#475569;margin:6px 0 0}`;
+  .sp-clip{margin:6px 0 8px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}.sp-clip-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin-bottom:6px}.sp-clip-b{display:flex;gap:6px}.sp-clip-b button{flex:1}.sp-clip-a{display:flex;gap:6px;align-items:center;font-size:12px;color:#475569;margin:6px 0 0}
+  body.field.phone .sp-clip{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:6px 0 0;padding:4px 12px;border:0;background:none}body.field.phone .sp-clip-h{margin:0;font-size:14px;font-weight:400;letter-spacing:0;text-transform:none;color:inherit;opacity:.65}body.field.phone .sp-clip-b{flex:1}body.field.phone .sp-clip-b button{height:32px;min-height:32px;min-width:0;border-radius:8px}body.field.phone .sp-clip-a:has(:disabled){display:none}`;
   document.head.appendChild(st);
 })();
 function scaffoldFieldsHtml(rec) {
@@ -2089,7 +2090,7 @@ function openSitePop(rec, isNew) {
     const clip = siteClipGet(), same = clip && clip.type === rec.type, box = document.createElement("div"); box.className = "sp-clip";
     box.innerHTML = `<div class="sp-clip-h">Egenskaper</div><div class="sp-clip-b"><button type="button" class="sp-ccopy" title="Spara färg, linje, tjocklek, textstorlek och typens inställningar som mall">Kopiera</button><button type="button" class="sp-cpaste"${same ? "" : " disabled"} title="${same ? "Lägg mallens egenskaper på det här objektet" : "Kopiera först egenskaperna från ett annat objekt av samma typ"}">Klistra in</button></div>
       <label class="sp-clip-a"><input type="checkbox" class="sp-cauto"${same && clip.auto ? " checked" : ""}${same ? "" : " disabled"}> Använd på nya ${escHtml(k.label.toLowerCase())}</label>`;
-    const head = pop.querySelector("b"); if (head && head.parentNode === pop) head.after(box); else pop.prepend(box);   // överst, under rubriken
+    const head = pop.querySelector("b"); if (head && head.parentNode === pop) head.after(box); else if (pop.querySelector(".sp-nav")) pop.append(box); else pop.prepend(box);   // överst, under rubriken; i telefonens ark sist, så att Avbryt och Spara ligger överst
     const setv = (c, val) => { const e = pop.querySelector(c); if (!e || val === undefined || val === null) return; if (e.type === "checkbox") e.checked = !!val; else e.value = val; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
     box.querySelector(".sp-ccopy").onclick = () => {
       const v = c => { const e = pop.querySelector(c); return e ? e.value.trim() : undefined; }, p = siteClipPick(rec);
