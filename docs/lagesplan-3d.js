@@ -11,7 +11,7 @@
    three.js r147 ligger i vendor/three och laddas först när 3D-vyn öppnas. Koordinaterna räknas
    relativt kalibreringens första punkt (stora SWEREF-tal tål inte 32-bitarsgrafik). */
 
-const L3_SCRIPTS = ["vendor/three/three.min.js", "vendor/three/OrbitControls.js", "vendor/three/TransformControls.js", "vendor/three/three-mesh-bvh.js"];
+const L3_SCRIPTS = ["vendor/three/three.min.js", "vendor/three/OrbitControls.js", "vendor/three/TransformControls.js?v=2", "vendor/three/three-mesh-bvh.js"];
 let l3 = null;
 let l3Loading = null;
 let l3PalToggle = null; // visa/dölj vänstermenyn (Ctrl+B)

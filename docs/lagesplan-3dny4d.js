@@ -126,3 +126,30 @@ function l3n4DockStil(d, w) {
 
 /* Gantten: pilen vid ett område visar om det är ihopfällt. */
 window.addEventListener("load", () => l3nlOm("l3plDockRender", (f, a) => { const r = f(...a); if (l3ny.on) document.querySelectorAll("#v3PlanDock .v3-ga-fold").forEach(b => b.classList.toggle("ny-stangd", b.textContent.trim() !== "▾")); return r; }));
+
+/* ---- Filmens tidslinje: en verktygsrad och en hel rad med månader och veckor. Månadsnamn som inte får plats kortas i stället för att gå in i varandra. ---- */
+window.addEventListener("load", () => {
+  l3nlOm("l3fsRender", (f0, a) => {
+    const r = f0(...a), el = document.getElementById("v3FilmStrip"); const box = document.getElementById("view3d");
+    if (el && l3ny.on && box.classList.contains("ny-tid")) { l3ny.filmTid = true; l3nyTid(false); } else if (!el && l3ny.filmTid) { l3ny.filmTid = false; if (l3ny.on) l3nyTid(true); }   // filmens tidslinje har redan datumet
+    if (!el || !l3ny.on) return r;
+    if (typeof l3dkPlace === "function") l3dkPlace();
+    const tr = el.querySelector("#v3FsTrack"); if (!tr || tr.dataset.ny) return r; tr.dataset.ny = "1";
+    const W = parseFloat(tr.style.getPropertyValue("--w")) || 0, M = [...el.querySelectorAll(".v3-fs-axis > span.m")], V = [...el.querySelectorAll(".v3-fs-axis > span.w")];
+    const x = e => parseFloat(e.style.left) || 0, plats = (L, i) => (i + 1 < L.length ? x(L[i + 1]) : W) - x(L[i]);
+    M.forEach((e, i) => { const p = plats(M, i), [m, ar] = e.textContent.split(" "); e.title = e.textContent; e.style.width = Math.max(0, p - 1) + "px"; e.textContent = ar && p >= 62 ? `${m} ${ar}` : ar ? (p >= 38 ? ar : "\u2019" + ar.slice(2)) : p >= 30 ? m : p >= 14 ? m[0].toUpperCase() : ""; e.classList.toggle("ar", !!ar); });
+    let slut = -9; V.forEach(e => { const p = x(e); if (!e.textContent) return; if (p < slut + 6 || p + 24 > W) e.textContent = ""; else slut = p + 24; });
+    const k = el.querySelector("#v3FsAKey"); if (k) k.innerHTML = '<i class="ny-romb"></i>Nyckel';
+    return r;
+  });
+  /* Längd och datum för filmen ställs in på filmsidan till vänster; här finns det som gäller där huvudet står. */
+  l3nlOm("l3feRender", (f0, a) => {
+    const r = f0(...a), el = document.getElementById("v3FilmEdit"); if (!el || !l3ny.on) return r;
+    ["#feSec", "#feFrom"].forEach(q => { const i = el.querySelector(q); if (i) i.closest(q === "#feSec" ? "label" : ".fe-row").classList.add("ny-dub"); });
+    [["from", "Börja filmen här"], ["to", "Sluta filmen här"]].forEach(([k, t]) => { const b = el.querySelector(`[data-fe="${k}"]`); if (b) b.textContent = t; });
+    const sh = el.querySelectorAll('[data-fe="sh"]'); if (sh.length) { const h = document.createElement("div"); h.className = "fe-sub ny-hel"; h.textContent = "Flytta allt efter huvudet"; sh[0].before(h); sh.forEach(b => { const d = +b.dataset.d; b.textContent = `${d > 0 ? "+" : "\u2212"}1 ${Math.abs(d) === 7 ? "vecka" : "dag"}`; }); }
+    el.classList.toggle("v3-docked", !!el.closest(".v3-dock-body"));   // originalet skriver om klassen vid varje ritning
+    el.querySelectorAll(".fe-st, .fe-c button, .fe-h b").forEach(b => { const n = [...b.childNodes].find(x => x.nodeType === 3 && x.nodeValue.trim()); if (!n || !/\p{L}|\d/u.test(n.nodeValue)) return; n.nodeValue = n.nodeValue.replace(/^[^\p{L}\p{N}\uFF0B\u2212+-]+/u, ""); b.querySelectorAll(":scope > .ny-ik").forEach(e => e.remove()); });
+    return r;
+  });
+});

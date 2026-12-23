@@ -269,7 +269,7 @@
 				if ( axis.indexOf( 'Z' ) === - 1 ) this._offset.z = 0;
 				if ( space === 'local' && axis !== 'XYZ' ) {
 
-					this._offset.applyQuaternion( this._quaternionStart ).divide( this._parentScale );
+					this._offset.applyQuaternion( this.spaceQuatFn ? this.worldQuaternionStart : this._quaternionStart ).divide( this._parentScale ); // 4D-planering: rör sig dit pilen pekar även i ett eget koordinatsystem
 
 				} else {
 
@@ -285,7 +285,7 @@
 
 					if ( space === 'local' ) {
 
-						object.position.applyQuaternion( _tempQuaternion.copy( this._quaternionStart ).invert() );
+						const lq = this.spaceQuatFn ? this.worldQuaternionStart : this._quaternionStart; object.position.sub( this._positionStart ).applyQuaternion( _tempQuaternion.copy( lq ).invert() );
 						if ( axis.search( 'X' ) !== - 1 ) {
 
 							object.position.x = Math.round( object.position.x / this.translationSnap ) * this.translationSnap;
@@ -304,7 +304,7 @@
 
 						}
 
-						object.position.applyQuaternion( this._quaternionStart );
+						object.position.applyQuaternion( lq ).add( this._positionStart );
 
 					}
 

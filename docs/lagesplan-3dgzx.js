@@ -70,7 +70,7 @@ const L3GX_TIPS = { X: ["Flytta längs X-axeln", "Dra för att flytta åt öst/v
 function l3gxTip(axis, ring) {
   const host = l3.renderer.domElement.parentElement; let el = document.getElementById("v3GzTip"); if (!el) { el = document.createElement("div"); el.id = "v3GzTip"; el.className = "v3-gz-tip"; host.appendChild(el); }
   if (!axis || l3.gizmo.dragging || (l3.gizmoR && l3.gizmoR.dragging)) { el.style.display = "none"; return; }
-  const rot = ring || l3.gizmo.mode === "rotate", t = rot ? L3GX_TIPS.E : (L3GX_TIPS[axis] || null); if (!t) { el.style.display = "none"; return; }
+  const rot = ring || l3.gizmo.mode === "rotate", eg = !rot && l3.gizmo.space === "local", t = rot ? L3GX_TIPS.E : eg && axis === "X" ? [l3gz.lock != null && !l3gz.lockObj ? "Flytta i låst riktning" : "Flytta längs objektet", ""] : eg && axis === "Y" ? ["Flytta tvärs objektet", ""] : (L3GX_TIPS[axis] || null); if (!t) { el.style.display = "none"; return; }
   const copy = !rot && !l3gx.copy ? "Håll Ctrl för att kopiera" : t[1];
   el.innerHTML = `<b>${t[0]}</b><span>${rot ? t[1] : copy}</span>`; const r = host.getBoundingClientRect(), p = l3gx.ptr || { x: r.width / 2, y: r.height / 2 };
   el.style.left = Math.min(r.width - 200, Math.max(8, p.x + 16)) + "px"; el.style.top = Math.max(8, p.y - 64) + "px"; el.style.display = "block";

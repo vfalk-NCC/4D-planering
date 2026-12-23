@@ -860,3 +860,66 @@ body.ny-ui #busy { border-radius: 5px !important; }
 @media (max-width: 760px) {
   #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-card { padding: 0 !important; border: 0 !important; border-top: 1px solid var(--n-line) !important; border-radius: 0 !important; background: none !important; }
 }
+
+/* ---- Filmens tidslinje ---- */
+#view3d.v3-nordic.v3-ny .v3-fs { display: block !important; height: auto !important; padding: 0 !important; background: #fff !important; border-top: 1px solid var(--n-line) !important; backdrop-filter: none !important; z-index: 9 !important; pointer-events: auto !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl { display: flex !important; flex-wrap: wrap; align-items: center; gap: 2px !important; min-height: 38px; padding: 0 8px 0 12px !important; box-sizing: border-box; border-bottom: 1px solid var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > button { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; flex: none; width: auto !important; min-width: 28px; height: 28px !important; padding: 0 6px !important; border: 0 !important; border-radius: 3px !important; background: none !important; color: #3d454c !important; font-size: 12px !important; font-weight: 400 !important; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > button:hover:not(:disabled) { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > button svg { width: 16px !important; height: 16px !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > .v3-fs-play { color: #7a3fc4 !important; } #view3d.v3-nordic.v3-ny .v3-fs-ctl > .v3-fs-rec { color: #c0262d !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > .v3-fs-add { margin-left: 9px !important; padding: 0 10px 0 8px !important; position: relative; } #view3d.v3-nordic.v3-ny .v3-fs-ctl > .v3-fs-add::before, #view3d.v3-nordic.v3-ny .v3-fs-date::before { content: ""; position: absolute; left: -5px; top: 6px; bottom: 6px; width: 1px; background: var(--n-line); }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > .v3-fs-akey { padding: 0 10px 0 8px !important; } #view3d.v3-nordic.v3-ny .ny-romb { width: 8px; height: 8px; margin: 0 3px; border: 2px solid #d97706; border-radius: 1px; transform: rotate(45deg); box-sizing: border-box; }
+#view3d.v3-nordic.v3-ny .v3-fs-date { position: relative; margin-left: 9px; padding: 6px 0 6px 8px; font-size: 12px !important; font-weight: 600 !important; color: #1c2126 !important; min-width: 124px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-fs-range { margin: 0 auto 0 6px !important; font-size: 12px !important; color: #5a646d !important; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-fs-opts { margin: 0 6px 0 12px !important; gap: 14px !important; } #view3d.v3-nordic.v3-ny .v3-fs-opts label { gap: 6px !important; font-size: 12px !important; color: #1c2126 !important; white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-fs-ctl > .v3-fs-x { order: 9; }
+#view3d.v3-nordic.v3-ny .v3-fs-track { height: 76px !important; margin: 0 16px !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-axis { top: 30px; bottom: auto !important; height: 42px !important; border-top: 1px solid var(--n-line) !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-axis > span.m { top: 0 !important; height: 22px !important; padding: 0 0 0 5px !important; box-sizing: border-box; overflow: hidden; line-height: 22px; border-left: 1px solid #aeb6bd !important; font-size: 12px !important; font-weight: 400 !important; color: #1c2126 !important; text-transform: none !important; letter-spacing: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-axis > span.m.ar { font-weight: 600 !important; border-left-color: #5a646d !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-axis > span.w { top: 22px !important; height: 18px; padding-left: 4px !important; line-height: 18px; border-left: 1px solid var(--n-line) !important; font-size: 11px !important; color: #6b757e !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-axis > span.w:empty { height: 5px; }
+#view3d.v3-nordic.v3-ny .v3-fs-days { bottom: 46px !important; height: 6px !important; } #view3d.v3-nordic.v3-ny .v3-fs-days i.we { background: var(--ny-yta) !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-head { top: 5px !important; bottom: 4px !important; width: 2px; background: #7a3fc4 !important; z-index: 4 !important; } #view3d.v3-nordic.v3-ny .v3-fs-head::after { top: 0; bottom: auto !important; left: -5px !important; width: 12px !important; height: 12px !important; box-shadow: none !important; background: #7a3fc4 !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-key { top: -26px !important; width: 22px !important; height: 22px !important; border: 1px solid #7a3fc4 !important; border-radius: 3px !important; box-shadow: none !important; color: #7a3fc4 !important; display: grid; place-items: center; } #view3d.v3-nordic.v3-ny .v3-fs-key svg { width: 14px !important; height: 14px !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-ak { top: 30px !important; width: 11px !important; height: 11px !important; border-radius: 1px !important; border-color: #d97706 !important; box-shadow: none !important; }
+/* ---- Filmredigeraren: samma rubrikrader som i 4D-fliken ---- */
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec > .fe-st { display: flex !important; align-items: center; justify-content: flex-start !important; gap: 0 !important; width: calc(100% + 24px) !important; height: 30px !important; margin: 0 -12px -1px !important; text-align: left; cursor: pointer; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec > .fe-st::before { content: ""; flex: none; width: 5px; height: 5px; margin: 0 12px 0 3px; border: solid #5a646d; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec.on > .fe-st::before { transform: translateY(-2px) rotate(45deg); }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec > .fe-st:hover { background: #e6e8ea !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec > .fe-st :is(i, .ny-ik) { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec .fe-c { padding: 12px 0 14px !important; gap: 10px !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-sec .fe-sub { height: auto !important; margin: 6px 0 -4px !important; padding: 0 !important; border: 0 !important; background: none !important; line-height: 16px; }
+#view3d.v3-nordic.v3-ny .v3-fs-track .fe-flag { top: 4px !important; bottom: 46px !important; height: auto !important; }
+#view3d.v3-nordic.v3-ny .v3-qv { bottom: calc(12px + var(--v3-sb, 0px)) !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body .fe-c .ny-dub { display: none !important; }
+#view3d.v3-nordic.v3-ny .v3-fs { container-type: inline-size; } #view3d.v3-nordic.v3-ny .v3-fs-opts label { height: 28px; }
+@container (max-width: 900px) { #view3d.v3-nordic.v3-ny .v3-fs-range { visibility: hidden; width: 0; overflow: hidden; } #view3d.v3-nordic.v3-ny .v3-fs-opts { gap: 10px !important; margin-left: 0 !important; } }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-h :is(span, [data-fe="dock"], [data-fe="tog"]) { display: none !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-h { margin-bottom: 0 !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-h b { white-space: nowrap; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-it { min-height: 28px; padding: 0 0 0 2px !important; border: 0 !important; background: none !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-it b { font-weight: 400 !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-it > button { border: 0 !important; background: none !important; text-align: left; padding: 4px 6px !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-it > button:hover { background: var(--ny-yta) !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-it > button:last-child { flex: none; min-width: 28px; color: #5a646d !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-row:has(> [data-fe="madd"]) { flex-wrap: wrap; } #view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp [data-fe="madd"] { flex: 1 1 100% !important; }
+#view3d.v3-nordic.v3-ny .v3-dock-body > .v3-fe.v3-vp .fe-chk { min-height: 24px; align-items: center !important; margin: 0 !important; }
+#view3d.v3-nordic.v3-ny .ny-hel { grid-column: 1 / -1; }
+@container (min-width: 700px) { #view3d.v3-nordic.v3-ny .v3-fs-ctl { flex-wrap: nowrap; } } @container (max-width: 900px) { #view3d.v3-nordic.v3-ny .v3-fs-opts { gap: 8px !important; margin-right: 0 !important; } #view3d.v3-nordic.v3-ny .v3-fs-opts label { gap: 4px !important; } }
+/* ---- Vykuben ---- */
+#view3d.v3-nordic.v3-ny .v3-cube { width: 124px !important; height: 124px !important; left: 8px; bottom: calc(6px + var(--v3-sb, 0px)); } #view3d.v3-nordic.v3-ny .v3-cube-s { display: none !important; }
+#v3NyKub { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; } #v3NyKub:active { cursor: grabbing; }
+#v3NyKub text { font: 600 11px/1 "Open Sans", system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #3d454c; pointer-events: none; }
+#v3NyKub .nk-kub { filter: drop-shadow(0 2px 3px rgba(28, 33, 38, .18)); } #v3NyKub .nk-del { cursor: pointer; } #v3NyKub .nk-del polygon { fill: var(--f, #fff); stroke: #b4bbc2; stroke-width: .7; stroke-linejoin: round; transition: fill .1s; }
+#v3NyKub .nk-del.har text { fill: #6a31b3; } #v3NyKub .nk-del:hover polygon { fill: #7a3fc4; stroke: #7a3fc4; } #v3NyKub .nk-del:hover text { fill: #fff; }
+#v3NyKub .nk-band { fill: rgba(255, 255, 255, .82); stroke: #c3c9cf; stroke-width: .7; } #v3NyKub .nk-streck { fill: none; stroke: #98a1a9; stroke-width: .7; }
+#v3NyKub .nk-v { font-size: 10px; pointer-events: auto; cursor: pointer; } #v3NyKub .nk-v.n { fill: #7a3fc4; } #v3NyKub .nk-v:hover { fill: #7a3fc4; }
+#view3d.v3-nordic.v3-ny .v3-cube-home { right: 0; top: 0; width: 24px; height: 24px; border: 0 !important; border-radius: 3px !important; background: none !important; box-shadow: none !important; color: #5a646d !important; opacity: .75; transform: none !important; } #view3d.v3-nordic.v3-ny .v3-cube-home:hover { opacity: 1; background: rgba(255, 255, 255, .85) !important; color: #6a31b3 !important; }
+#view3d.v3-nordic.v3-ny .v3-navhelp { left: 140px; } #view3d.v3-nordic.v3-ny .v3-legend { left: 144px; }
+/* ---- Måtthandtagen ---- */
+#view3d.v3-ny .v3-hd { border-color: #7a3fc4; border-width: 1.5px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); } #view3d.v3-ny .v3-hd:hover, #view3d.v3-ny .v3-hd.on { background: #7a3fc4; }
+#view3d.v3-ny .v3-hd.v3-hd-arr { width: 18px; height: 18px; margin: -9px 0 0 -9px; opacity: 1; border: 0; background: none; box-shadow: none; } #view3d.v3-ny .v3-hd.v3-hd-arr svg { display: none; }
+#view3d.v3-ny .v3-hd.v3-hd-arr::before { content: ""; position: absolute; inset: 4px; background: #fff; border: 1.5px solid #7a3fc4; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); box-sizing: border-box; } #view3d.v3-ny .v3-hd.v3-hd-arr:hover::before, #view3d.v3-ny .v3-hd.v3-hd-arr.on::before { background: #7a3fc4; }
+#view3d.v3-ny .v3-hd.v3-hd-arr::after { content: ""; position: absolute; left: 18px; top: 5px; border: 4px solid transparent; border-left: 6px solid #7a3fc4; border-right: 0; filter: drop-shadow(0 0 1px #fff); }
+#view3d.v3-ny .v3-hd.v3-hd-R { border-radius: 50%; } #view3d.v3-ny .v3-hd.v3-hd-R.v3-hd-arr::before { border-radius: 50%; } #view3d.v3-ny .v3-hd-pt, #view3d.v3-ny .v3-hd-cut, #view3d.v3-ny .v3-hd-ins { border-radius: 50%; } #view3d.v3-ny .v3-hd-ins { color: #7a3fc4; border-style: dashed; } #view3d.v3-ny .v3-hd-ins:hover { color: #fff; } #view3d.v3-ny .v3-hd-sd, #view3d.v3-ny .v3-hd-sb { border-color: #c0262d; color: #c0262d; background: #fff; border-radius: 50%; } #view3d.v3-ny .v3-hd-sd:hover, #view3d.v3-ny .v3-hd-sb:hover { background: #c0262d; color: #fff; }
+#view3d.v3-ny .v3-hd-tip, #view3d.v3-ny .v3-gz-tip { background: #1c2126 !important; border: 0 !important; border-radius: 3px !important; box-shadow: none !important; font: 400 12px/1.4 "Open Sans", system-ui, sans-serif !important; } #view3d.v3-ny .v3-gz-tip b { font-weight: 600; }
+#view3d.v3-ny .v3-gz-rd { border-radius: 4px !important; box-shadow: none !important; border: 1px solid var(--n-line) !important; padding: 5px 10px !important; } #view3d.v3-ny .v3-gz-rd b { font-size: 14px !important; font-weight: 600 !important; color: #1c2126 !important; }
+#view3d.v3-nordic.v3-ny .v3-fs-opts { align-self: center; } #view3d.v3-nordic.v3-ny .v3-fs-opts label { display: inline-flex !important; align-items: center !important; height: 28px; margin: 0 !important; } #view3d.v3-nordic.v3-ny .v3-fs-opts input { margin: 0 !important; }

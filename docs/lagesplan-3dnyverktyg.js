@@ -147,8 +147,8 @@ function l3uGizmo(om) {
   const P = om || nyckel !== l3u.nyckel || !l3u.plats ? l3uPlats(m) : l3u.plats; l3u.nyckel = nyckel; l3u.plats = P; if (!P) { if (g.object === l3u.proxy) g.detach(); return; }
   if (!l3u.proxy || l3u.proxy.parent !== l3.scene) { l3u.proxy = new THREE.Object3D(); l3u.proxy.userData.bmove = true; l3.scene.add(l3u.proxy); }
   if (!g._l3u) { g._l3u = true; [g, l3.gizmoR].forEach(q => { if (!q) return; q.addEventListener("dragging-changed", e => { if (q.object !== l3u.proxy) return; if (e.value) l3uDragStart(); else l3uDragSlut(); }); q.addEventListener("objectChange", () => { if (q.object === l3u.proxy && l3u.drag) l3uVisa(l3u.drag.m, l3uDragT()); }); }); }
-  if (typeof l3mgHide === "function") l3mgHide("cadmove"); l3u.proxy.position.copy(P); l3u.proxy.rotation.set(0, 0, 0); l3u.proxy.updateMatrixWorld(true);
-  if (g.mode !== "translate") g.setMode("translate"); g.showX = g.showY = g.showZ = true; if (g.object !== l3u.proxy) g.attach(l3u.proxy); if (l3uNej(m, "rotate") && l3.gizmoR) l3.gizmoR.detach(); l3Render();
+  if (typeof l3mgHide === "function") l3mgHide("cadmove"); l3u.proxy.position.copy(P); l3u.vink = null; l3u.proxy.rotation.set(0, 0, 0); l3u.proxy.updateMatrixWorld(true);
+  if (g.mode !== "translate") g.setMode("translate"); g.showX = g.showY = g.showZ = true; if (g.object !== l3u.proxy) g.attach(l3u.proxy); if (typeof l3GzApply === "function") l3GzApply(); if (l3uNej(m, "rotate") && l3.gizmoR) l3.gizmoR.detach(); l3Render();
 }
 function l3uDragStart() { const m = l3uMal(); if (!m) return; l3u.drag = { m, P: l3u.proxy.position.clone(), r: l3u.proxy.rotation.z }; }
 const l3uDragT = () => ({ C: l3u.drag.P, deg: Math.round((l3u.proxy.rotation.z - l3u.drag.r) * 1800 / Math.PI) / 10, d: l3u.proxy.position.clone().sub(l3u.drag.P) });
@@ -264,3 +264,29 @@ function l3uMeny(m, fore) {
     bar.querySelectorAll("button").forEach(b => { const op = b.dataset.l3u || OP[b.dataset.cb], nej = op ? l3uNej(m, op) : /p:paint|x:open/.test(b.dataset.cb || "") && m.some(x => !/place|part/.test(x.kind)) ? "x" : ""; b.classList.toggle("v3-nej", !!nej && nej !== "x"); if (nej === "x") b.style.display = "none"; else if (b.id !== "v3CbLock") b.style.display = ""; b.dataset.tip0 = b.dataset.tip0 || b.dataset.tip; if (b.id !== "v3CbLock") b.dataset.tip = nej && nej !== "x" ? nej : b.dataset.tip0; }); l3uGizmo();
   });
 })();
+
+/* ---- Objektets riktning: även modeller, modelldelar, CAD, ritningar och flera markerade ---- */
+function l3uVinkel(m) {
+  const x = m && m[0]; if (!x) return 0; const falsk = (pos, M, i0, n) => { const steg = Math.max(1, Math.floor(n / 6000)), a = [], v = l3uNoll(); for (let i = i0; i < i0 + n; i += steg) { v.fromBufferAttribute(pos, i).applyMatrix4(M); a.push(v.x, v.y, 0); } return a; };
+  const lada = a => { const o = { rotation: { z: 0 }, children: [], userData: {}, updateMatrixWorld() {} }; o.traverse = f => f({ isMesh: true, userData: {}, geometry: { attributes: { position: new THREE.BufferAttribute(new Float32Array(a), 3) } }, matrixWorld: new THREE.Matrix4() }); return l3uObjV(o); };
+  if (x.kind === "place") { const g = l3.placeMeshes.get(x.ids[0]); return g ? l3uObjV(g) : 0; }
+  if (x.kind === "part") { let a = []; const st = Math.max(1, Math.floor(x.ents.length / 60)); for (let k = 0; k < x.ents.length; k += st) { const e = x.ents[k], q = e.mesh.userData.l3b.ranges[e.ri]; a = a.concat(falsk(e.mesh.geometry.getAttribute("position"), e.mesh.matrixWorld, q.start, x.ents.length > 1 ? Math.min(q.count, 300) : q.count)); } return a.length ? lada(a) : 0; }
+  if (x.kind === "cad") {   // den riktning som de flesta (längsta) linjerna har
+    const g = cadGeom.get(x.o.id), H = new Float64Array(180), S = new Float64Array(180); if (!g) return 0; let kvar = 40000; g.groups.forEach(gr => (gr.raw || []).forEach(p => { for (let j = 2; j < p.length && kvar > 0; j += 2, kvar--) { const dx = p[j] - p[j - 2], dy = p[j + 1] - p[j - 1], l = Math.hypot(dx, dy); if (!l) continue; let w = Math.atan2(dy, dx) * 180 / Math.PI % 90; if (w < 0) w += 90; const b = Math.round(w * 2) % 180, d = w - b / 2; H[b] += l; S[b] += l * (d < -45 ? d + 90 : d > 45 ? d - 90 : d); } }));
+    let b = 0; for (let i = 1; i < 180; i++) if (H[i] > H[b]) b = i; if (!H[b]) return 0; let w = b / 2 + S[b] / H[b]; if (w > 45) w -= 90; return Math.abs(w) < .05 ? 0 : w * Math.PI / 180;
+  }
+  if (x.kind === "rd") { const S = x.o._e && x.o._e.S; if (!S) return 0; const a = l3rdW(x.o, 0, 0), b = l3rdW(x.o, S.W, 0), w = Math.atan2(b[1] - a[1], b[0] - a[0]); return Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6 || Math.abs(w) < 1e-5 ? 0 : w; }
+  return 0;
+}
+let l3uObjV = () => 0;
+window.addEventListener("load", () => {
+  if (typeof l3GzObjAngle !== "function") return; l3uObjV = l3GzObjAngle;
+  l3GzObjAngle = function (o) {
+    if (o && o === l3u.proxy) { if (l3u.vink == null) { try { l3u.vink = l3uVinkel(l3uMal()); } catch (e) { l3u.vink = 0; } } return l3u.vink + o.rotation.z; }
+    if (o && typeof l3gx !== "undefined" && o === l3gx.pivot) { const g = l3.placeMeshes.get([...l3.sel][0]); return g ? l3uObjV(g) : o.rotation.z; }
+    return l3uObjV(o);
+  };
+  /* Handtagets lilla meny (lås, steg, rymd) även för modeller, CAD och ritningar. */
+  l3nlOm("l3GzPlace", (f0, a) => { const o = l3 && l3.gizmo && l3.gizmo.object; if (!o || o !== l3u.proxy || !l3ny.on) return f0(...a); o.userData.bmove = false; try { return f0(...a); } finally { o.userData.bmove = true; } });
+  const t = setInterval(() => { if (typeof l3 === "undefined" || !l3 || !l3.gizmoR) return; clearInterval(t); [l3.gizmo, l3.gizmoR].forEach(g => g.addEventListener("dragging-changed", e => { if (!e.value) setTimeout(() => { if (l3.gizmo.object) l3GzApply(); }, 0); })); }, 300);
+});

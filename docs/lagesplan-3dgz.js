@@ -15,9 +15,9 @@ function l3GzLoad() {
 function l3GzApply() {
   if (!l3 || !l3.gizmo) return;
   const g = l3.gizmo, rot = g.mode === "rotate", a = l3gz.axis, lock = l3gz.lock != null;
-  if (!rot) { g.showX = lock || a === "free" || a === "x" || a === "plan"; g.showY = lock || a === "free" || a === "y" || a === "plan"; g.showZ = !lock && (a === "free" || a === "z"); }
-  if (!g.spaceQuatFn) { const q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1); g.spaceQuatFn = obj => { if (!obj || g.mode !== "translate" || l3gz.lock != null || Math.abs(obj.rotation.z) > 1e-6) return null; const a = l3GzObjAngle(obj); return a ? q.setFromAxisAngle(Z, a) : null; }; }   // "Objekt": handtaget följer figurens riktning även när vinkeln ligger i geometrin
-  g.setSpace(l3gz.space === "local" && !rot && !lock ? "local" : "world");
+  if (!rot) { if (lock && l3gz.lockObj && g.object) l3gz.lock = l3GzGrad(g.object); g.showX = lock || a === "free" || a === "x" || a === "plan"; g.showY = !lock && (a === "free" || a === "y" || a === "plan"); g.showZ = !lock && (a === "free" || a === "z"); }
+  if (!g.spaceQuatFn) { const q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1); g.spaceQuatFn = obj => { if (!obj || g.mode !== "translate") return null; const a = l3gz.lock != null ? l3gz.lock * Math.PI / 180 : l3GzObjAngle(obj); return a ? q.setFromAxisAngle(Z, a) : null; }; }   // "Objekt": handtaget följer figurens riktning även när vinkeln ligger i geometrin
+  g.setSpace((l3gz.space === "local" || lock) && !rot ? "local" : "world");   // låst riktning: pilen pekar längs den, inte åt öster
   l3ApplyStep(); l3GzGuide(); l3GzLabel(); l3Render();
 }
 /* Stegen gäller alltid (inte bara med Skift hållet). */
@@ -58,9 +58,9 @@ function l3GzObjAngle(o) {
     for (let i = 0; i < H.length; i++) {
       const a = H[i], b = H[(i + 1) % H.length], t = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(t), s2 = Math.sin(t); let x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18;
       H.forEach(q => { const x = q[0] * c + q[1] * s2, y = -q[0] * s2 + q[1] * c; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
-      const w = x1 - x0, h = y1 - y0; if (!best || w * h < best.area - 1e-9) best = { area: w * h, t: w >= h ? t : t + Math.PI / 2 };
+      const w = x1 - x0, h = y1 - y0; if (!best || w * h < best.area - 1e-9) best = { area: w * h, t: w >= h ? t : t + Math.PI / 2, kv: Math.abs(w - h) < 0.01 * Math.max(w, h) };   // kv = kvadratiskt: då väljs alltid samma sida
     }
-    if (best) { ang = best.t % Math.PI; if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI; if (Math.abs(ang) < 0.0035) ang = 0; }
+    if (best) { ang = best.t % Math.PI; if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI; if (best.kv) { if (ang > Math.PI / 4 + 1e-3) ang -= Math.PI / 2; else if (ang <= -Math.PI / 4 + 1e-3) ang += Math.PI / 2; } if (Math.abs(ang) < 0.0035) ang = 0; }
   }
   o.userData.gzAngKey = key; o.userData.gzAng = ang; return ang;
 }
@@ -125,7 +125,7 @@ function l3GzPopHtml() {
     <label class="v3-gz-sw" title="Det du drar blir en kopia – originalet ligger kvar. Du kan också hålla Ctrl när du börjar dra."><span>Kopiera vid flytt</span><span class="v3-lay-sw"><input type="checkbox" role="switch" id="v3GxCopy" ${copy ? "checked" : ""} /><i></i></span></label>
     <details class="v3-gz-more" ${l3gz.more ? "open" : ""}><summary>Fler alternativ</summary><div id="v3GzMore">
       ${rot ? "" : `<div class="v3-gz-r"><span>Rymd</span>${seg("space", ["world", "local"], l3gz.space, v => v === "world" ? "Värld" : "Objekt")}</div>
-      <div class="v3-gz-r v3-gz-dir"><span>Lås riktning</span><div class="v3-gz-in"><input type="number" step="1" id="v3GzDeg" placeholder="av" value="${dirDeg}" /><em>°</em><button type="button" data-gz="d0" title="Öster">0°</button><button type="button" data-gz="d45">45°</button><button type="button" data-gz="d90" title="Norr">90°</button><button type="button" data-gz="dobj" title="Objektets egen riktning">Objekt</button><button type="button" data-gz="doff" title="Lås upp riktningen">✕</button></div></div>
+      <div class="v3-gz-r v3-gz-dir"><span>Lås riktning</span><div class="v3-gz-in"><input type="number" step="1" id="v3GzDeg" placeholder="av" value="${dirDeg === "" ? "" : Math.round(dirDeg * 10) / 10}" /><em>°</em><button type="button" data-gz="d0" title="Öster">0°</button><button type="button" data-gz="d45">45°</button><button type="button" data-gz="d90" title="Norr">90°</button><button type="button" data-gz="dobj" title="Objektets egen riktning">Objekt</button><button type="button" data-gz="doff" title="Lås upp riktningen">✕</button></div></div>
       <div class="v3-gz-r v3-gz-ex"><span>Flytta exakt</span><div class="v3-gz-in"><button type="button" data-gz="mv-" title="Flytta bakåt">−</button><input type="number" step="0.01" id="v3GzDist" value="1" /><em>m</em><button type="button" data-gz="mv+" title="Flytta framåt">+</button></div></div>
       <div class="v3-gz-h">${dir ? "Rörelsen följer " + (has ? "den låsta riktningen" : l3gz.axis !== "free" ? "vald axel" : "objektets axlar") + "." : "Håll Skift för att flytta i steg."}</div>`}
       <button type="button" class="v3-gz-reset" data-gz="reset">Återställ</button></div></details>`;
@@ -141,7 +141,8 @@ function l3GzPopHtml() {
   const mo = pop.querySelector(".v3-gz-more"); if (mo) mo.ontoggle = () => { l3gz.more = mo.open; };
   const deg = pop.querySelector("#v3GzDeg"); if (deg) deg.onchange = () => { const v = deg.value === "" ? null : Number(deg.value); l3GzLock(v); };
 }
-function l3GzLock(deg) { l3gz.lock = deg == null || !isFinite(deg) ? null : ((Math.round(deg * 10) / 10 % 360) + 360) % 360; if (l3gz.lock != null) l3gz.axis = "free"; l3GzApply(); l3GzPopHtml(); }
+const l3GzGrad = o => ((l3GzObjAngle(o) * 180 / Math.PI) % 360 + 360) % 360;
+function l3GzLock(deg) { l3gz.lockObj = false; l3gz.lock = deg == null || !isFinite(deg) ? null : ((Math.round(deg * 10) / 10 % 360) + 360) % 360; if (l3gz.lock != null) l3gz.axis = "free"; l3GzApply(); l3GzPopHtml(); }
 function l3GzSet(k, v) {
   if (k === "mode") { l3Mode(v); l3gz.axis = "free"; } else if (k === "axis") { l3gz.axis = v; if (v !== "free") l3gz.lock = null; }
   else if (k === "space") { l3gz.space = v; l3SetPref("gzSpace", v); }
@@ -152,7 +153,7 @@ function l3GzSet(k, v) {
 function l3GzAct(k) {
   const o = l3.gizmo.object;
   if (k === "d0") l3GzLock(0); else if (k === "d45") l3GzLock(45); else if (k === "d90") l3GzLock(90); else if (k === "doff") l3GzLock(null);
-  else if (k === "dobj") l3GzLock(o ? Math.round(((l3GzObjAngle(o) * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10 : 0);
+  else if (k === "dobj") { l3GzLock(o ? l3GzGrad(o) : 0); l3gz.lockObj = true; l3GzApply(); }   // följer objektet när det vrids eller ett annat markeras
   else if (k === "close") { l3gz.open = false; l3GzPopHtml(); }
   else if (k === "reset") { l3gz.axis = "free"; l3gz.lock = null; l3gz.space = "world"; l3gz.dist = 0; l3gz.ang = 0; ["gzDist", "gzAng", "gzSpace"].forEach(x => l3SetPref(x, null)); l3GzApply(); l3GzPopHtml(); }
   else if (k === "mv+" || k === "mv-") {

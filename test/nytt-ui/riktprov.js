@@ -1,0 +1,31 @@
+global.SIDA='/index.html';
+const S=require('./start');(async()=>{const a=await S({viewport:{width:1300,height:800}},{},'?ui=ny',__dirname+'/lokal/app'),p=a.p;let ok=0,f=0;const T0=Date.now();const k=(n,v,x)=>{v?ok++:f++;if(!v)console.log('FEL',n,JSON.stringify(x))};
+await a.oppna(__dirname+'/gen/Exempelbyggnad.ifc');
+const kor=(fn,arg)=>p.evaluate(fn,arg).catch(e=>'KRASCH '+e.message.slice(0,300));const vant=t=>p.waitForTimeout(t);
+// DXF, ritning (bild) och punktmoln
+let r=await kor(async()=>{const O=l3.O,x=O[0]+5,y=O[1]-15,L=(a,b,c,d)=>['0','LINE','8','A','10',a,'20',b,'30','0','11',c,'21',d,'31','0'].join('\n');const t=['0','SECTION','2','ENTITIES',L(x,y,x+10,y),L(x+10,y,x+10,y+4),L(x,y,x,y+4),'0','ENDSEC','0','EOF'].join('\n');
+await lokalFilOppna(await lokalFilAdd(new File([t],'Prov.dxf')));return cads().map(c=>c.name)});console.log('dxf',r);
+r=await kor(async()=>{const c=document.createElement('canvas');c.width=400;c.height=200;c.getContext('2d').fillRect(10,10,300,100);const b=await new Promise(q=>c.toBlob(q));await l3rdImportFiles([new File([b],'Skiss.png',{type:'image/png'})],{});return l3rd.list.length});console.log('ritn',r);
+r=await kor(async()=>{const n=3000,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=Math.random()*10-5;pos[i*3+1]=Math.random()*10-5;pos[i*3+2]=Math.random()}const O=l3.O,ce=[O[0]-20,O[1],O[2]+.5];const d={info:{n,total:n,center:ce,min:[ce[0]-5,ce[1]-5,ce[2]],max:[ce[0]+5,ce[1]+5,ce[2]+1],rgb:true,intensity:false,format:'LAS'},chunks:[{pos,rgb:new Uint8Array(n*3).fill(120),min:[-5,-5,0],max:[5,5,1]}]};const c=l3pcBuild({id:'m1',name:'Moln'},d);if(!l3pc.clouds.includes(c))l3pc.clouds.push(c);return l3pc.clouds.length});console.log('moln',r);
+await kor(()=>{const p=placeNew('bod',[l3.O[0]-5,l3.O[1]-8,l3.O[2]]);placements.push(p);l3AddPlacementMesh(p);window._bod=p.id;l3Frame(true)});await vant(900);
+const val=async t=>{await kor(async t=>{l3SetTool('select');l3SelectIds([]);l3bsClear();if(l3ss.sel)l3ssSelect(null);if(l3rd.sel)l3rdSelect(null);
+if(t==='place')l3SelectIds([_bod]);if(t==='part'){const m=l3b.models[0].meshes[0];l3bsSet([{mesh:m,ri:2,key:l3bsKey(m,2)}])}if(t==='cad')l3uVal('cad',cads()[0].id);if(t==='rd')l3uVal('rd',l3rd.list[0].id);if(t==='pc')l3uVal('pc','m1');if(t==='model')await l3lSelectModel(l3b.models[0].id)},t);await vant(350)};
+const c=()=>kor(()=>{const m=l3uMal();if(!m)return null;const b=l3uLada(m),q=b.getCenter(new THREE.Vector3());return[q.x,q.y,b.min.z,b.max.x-b.min.x,b.max.y-b.min.y].map(v=>Math.round(v*1000)/1000)});
+const nar=(a,b,t=.02)=>a&&b&&a.every((v,i)=>Math.abs(v-b[i])<t);
+const U='/tmp/claude-0/s/877830914521/scratchpad/',V=()=>kor(()=>{const g=l3.gizmo;g.updateMatrixWorld(true);const q=g.space==='local'?g.worldQuaternion:new THREE.Quaternion(),x=new THREE.Vector3(1,0,0).applyQuaternion(q);return{v:Math.round(Math.atan2(x.y,x.x)*1800/Math.PI)/10,sp:g.space,x:g.showX,y:g.showY,pill:!document.querySelector('.v3-gz').classList.contains('hidden')}});
+const dra=async(axel)=>{const e=await kor(axel=>{const g=l3.gizmo,o=g.object.position,f=o.distanceTo(l3.camera.position)*Math.min(1.9*Math.tan(Math.PI*l3.camera.fov/360),7)*g.size/4,q=g.space==='local'?g.worldQuaternion:new THREE.Quaternion(),d=new THREE.Vector3(...(axel==='X'?[1,0,0]:[0,1,0])).applyQuaternion(q),r=l3.renderer.domElement.getBoundingClientRect(),S=k=>{const w=o.clone().add(d.clone().multiplyScalar(f*k)).project(l3.camera);return[r.x+(w.x+1)/2*r.width,r.y+(1-w.y)/2*r.height]};return[S(.42),S(1.5),[o.x,o.y]]},axel);await p.mouse.move(...e[0]);await vant(120);await p.mouse.down();await p.mouse.move(...e[1],{steps:5});await vant(120);const s=await kor(()=>[l3.gizmo.object.position.x,l3.gizmo.object.position.y]);await p.mouse.up();await vant(700);const dx=s[0]-e[2][0],dy=s[1]-e[2][1];return{l:Math.hypot(dx,dy),v:Math.round(Math.atan2(dy,dx)*1800/Math.PI)/10}};
+const lika=(a,b,t=.6)=>Math.abs(((a-b)%360+540)%360-180)<t;
+const vy=()=>kor(()=>{const o=l3.gizmo.object.position.clone(),b=l3uLada(l3uMal()),n=Math.max(12,b.getSize(new THREE.Vector3()).length());l3FlyTo(o,n*1.3,new THREE.Vector3(-.35,-.8,1.3),0)});
+for(const t of process.argv[2].split(',')){
+ if(t==='place'){await kor(()=>{const q=placements.find(x=>x.id===_bod);q.rot=30;l3RebuildOne(q)})}
+ if(t==='flera'){await val('place');console.log(await kor(()=>{const q=placements.find(x=>x.id===_bod);q.rot=30;l3RebuildOne(q);const n=placeNew('bod',[q.x+9,q.y-3,q.z]);n.id='b2';placements.push(n);l3AddPlacementMesh(n);l3SetTool('select');l3SelectIds([_bod,'b2']);return [l3.sel.size,!!l3.gizmo.object,l3.gizmo.object===l3gx.pivot]}));await vant(300)}
+ else await val(t);if(t==='cad'||t==='rd'||t==='part'){await kor(async()=>{const m=l3uMal();await l3uUtfor(m,{C:l3uLada(m).getCenter(new THREE.Vector3()),deg:30})});await vant(1300);if(!await kor(()=>!!l3uMal()))await val(t)}
+ await vant(300);await vy();await vant(300);
+ if(t==='cad')console.log(await kor(()=>JSON.stringify(cadGeom.get(cads()[0].id).groups.map(g=>g.raw.map(a=>[...a].slice(0,12))))));
+ await kor(()=>{l3GzAct('reset')});let v=await V();k(t+' värld',v.v===0&&v.x&&v.y&&v.pill,v);
+ await kor(()=>l3GzSet('space','local'));v=await V();const o=v.v;k(t+' objekt följer '+o,lika(o%90,30)||lika(o%90,-60),v);await vant(200);await p.screenshot({path:U+'r-'+t+'1.png'});
+ let d=await dra('X');k(t+' drag längs pilen '+d.v,d.l>.3&&(lika(d.v,o)),[d,o]);await vy();d=await dra('Y');k(t+' drag tvärs '+d.v,d.l>.3&&lika(d.v,o+90),[d,o]);await vy();
+ await kor(()=>{l3GzSet('space','world');l3GzAct('dobj')});v=await V();k(t+' låst på objektet',lika(v.v,o)&&v.x&&!v.y,v);await vant(200);await p.screenshot({path:U+'r-'+t+'2.png'});d=await dra('X');k(t+' låst drag',d.l>.3&&lika(d.v,o),d);
+ if(t==='place'){await kor(()=>{const q=placements.find(x=>x.id===_bod);q.rot=75;l3RebuildOne(q);l3RefreshSel()});v=await V();k('lås följer när objektet vrids',lika(v.v,75)||lika(v.v,-15)||lika(v.v,-105),v)}
+ await vy();await kor(()=>l3GzLock(45));v=await V();k(t+' låst 45°',lika(v.v,45),v);d=await dra('X');k(t+' drag 45°',d.l>.3&&lika(d.v,45),d);await kor(()=>{l3GzSet('dist','0.5')});await vy();d=await dra('X');k(t+' steg',lika(d.v,45)&&Math.abs(d.l/.5-Math.round(d.l/.5))<.02,d);await kor(()=>l3GzAct('reset'))}
+console.log(ok,'ok',f,'fel',a.fel.slice(0,4));await a.slut()})().catch(e=>{console.log(e.message.slice(0,600));process.exit(1)})

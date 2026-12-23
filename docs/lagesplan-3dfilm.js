@@ -60,7 +60,7 @@ function l3fsRender() {
   const aks = typeof l3animAll === "function" ? l3animAll().flatMap(p => l3animKeys(p).map(k => ({ id: p.id, name: p.name || p.type, date: k.date, v: k.v }))) : [];
   l3fs.aks = aks;
   const sel = typeof placements !== "undefined" && l3 ? [...l3.sel].map(id => placements.find(q => q.id === id)).filter(Boolean) : [], faceAll = sel.length > 0 && sel.every(q => q.animFace === true);
-  const W = Math.max(200, host.clientWidth - 274 - 24), U = t => (t - t0) / (t1 - t0);
+  const W = Math.max(200, host.clientWidth - (typeof l3ny !== "undefined" && l3ny.on ? 32 : 274 + 24)), U = t => (t - t0) / (t1 - t0);
   if (l3fs.t === null || l3fs.t < t0 || l3fs.t > t1) l3fs.t = Math.min(t1, Math.max(t0, l3plDate(l3plDay()).getTime()));
   // Datumen: månader (och veckor när intervallet är kort).
   const ticks = [], span = (t1 - t0) / 86400000;
