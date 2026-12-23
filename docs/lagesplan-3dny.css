@@ -976,3 +976,5 @@ body.l3ar-pick #l3arPk { display: grid; grid-template-columns: 1fr auto; column-
 #view3d.v3-nordic.v3-ny #v3Etab > .v3-sec { width: calc(100% + 24px) !important; max-width: none !important; box-sizing: border-box; } #view3d.v3-nordic.v3-ny #v3Etab label.ep-f { margin: 0 !important; padding: 0 !important; }
 #view3d.v3-nordic.v3-ny #v3Etab > :is(.ep-forslag, .ep-delar, .ep-fot) { width: calc(100% + 24px) !important; max-width: none !important; box-sizing: border-box; } #view3d.v3-nordic.v3-ny #v3Etab .ep-fot > .ep-p { text-align: center !important; justify-content: center !important; }
 #view3d.v3-nordic.v3-ny #v3Etab .ep-forslag > button { grid-template-columns: minmax(0, 1fr) !important; justify-content: stretch !important; } #view3d.v3-nordic.v3-ny #v3Etab .ep-d:not(.on) > button > b { font-weight: 400 !important; }
+/* Safari på iPhone förstorar annars vissa texter på egen hand, så att storlekarna skiljer sig */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

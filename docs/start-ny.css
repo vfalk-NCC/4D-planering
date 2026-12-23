@@ -75,3 +75,5 @@ body.st #stMeny .st-mi { gap: 0 !important; justify-content: flex-start !importa
 body.st:has(.selection-bar:not(.hidden)) .undo-toast { bottom: 132px; } body.st #weekSumDialog button:not(.x):has(> .st-tk) { display: grid; place-items: center; width: 28px; padding: 0; border: 0; background: none; }
 body.st :is(.plan-import-changes, .plan-import-baseline) > summary { min-height: 24px; font-size: 12px; } body.st :is(.plan-import-changes, .plan-import-baseline) > summary::before { display: inline-block; vertical-align: 2px; } body.st .plan-import-changes { border-radius: 3px; }
 .st-las { margin-right: 4px; vertical-align: -2px; color: #5a646d; } .st-las svg { width: 13px; height: 13px; }
+/* Safari på iPhone förstorar annars vissa texter på egen hand, så att storlekarna skiljer sig */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
