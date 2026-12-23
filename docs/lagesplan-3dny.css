@@ -842,3 +842,21 @@ body.ny-ui #busy { border-radius: 5px !important; }
 @media (min-width: 761px) { #view3d.v3-nordic.v3-ny #v3NyList { left: var(--ny-mitt, 50%); } }
 #view3d.v3-nordic.v3-ny .v3-dock-body > #v3RoadPanel .v3-rd-lsum { margin: 8px 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > #v3RoadPanel .v3-rd-lsum > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 22px; } #view3d.v3-nordic.v3-ny .v3-dock-body > #v3RoadPanel .v3-rd-lsum > div > span { margin-left: auto; white-space: nowrap; }
 #view3d.v3-nordic.v3-ny .v3-dock-body > #v3RoadPanel .v3-rd-wh { display: flex !important; flex-wrap: wrap; gap: 4px !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > #v3RoadPanel .v3-rd-wh > button { height: 28px !important; border: 1px solid var(--n-line) !important; border-radius: 3px !important; background: #fff !important; font-size: 12px !important; } #view3d.v3-nordic.v3-ny .v3-dock-body > #v3RoadPanel .v3-rd-wh > label { flex: 1 0 100% !important; }
+/* ---- Mobil: det markerades panel är ett rent ark längst ned ---- */
+@media (max-width: 760px) {
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info):not(.hidden) { left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; max-width: none !important; max-height: 46% !important; box-sizing: border-box; padding: 0 12px 12px !important; border: 0 !important; border-top: 1px solid var(--n-line) !important; border-radius: 0 !important; background: rgba(255, 255, 255, .985) !important; backdrop-filter: none !important; box-shadow: none !important; z-index: 6 !important; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) > .cl-all { display: none !important; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) :is(.v3-pin, .v3-rcol) { display: none !important; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-acts { display: flex !important; gap: 2px !important; height: 48px !important; overflow-x: auto !important; scrollbar-width: none; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-acts > .v3-act { flex: 0 0 44px !important; width: 44px !important; height: 44px !important; display: grid !important; place-items: center; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-acts > .v3-act > span:not(:has(svg)) { display: none !important; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-acts > .v3-act svg { width: 19px !important; height: 19px !important; }
+  #view3d.v3-nordic.v3-ny #v3Canvas:has(> :is(#v3Side, #v3Info):not(.hidden)) > :is(#v3Qv, #v3Cube, .v3-dk-gw, .v3-dk-gh) { visibility: hidden !important; }
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-act > :is(svg, span:has(svg)) ~ span { display: none !important; }
+  #view3d.v3-nordic.v3-ny .v3-main:has(#v3PalOpen.hidden) :is(#v3Side, #v3Info) { visibility: hidden !important; }
+  #view3d.v3-nordic.v3-ny #v3Pal { z-index: 8 !important; }
+  #view3d.v3-nordic.v3-ny .v3-foot { overflow-x: auto; scrollbar-width: none; } #view3d.v3-nordic.v3-ny .v3-foot > * { flex-shrink: 0; }
+}
+@media (max-width: 760px) {
+  #view3d.v3-nordic.v3-ny #v3Canvas > :is(#v3Side, #v3Info) .v3-card { padding: 0 !important; border: 0 !important; border-top: 1px solid var(--n-line) !important; border-radius: 0 !important; background: none !important; }
+}
