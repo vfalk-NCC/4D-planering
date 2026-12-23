@@ -33,7 +33,8 @@ function l3msApply(m) {
   w.scale.setScalar(m.unit); if (m.yup) w.rotation.x = Math.PI / 2; w.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(w), c = bb.getCenter(new THREE.Vector3()), O = l3.O;
   const near = Math.hypot(c.x - O[0], c.y - O[1]) < 20000;   // världskoordinater nära projektet
-  if (m.place === "view" || (m.place !== "world" && !near)) { const t = l3.orbit.target; w.position.set(t.x - c.x, t.y - c.y, t.z - bb.min.z); m.placed = "vyns mitt"; }
+  if (m.bas && m.place !== "view") { w.position.set(m.bas[0] - O[0], m.bas[1] - O[1], m.bas[2] - O[2]); m.placed = "skanningens läge"; }
+  else if (m.place === "view" || (m.place !== "world" && !near)) { const t = l3.orbit.target; w.position.set(t.x - c.x, t.y - c.y, t.z - bb.min.z); m.placed = "vyns mitt"; }
   else { w.position.set(-O[0], -O[1], -O[2]); m.placed = "koordinaterna i filen"; }
   w.updateMatrixWorld(true); l3Render();
 }
@@ -42,7 +43,7 @@ function l3msAdd(name, root, ext, o = {}) {
   root.traverse(x => { if (x.isMesh) { const ms = Array.isArray(x.material) ? x.material : [x.material]; ms.forEach(mt => { if (mt) { mt.side = THREE.DoubleSide; } }); x.userData.noHit = false; } });
   // Delens nyckel för fast GUID i IFC-exporten: räknas över hela filen vid inläsningen, så att ett urval eller en dold del inte ändrar den.
   if (ext !== "dwf") { const seen = new Map(); root.traverse(x => { if (!x.isMesh) return; const path = []; let p = x; while (p && p !== root) { if (p.name) path.unshift(p.name); p = p.parent; } x.userData.ifcKey = ifcMeshKey(seen, path, x.name); }); }
-  const m = { id, name, ext, root, wrap, visible: true, unit: o.unit || 1, unitSet: !!o.unitSet, yup: ext === "gltf" || ext === "glb", place: null, open: true, sel: new Set(), shut: new Set(), tris: l3msTris(root) };
+  const m = { id, name, ext, root, wrap, visible: true, unit: o.unit || 1, unitSet: !!o.unitSet, yup: ext === "gltf" || ext === "glb", place: null, bas: o.bas || null, open: true, sel: new Set(), shut: new Set(), tris: l3msTris(root) };
   l3ms.models.push(m); l3msApply(m);
   l3Toast(`${name}: ${m.tris.toLocaleString("sv-SE")} trianglar, placerad enligt ${m.placed}.${m.unit !== 1 ? ` Enhet: ${m.unit === 0.001 ? "mm" : m.unit === 0.3048 ? "fot" : m.unit}.` : ""}`);
   l3msZoom(m); if (typeof l3LayersRender === "function") l3LayersRender(); return m;
