@@ -38,7 +38,7 @@ function l3nyTecken(rot) {
 const L3NY_AKT = { v3BsFormFit: "layers", v3BsForm: "box", v3BsEdit: "pencil" };
 function l3nyAkt(b) { if (b.querySelector(":scope > svg")) return; const k = b.querySelector(":scope > .ny-ik > svg"), ik = L3NY_AKT[b.id] && l3nyIkon(L3NY_AKT[b.id]); const t = document.createElement("span"); t.innerHTML = k ? k.outerHTML : ik || l3nyIkon("tool") || ""; const s = t.firstElementChild; if (!s) return; const txt = b.textContent.trim(); if (!b.title && txt) b.title = txt; s.classList.add("ny-akt"); b.prepend(s); b.querySelectorAll(":scope > .ny-ik").forEach(e => e.remove()); [...b.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) { const e = document.createElement("span"); e.textContent = n.nodeValue; n.replaceWith(e); } }); }
 /* Några texter i originalet är versaler eller kolliderar med ikonspråket. */
-const L3NY_ORD = [["Ritningar (RITNINGAR)", "Ritningar"], ["med ⚓-knappen", "med Bergförankring från PDF"], ["en fri bubbla med ➕", "en egen bubbla"], ["EXPERIMENTELL", "Experimentell"], ["💡 ", ""]];
+const L3NY_ORD = [["LAGER I MODELL & RITNING", "Lager i modell & ritning"], ["2D-MODELLER", "2D-modeller"], ["PUNKTMOLN", "Punktmoln"], ["BAKGRUNDSKARTA", "Bakgrundskarta"], ["Ritningar (RITNINGAR)", "Ritningar"], ["RITNINGAR", "Ritningar"], ["med ⚓-knappen", "med Bergförankring från PDF"], ["en fri bubbla med ➕", "en egen bubbla"], ["EXPERIMENTELL", "Experimentell"], ["💡 ", ""], ["🟢 ", ""], ["🔴 ", ""], ["🟡 ", ""]];
 function l3nyOrd(r) { const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const n = w.currentNode; for (const [a, b] of L3NY_ORD) if (n.nodeValue.includes(a)) n.nodeValue = n.nodeValue.replace(a, b); } }
 let l3nyOb = null;
 function l3nyVakt(pa) {
@@ -81,7 +81,7 @@ function l3nyList(box) {
   if (vill) {
     const list = document.createElement("div"), titel = document.createElement("span"); list.id = "v3NyList"; titel.id = "v3NyTitel"; titel.textContent = "3D-editor"; l3ny.flytt = [];
     const seg = bar.querySelector('[data-v3tool="select"]'), dd = id => { const b = document.getElementById(id); return b && b.closest(".v3-dd"); };
-    [seg && seg.closest(".v3-seg"), dd("v3EditBtn"), dd("v3MnAn"), dd("v3Mn4d")].forEach(el => { if (!el || el.closest("#v3NyList")) return; const m = document.createComment("ny"); el.before(m); l3ny.flytt.push([el, m]); list.appendChild(el); });
+    [seg && seg.closest(".v3-seg"), dd("v3EditBtn"), dd("v3MnAn"), dd("v3Mn4d")].forEach(el => { if (!el || el.closest("#v3NyList")) return; const m = document.createComment("ny"); el.before(m); l3ny.flytt.push([el, m]); list.appendChild(el); }); setTimeout(l3nyMitt, 0);
     if (!l3ny.flytt.length) { l3ny.flytt = null; return; }
     bar.append(list); const c = bar.querySelector("#v3Close"); if (c) c.after(titel);
   } else { l3ny.flytt.forEach(([el, m]) => { m.replaceWith(el); }); l3ny.flytt = null; ["v3NyList", "v3NyTitel"].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); }
@@ -116,3 +116,10 @@ function l3nySet(pa, spara) {
   const val = () => { const p = document.getElementById("v3UiPop"); if (!p || p.classList.contains("hidden") || p.querySelector("#v3NyVal")) return; const k = document.createElement("button"); k.type = "button"; k.id = "v3NyVal"; k.innerHTML = uiIcon("palette") + `<span>${l3ny.on ? "Byt till gamla utseendet" : "Byt till nya utseendet"}</span>`; k.onclick = () => { l3HideMenus(); l3nySet(!l3ny.on, true); }; p.append(k); };
   window.addEventListener("click", e => { if (e.target.closest && e.target.closest("#v3UiLayBtn")) [0, 60, 250].forEach(t => setTimeout(val, t)); }, true);   // i fångstfasen: knappen stoppar själv klicket
 })();
+
+/* Verktygsraden ligger mitt över 3D-vyn, även när planvyn eller sidomenyerna tar plats. 3D-vyn skapas först när den öppnas. */
+function l3nyMitt() {
+  const l = document.getElementById("v3NyList"), cv = document.getElementById("v3Canvas"); if (!l || !cv) return;
+  if (l3ny.mittCv !== cv && typeof ResizeObserver !== "undefined") { if (l3ny.mittRo) l3ny.mittRo.disconnect(); l3ny.mittCv = cv; l3ny.mittRo = new ResizeObserver(l3nyMitt); l3ny.mittRo.observe(cv); l3ny.mittRo.observe(l); }
+  const r = cv.getBoundingClientRect(), h = l.offsetWidth / 2 + 6; if (r.width) l.style.setProperty("--ny-mitt", Math.round(Math.max(r.left + h, Math.min(r.right - h, r.left + r.width / 2))) + "px");
+}
