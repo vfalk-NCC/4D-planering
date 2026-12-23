@@ -32,3 +32,11 @@ body.sk-ny #n2Top#n2Top #btn3d, body.sk-ny #n2Top .n2-hoger > .n2-str:last-of-ty
   body.sk-vald #skVan { display: none; } body.sk-on.sk-ny.sk-vald #skSida { grid-template: 48px minmax(0, 44%) minmax(0, 1fr) / 100%; } body.sk-vald #skMitt, body.sk-vald #skHog { display: block; } #skHog { border: 0; border-top: 1px solid #d8dce0; } #skSida .sk-till { display: grid; } .sk-rut { grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; } .sk-byt { right: 8px; top: 8px; } #skPass { left: 0; right: 0; bottom: 0; transform: none; max-width: none; border-width: 1px 0 0; border-radius: 0; } #skPass div { flex: 1; margin: 0; } #skPass .sk-kn { min-height: 44px; } #skVerkt { left: 8px; right: 8px; bottom: 8px; transform: none; } .sk-vk { width: 100%; }
   body.sk-on.sk-ny.sk-vald.sk-punkter #skSida { grid-template-rows: 48px minmax(0, 1fr) 0; } body.sk-punkter #skHog, body.sk-punkter .sk-byt { display: none; }
 }
+/* Tryckytor i mobilen (minst 44 px höga), läsbart datum, och lugnare vyer för den som valt "minska rörelse" i sin enhet */
+#view3d.v3-nordic.v3-ny .v3-foot .v3-date { color: #5a646d !important; }
+@media (max-width: 900px) {
+  body.n2m #n2Verk#n2Verk { gap: 0; padding: 2px; max-width: calc(100% - 12px); } body.n2m #n2Verk#n2Verk .n2-str { margin: 0 1px; } body.n2m #n2Verk#n2Verk button { width: 44px !important; min-width: 40px !important; height: 44px !important; } body.n2m #n2Top :is(#siteUndo, #siteRedo, #btnHdrMore) { width: 44px !important; min-width: 44px !important; height: 44px !important; }
+  body.n2m #n2Top #planSelect { height: 44px !important; } body.n2m #n2Stat :is(#btnPlayTop, #btnToday) { height: 44px !important; min-width: 44px !important; } body.n2m #n2Stat #dateInput { height: 40px !important; }
+  #view3d.v3-nordic.v3-ny .v3-foot :is(.v3-bridge, .v3-status-more, .v3-ft-t, .v3-snapbtn) { height: 44px !important; min-width: 44px !important; } #view3d.v3-nordic.v3-ny .v3-foot #v3Step { height: 44px !important; } #view3d.v3-nordic.v3-ny #v3PalOpen { height: 44px !important; padding: 0 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }

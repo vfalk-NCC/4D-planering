@@ -1027,6 +1027,7 @@ function l3SceneBox(onlySel) {
 /* Kameran till target på avståndet dist (i parallell projektion: så att lika mycket syns), riktning dir.
    keepZoom = behåll zoomen (parallell projektion, t.ex. rotationscentrum). */
 function l3FlyTo(target, dist, dir, ms = 450, keepZoom = false) {
+  if (ms && window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ms = 0;   // enhetens val "minska rörelse"
   const cam = l3.camera, orbit = l3.orbit, ortho = cam.isOrthographicCamera;
   const d = dir ? dir.clone().normalize() : cam.position.clone().sub(orbit.target).normalize();
   const toPos = target.clone().add(d.multiplyScalar(ortho ? Math.max(2000, dist * 3) : dist));
