@@ -147,7 +147,7 @@ function l3RenderLib() {
     if (q && !list.length) return "";
     if (!all.length && f.fixed && f.id !== "g:Egna modeller") return "";
     const open = q || !closed.has(f.id) || list.some(it => l3 && l3.addType === it.k);
-    const placed = l3libPlaced(f.id), on = placed.some(p => !(l3.hidden && l3.hidden.has(p.id)));
+    const placed = l3libPlaced(f.id), on = placed.some(p => !(l3 && l3.hidden && l3.hidden.has(p.id)));
     return `<div class="v3-lf v3-pill" data-lfid="${esc(f.id)}">
       <button type="button" class="v3-pal-g" data-v3grp="${esc(f.id)}" aria-expanded="${!!open}"><span>${esc(f.name)}</span><em>${all.length}</em></button>
       <button type="button" class="v3-lf-ic" data-lfren="${esc(f.id)}" title="Byt namn">${I.edit}</button>
