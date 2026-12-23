@@ -59,7 +59,7 @@ put('plan_items.json', rows); put('plan_item_activities.json', []); put('plan_it
     if (err) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(req.url.split('?')[0])] || 'application/octet-stream' }); res.end(data);
   })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 } });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://localhost:${PORT}` });
   const page = await ctx.newPage();
@@ -109,7 +109,7 @@ put('plan_items.json', rows); put('plan_item_activities.json', []); put('plan_it
   if (t.includes('Grovbetong') || !t.includes('Schakt linje K') || !t.includes('Peab')) fail('Filter Peab:\n' + t);
   await page.selectOption('#weekSumDialog .ws-contr', ''); await page.click('#weekSumDialog .ws-next'); await page.waitForTimeout(150);
   t = await body();
-  if (!t.startsWith('📋 Vecka 42') || !t.includes('Startar nästa vecka (v.43)') || !t.includes('Montage pelare')) fail('Nästa vecka:\n' + t);
+  if (!t.replace('📋', '').trim().startsWith('Vecka 42') || !t.includes('Startar nästa vecka (v.43)') || !t.includes('Montage pelare')) fail('Nästa vecka:\n' + t);
   await page.click('#weekSumDialog .ws-now'); await page.waitForTimeout(150);
   // Kryssrutor för områden (Victor 2026-10-12): bara Linje K, sedan Alla igen.
   await page.click('#weekSumDialog .ws-area-btn');

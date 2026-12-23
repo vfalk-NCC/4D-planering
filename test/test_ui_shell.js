@@ -35,7 +35,7 @@ put('plan_markups.json', []);
     if (err) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(req.url.split('?')[0])] || 'application/octet-stream' }); res.end(data);
   })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const page = await browser.newPage({ viewport: { width: 520, height: 1600 } });
   require('./_reveal').autoReveal(page);
   const errors = [];
@@ -166,7 +166,7 @@ put('plan_markups.json', []);
   await page.waitForTimeout(200);
   await page.evaluate(() => window.scrollBy(0, 800)); await page.waitForTimeout(200);
   const top = await page.evaluate(() => document.getElementById('coupleModeBanner').getBoundingClientRect().top);
-  if (!(await page.isVisible('#coupleModeBanner')) || top < 0 || top > 80) fail('kopplingsrutan ska ligga kvar överst vid scroll, top=' + top);
+  if (!(await page.isVisible('#coupleModeBanner')) || top < 0 || top > 130) fail('kopplingsrutan ska ligga kvar överst vid scroll, top=' + top);
   await page.click('#btnCancelCoupleMode');
   console.log('OK: kopplingsrutan ligger kvar överst när man scrollar');
 

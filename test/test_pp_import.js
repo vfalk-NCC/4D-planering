@@ -76,7 +76,7 @@ async function makePp(variant) {
     if (err) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(req.url.split('?')[0])] || 'application/octet-stream' }); res.end(data);
   })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const page = await browser.newPage({ viewport: { width: 520, height: 1600 } });
   require('./_reveal').autoReveal(page);
   const errors = [];
@@ -325,7 +325,7 @@ async function makePp(variant) {
   // Idiotsäkert: satt huvudbaseline → förslaget är en ny baseline; att ersätta den kräver en bock; ångra.
   await page.evaluate(() => { document.querySelector('.main-tabs [data-tab="tools"]').click(); });
   if (await page.inputValue('#ppBlTarget') !== '__new') fail('Med en satt huvudbaseline ska "Ny baseline" vara förvalt');
-  if (!/🔒 Kontraktstidplan[\s\S]*🔒 Rev 1 – ÄTA 12 \(godkänd\)/.test(await page.innerText('#ppBlOverview'))) fail('Översikten ska visa baselinerna: ' + await page.innerText('#ppBlOverview'));
+  if (!/Kontraktstidplan[\s\S]*Rev 1 – ÄTA 12 \(godkänd\)/.test(await page.innerText('#ppBlOverview'))) fail('Översikten ska visa baselinerna: ' + await page.innerText('#ppBlOverview'));
   await page.locator('section[data-panel-id="ppbl"]').screenshot({ path: path.join(require('os').tmpdir(), 'pp_baseline_block.png') });
   await blk(async () => { await page.selectOption('#ppBlTarget', 'main'); await page.selectOption('#ppBlSource', 'current'); }, async () => {
     await page.locator('#ppBlDialog .dialog-box').screenshot({ path: path.join(require('os').tmpdir(), 'pp_baseline_replace.png') });

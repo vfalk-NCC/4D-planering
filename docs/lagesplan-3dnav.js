@@ -806,7 +806,7 @@ function l3KeepSelVisible() {
    står alltid kvar. Menyknapparna (Vyer, Visa, Redigera) göms men deras menyer finns kvar och öppnas från Mer. */
 function l3BarFit() {
   const bar = document.querySelector("#view3d .v3-bar");
-  if (!bar) return;
+  if (!bar || !l3) return;   // kan anropas innan 3D-vyn har laddats klart
   let more = document.getElementById("v3More");
   if (!more) {
     more = document.createElement("button"); more.type = "button"; more.id = "v3More"; more.className = "v3-ghost"; more.title = "Fler verktyg och menyer";
@@ -837,7 +837,7 @@ function l3BarFit() {
 function l3MoreRender() {
   const pop = document.getElementById("v3MorePop");
   if (!pop) return;
-  const name = b => String(b.title || b.textContent || "").split(/\s[–(]|:/)[0].trim() || "Knapp";
+  const name = b => String(b.title || b.textContent.trim() || b.dataset.tip || b.getAttribute("aria-label") || (b.id === "v3Redo" ? "Gör om" : "")).split(/\s[–(]|:/)[0].trim() || "Knapp";
   pop.innerHTML = "";
   (l3.barHidden || []).forEach(b => {
     const r = document.createElement("button"); r.type = "button"; r.disabled = !!b.disabled;

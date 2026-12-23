@@ -1,7 +1,9 @@
 /* Lägesplanen (2D) i nya utseendet (prefix n2). Samma knappar, fält och menyer som förut – de flyttas bara till fasta platser och läggs tillbaka i gamla utseendet:
    toppraden (projekt, arbetsyta, ångra, 3D), verktygsraden över planen, statusraden (datum, spela, fäst, zoom, sparat), flikarna till vänster och egenskaperna till höger. */
 const n2 = { on: false, hem: [], egna: [], tips: [] };
-const n2Vill = () => l3ny.on && innerWidth >= 900 && !document.body.classList.contains("field") && !document.body.classList.contains("phone");
+const n2Vill = () => l3ny.on && !document.body.classList.contains("field");
+/* Under 900 punkter: planen i helskärm, flikarna nederst och innehållet i ett ark som fälls upp (body.n2m, arket uppe = body.n2m-upp). */
+const n2Liten = () => innerWidth < 900;
 const n2El = id => document.getElementById(id);
 function n2Flytta(el, mal, fore = null) { if (typeof el === "string") el = n2El(el); if (!el || !mal) return null; const m = document.createComment("n2"); el.parentNode.insertBefore(m, el); n2.hem.push([el, m]); mal.insertBefore(el, fore); return el; }
 function n2Nytt(html, mal, fore = null) { const t = document.createElement("template"); t.innerHTML = html.trim(); const e = t.content.firstElementChild; mal.insertBefore(e, fore); n2.egna.push(e); return e; }
@@ -36,7 +38,19 @@ function n2Riv() {
   n2.tips.reverse().forEach(([el, t, a]) => { t == null ? el.removeAttribute("title") : el.setAttribute("title", t); a == null ? el.removeAttribute("aria-label") : el.setAttribute("aria-label", a); }); n2.tips = [];
   n2.egna.reverse().forEach(e => e.remove()); n2.egna = []; if (rdock.el && n2.bredd) rdockWidth(n2.bredd, false); rdockResync(); window.dispatchEvent(new Event("resize"));
 }
-const n2Synk = () => { try { n2Vill() ? n2Bygg() : n2Riv(); } catch (e) { console.warn("2D:s nya utseende", e); } };
+const n2Synk = () => { try { n2Vill() ? n2Bygg() : n2Riv(); n2Mobil(); } catch (e) { console.warn("2D:s nya utseende", e); } };
+
+const n2Ark = upp => { document.body.classList.toggle("n2m-upp", !!upp); const h = n2El("n2Grepp"); if (h) h.setAttribute("aria-expanded", String(!!upp)); };
+function n2Mobil() {
+  const pa = n2.on && n2Liten(), B = document.body, var0 = B.classList.contains("n2m"); B.classList.toggle("n2m", pa); if (!pa) { B.classList.remove("n2m-upp"); const g = n2El("n2Grepp"); if (g) g.remove(); if (var0) window.dispatchEvent(new Event("resize")); return; } if (var0) return;
+  n2El("layout").classList.remove("side-hidden"); const aside = document.querySelector("#layout > aside"), g = document.createElement("button"); g.type = "button"; g.id = "n2Grepp"; g.title = "Dra eller klicka för att fälla ihop"; g.setAttribute("aria-label", "Fäll ihop panelen"); aside.prepend(g);
+  let y0 = null, h0 = 0, drog = false; g.onpointerdown = e => { y0 = e.clientY; h0 = aside.offsetHeight; drog = false; g.setPointerCapture(e.pointerId); }; g.onpointermove = e => { if (y0 == null) return; const d = y0 - e.clientY; if (Math.abs(d) > 6) drog = true; if (drog) aside.style.setProperty("--ark", Math.max(120, Math.min(innerHeight - 60, h0 + d)) + "px"); }; g.onpointerup = () => { if (y0 != null && drog && aside.offsetHeight < 200) { aside.style.removeProperty("--ark"); n2Ark(false); } y0 = null; }; g.onclick = () => { if (!drog) n2Ark(false); };
+  const M = document.querySelector("#n2Top .hdr-menu"); if (M && !M.querySelector(".n2m-extra")) { const h = document.createElement("hr"); h.className = "n2m-extra"; M.prepend(h); [["btnRefreshData", "Uppdatera", "refresh"], ["btnDeletePlan", "Ta bort arbetsytan", "trash"], ["btnRenamePlan", "Byt namn på arbetsytan", "pencil"], ["btnNewPlan", "Ny arbetsyta", "plus"]].forEach(([id, t, ik]) => { const b = document.createElement("button"); b.type = "button"; b.className = "n2m-extra"; b.innerHTML = `${l3nyIkon(ik)}<span>${t}</span>`; b.onclick = () => n2El(id).click(); M.prepend(b); }); }
+  if (!aside.dataset.n2m) { aside.dataset.n2m = "1"; let forra = null;
+    aside.addEventListener("click", e => { if (!B.classList.contains("n2m")) return; const t = e.target.closest("nav.tabs button[data-tab]"); if (t) { n2Ark(!(B.classList.contains("n2m-upp") && forra === t.dataset.tab)); forra = t.dataset.tab; return; }
+      if (e.target.closest("button")) setTimeout(() => { if ((typeof siteTool !== "undefined" && siteTool) || (typeof objTool !== "undefined" && objTool) || (typeof drawMode !== "undefined" && drawMode) || (typeof measure !== "undefined" && measure)) n2Ark(false); }, 60); }); }
+  window.dispatchEvent(new Event("resize")); setTimeout(() => { if (typeof fitView === "function") fitView(); else { const f = n2El("btnFit"); if (f) f.click(); } }, 80);
+}
 
 /* Korta namn där texten inte fick plats, och texten som tips. */
 const N2_KORT = { btnZoneGuard: "Skydd på", btnAddDxf: "Lägg till CAD eller karta…", btnUeImport: "Från 4D" };
@@ -75,8 +89,9 @@ function n2Oversikt() {
 window.addEventListener("load", () => {
   l3nlOm("rdockSiteDocked", f0 => n2.on || f0()); l3nlOm("rdockWidth", (f0, a) => { const r = f0(...a); if (n2.on && a[1]) try { localStorage.setItem("lagesplan-n2-dock-w", String(rdock.w)); localStorage.setItem(RDOCK_W_KEY, String(n2.bredd || 480)); } catch (e) { /* privat läge */ } return r; });
   l3nlOm("showTab", (f0, a) => { const r = f0(...a); n2Rubrik(); return r; }); l3nlOm("l3nySet", (f0, a) => { const r = f0(...a); n2Synk(); return r; }); l3nlOm("rdockRefresh", (f0, a) => { const r = f0(...a); n2Oversikt(); return r; });
-  let k = 0; new MutationObserver(() => { cancelAnimationFrame(k); k = requestAnimationFrame(() => { if (n2.on !== n2Vill()) n2Synk(); }); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-  let t = 0; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (n2.on !== n2Vill()) n2Synk(); }, 80); });
+  let fa = 0; const falt = () => { clearTimeout(fa); fa = setTimeout(() => { if (!l3ny.on || !document.body.classList.contains("field") || typeof l3nyTecken !== "function") return; ["fieldTools", "fieldDay", "fieldSheet", "apSheet", "sitePop", "objMarkBar", "siteHint"].forEach(id => { const e = n2El(id); if (e && e.getClientRects().length) l3nyTecken(e); }); }, 30); }; new MutationObserver(falt).observe(document.body, { childList: true, subtree: true, characterData: true });
+  let k = 0; new MutationObserver(() => { cancelAnimationFrame(k); k = requestAnimationFrame(() => { if (n2.on !== n2Vill() || (n2.on && document.body.classList.contains("n2m") !== n2Liten())) n2Synk(); }); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  let t = 0; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (n2.on !== n2Vill() || (n2.on && document.body.classList.contains("n2m") !== n2Liten())) n2Synk(); }, 80); });
   new MutationObserver(M => { if (n2.on && M.some(m => m.target.closest && m.target.closest("#n2Verk, #n2Bib"))) n2Lage(); }).observe(document.querySelector("#layout") || document.body, { attributes: true, attributeFilter: ["class"], subtree: true });
   let u = 0; const snart = () => { clearTimeout(u); u = setTimeout(() => { if (n2.on) { n2Oversikt(); n2Kort(); document.querySelectorAll('.tab[data-tab="day"]').forEach(l3nyTecken); } }, 250); }; l3nlOm("renderZones", (f0, a) => { const r = f0(...a); snart(); return r; }); new MutationObserver(snart).observe(document.querySelector(".tab-body"), { childList: true, subtree: true });
   const pilar = () => { if (n2.on && n2El("layerList") && typeof l3nyTecken === "function") l3nyTecken(n2El("layerList")); if (n2.on) document.querySelectorAll("#layerList :is(.cad-toggle, .fr-toggle, .ul-toggle), #cadAllBox .cad-toggle").forEach(b => b.classList.toggle("n2-opp", /[▾▼]/.test(b.textContent))); }; [n2El("layerList"), n2El("cadAllBox")].forEach(e => e && new MutationObserver(pilar).observe(e, { childList: true, subtree: true })); pilar();
