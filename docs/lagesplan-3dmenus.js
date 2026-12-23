@@ -52,6 +52,7 @@ function l3muGroups() {
       "-", mm("area", "Yta", "dashed"), mm("volume", "Volym", "box"), mm("surfvol", "Yta och volym på objekt", "cube")
     ] },
     { id: "v3MnBygg", label: "Bygg", ico: L3MU_ICO.build, tip: "Byggväg, stödmur, byggdelar, gjutform, rutnät, 3D-text och stråk", on: () => ["road", "wall", "glow", "bygg"].includes(l3muMode()), items: [
+      { t: "Bygg etableringen…", ico: "crane", sub: "Tre förslag på kran, bodar, upplag och vägar", fn: ["epOppna"] }, "-",
       mm("road", "Byggväg", "route", "Tryck ut vägens linje, Enter"),
       mm("wall", "Stödmur och spont", "fence", "Tryck ut murens linje, Enter"),
       { t: "Gjutform runt markerade", ico: "box", sub: "Markera IFC-objekt först", fn: ["l3bsMakeForms"] },
