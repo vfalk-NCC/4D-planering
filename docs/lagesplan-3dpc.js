@@ -380,7 +380,7 @@ function l3EdlToggle() {
   if (typeof l3Status === "function") l3Status(l3pcEdlStr() > 0 ? "Djupskuggning på (modell och punktmoln)." : "Djupskuggning av.");
 }
 function l3EdlBtn() { const b = document.getElementById("v3FtEdl"); if (!b) return; const on = l3pcEdlStr() > 0; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
-const l3pcEdlStr = () => Math.max(l3pc.clouds.some(c => c.visible) ? Number(l3pcPref("pcEdl", 60)) || 0 : 0, Number(l3Prefs().sceneEdl) || 0);   // moln tänt: molnets styrka; Djupskuggning i Visa-menyn gäller hela scenen (även utan moln)
+const l3pcEdlStr = () => (l3pc.clouds.some(c => c.visible) ? Number(l3pcPref("pcEdl", 60)) || 0 : Number(l3Prefs().sceneEdl) || 0);   // moln tänt: molnets egen styrka, annars Djupskuggning i Visa-menyn (lagesplan-3dbild.js)
 const l3pcEdlOn = () => l3pcEdlStr() > 0;   // alltid på när den är tänd (Victor 2026-10-30: att den släcks under rotation/zoom sinkar grafiken och flimrar)
 function l3pcEdlInit(r) {
   const size = r.getDrawingBufferSize(new THREE.Vector2());

@@ -2,7 +2,7 @@
    Allt som styr vad som visas ligger här i ett enda fönster: sökfält överst, sektioner som fälls ut/ihop (minns hur du lämnade dem), en liten räknare per sektion
    ("2 på"), snabbknappar för att fälla alla, och en ren design med reglage, segmentval och tydliga rader. Menyns befintliga reglage och id:n är orörda – sektionerna byggs
    av menyns egna rubriker (.v3-pop-l och Visning-menyns .v3-orig-h), så allt som bindes av andra moduler fungerar som förut. Prefix l3sh. */
-const L3SH_ORDER = ["Visning", "Visningsläge", "Rutnät", "Fler val", "Byggnad", "Övrigt", "Bakgrund", "Djup", "Mus", "Ritning"];
+const L3SH_ORDER = ["Visning", "Visningsläge", "Rutnät", "Fler val", "Byggnad", "Övrigt", "Bakgrund", "Djup", "Linjer", "Mus", "Ritning"];
 const L3SH_OPEN0 = ["Visning", "Visningsläge", "Rutnät", "Byggnad"];
 const L3SH_ICO = {
   Visning: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -12,6 +12,7 @@ const L3SH_ICO = {
   Byggnad: '<path d="M4 21V6l8-3 8 3v15"/><path d="M9 21v-5h6v5M8 10h2M14 10h2"/>',
   Övrigt: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   Bakgrund: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15c4-5 7 2 11-2 3-3 5 0 7 1"/>',
+  Linjer: '<path d="M4 6h16" stroke-width="1.2"/><path d="M4 12h16" stroke-width="2"/><path d="M4 18h16" stroke-width="3.2"/>',
   Djup: '<path d="M12 3v18"/><path d="M5 8l7-5 7 5M5 16l7 5 7-5"/>',
   Mus: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v6"/>',
   Ritning: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',

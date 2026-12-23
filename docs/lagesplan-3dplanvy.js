@@ -142,7 +142,7 @@ function l3pvPass() {
   // Egen bildbuffert i planvyns storlek (skarp även när 3D-halvan är smal). Renderaren skriver linjärt till skärmen också, så färgerna blir desamma.
   const s = Math.min(Math.min(2, window.devicePixelRatio || 1), Math.sqrt(3e6 / (W * H))), cw = Math.max(1, Math.round(W * s)), ch = Math.max(1, Math.round(H * s));
   let rt = l3pv.rt;
-  if (!rt) rt = l3pv.rt = new THREE.WebGLRenderTarget(cw, ch, { samples: r.capabilities.isWebGL2 ? 4 : 0 });
+  if (!rt) rt = l3pv.rt = new THREE.WebGLRenderTarget(cw, ch, { stencilBuffer: true, samples: r.capabilities.isWebGL2 ? 4 : 0 });
   else if (rt.width !== cw || rt.height !== ch) rt.setSize(cw, ch);
   const cam = l3pvCamSync(), sc = l3.scene, fog = sc.fog, prev = r.getRenderTarget(), hid = [];
   [l3.gizmo, l3.gizmoR, l3.gizmoT].forEach(g => { if (g && g.visible) { g.visible = false; hid.push(g); } });   // handtagen är skalade efter 3D-kameran

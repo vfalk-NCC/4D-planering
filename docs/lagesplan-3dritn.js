@@ -106,7 +106,7 @@ function l3rdTextCanvas(S, color) {
 }
 
 /* ---- Material med beskärning (rektangel + polygon) i skuggaren ---- */
-function l3rdPatch(mat, U) {
+function l3rdPatch(mat, U) { mat.userData.rdU = U;
   mat.onBeforeCompile = sh => {
     sh.uniforms.rdN = U.rdN; sh.uniforms.rdP = U.rdP; sh.uniforms.rdR = U.rdR;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRd;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRd = position.xy;");

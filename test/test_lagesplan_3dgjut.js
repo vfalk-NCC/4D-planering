@@ -21,7 +21,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   } }) }) };`;
 (async () => {
   const server = http.createServer((q, r) => fs.readFile(path.join(DOCS, q.url.split('?')[0]), (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': q.url.includes('.js') ? 'application/javascript' : 'text/html' }); r.end(d); } })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const fail = m => { throw new Error(m); };
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
   await page.addInitScript(() => { try { if (!localStorage.getItem('lagesplan-3d-prefs')) localStorage.setItem('lagesplan-3d-prefs', JSON.stringify({ objs: 'solid' })); } catch (e) {} });   // standard är släckta lådor; testerna vill ha dem
@@ -253,7 +253,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
     sl.value = '75'; sl.dispatchEvent(new Event('input', { bubbles: true })); r.saveShown = !host.querySelector('.v3-prog-b').classList.contains('hidden'); host.querySelector('.v3-prog-save').click(); await new Promise(r2 => setTimeout(r2, 200)); askOpener = old; r.sent = sent.map(x => x[0] + ':' + x[1].progress); r.local = it.progress; host.remove(); items.splice(items.indexOf(it), 1); return r; });
   if (!prg.shown || !prg.hiddenAtStart || !prg.saveShown || prg.sent[0] !== 'setProgress:75' || prg.local !== 75) fail('Framdrift i sidomenyn: ' + JSON.stringify(prg));
   console.log('OK: framdrift kan sättas i 3D-vyns sidomeny och skickas till 4D-planeringen');
-  const edl = await page.evaluate(async () => { const r = { cloud: l3pc.clouds.some(c => c.visible) }; l3SetPref('sceneEdl', 60); l3Render(); await new Promise(r2 => setTimeout(r2, 300)); r.on = l3pcEdlOn(); r.made = !!l3pcE; r.kept = Number(l3Prefs().sceneEdl) === 60; r.sw = !!document.getElementById('v3SceneEdl'); return r; });
+  const edl = await page.evaluate(async () => { const r = { cloud: l3pc.clouds.some(c => c.visible) }; l3SetPref('sceneEdl', 60); l3Render(); await new Promise(r2 => setTimeout(r2, 300)); r.on = l3pcEdlOn(); r.made = !!(l3bi.rt || l3pcE); r.kept = Number(l3Prefs().sceneEdl) === 60; r.sw = !!document.getElementById('v3SceneEdl'); return r; });
   if (edl.cloud || !edl.on || !edl.made || !edl.kept || !edl.sw) fail('Djupskuggning utan punktmoln: ' + JSON.stringify(edl));
   console.log('OK: djupskuggning fungerar i hela 3D-vyn även utan punktmoln');
   await page.evaluate(() => { l3SetPref('sceneEdl', 0); l3Render(); });

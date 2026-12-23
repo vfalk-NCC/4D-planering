@@ -978,3 +978,9 @@ body.l3ar-pick #l3arPk { display: grid; grid-template-columns: 1fr auto; column-
 #view3d.v3-nordic.v3-ny #v3Etab .ep-forslag > button { grid-template-columns: minmax(0, 1fr) !important; justify-content: stretch !important; } #view3d.v3-nordic.v3-ny #v3Etab .ep-d:not(.on) > button > b { font-weight: 400 !important; }
 /* Safari på iPhone förstorar annars vissa texter på egen hand, så att storlekarna skiljer sig */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Visa-menyn: alla reglage lika stora och all text i samma färg */
+.ny-ui #v3Show .sh-b .v3-chk > input[type=checkbox] { width: 26px; height: 14px; box-shadow: none; }
+.ny-ui #v3Show .sh-b .v3-chk > input[type=checkbox]:not(:checked) { background: #c3c9cf; }
+.ny-ui #v3Show .sh-b .v3-chk > input[type=checkbox]::after { width: 10px; height: 10px; box-shadow: none; }
+.ny-ui #v3Show .sh-b .v3-chk > input[type=checkbox]:checked::after { transform: translateX(12px); }
+.ny-ui #v3Show .sh-b .v3-lay-sw-row > span:first-child { color: #1c2126; }

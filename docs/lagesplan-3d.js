@@ -117,7 +117,7 @@ function l3PdfToModel(px, py) {
 // Inställningar (per webbläsare)
 // ---------------------------------------------------------------------
 const L3_PREFS_KEY = "lagesplan-3d-prefs";
-const L3_PREFS_DEFAULT = { anim: true, plan: false, objs: "hidden", labels: true, legend: true, snap: true, step: "0.5", pal: true, mouse: "tekla", ortho: false, autoRot: true, actOutline: false, bubOn: false, bubClick: true, startToday: true, bubScope: "auto", bubMax: 30 };
+const L3_PREFS_DEFAULT = { anim: true, plan: false, objs: "hidden", labels: true, legend: true, snap: true, step: "0.5", pal: true, mouse: "tekla", ortho: false, autoRot: true, actOutline: false, bubOn: false, bubClick: true, startToday: true, bubScope: "auto", bubMax: 30, sceneEdl: typeof lowMemDevice !== "undefined" && lowMemDevice ? 0 : 50 };   // skuggningen är tänd från början på dator
 if (typeof lowMemDevice !== "undefined" && lowMemDevice) L3_PREFS_DEFAULT.signsOff = true; // iPhone/iPad: skyltarna (en bild per objekt) är släckta från början – tänds med Skyltar i menyn
 function l3Prefs() {
   if (l3 && l3.prefs) return l3.prefs;
@@ -316,6 +316,7 @@ function l3Dom() {
           <label class="v3-chk"><input type="checkbox" id="v3LabelsChk" ${P.labels ? "checked" : ""} /> Namn på etableringen</label>
           <label class="v3-chk"><input type="checkbox" id="v3LegendChk" ${P.legend ? "checked" : ""} /> Statusförklaring</label>
           <label class="v3-chk" title="Lägesplanens foton där de togs"><input type="checkbox" id="v3ShowPhotos" ${P.photos3d === true ? "checked" : ""} /> Foton</label>
+          <label class="v3-chk"><input type="checkbox" id="v3PalChk" ${P.pal ? "checked" : ""} /> Panelen till vänster</label>
           <div class="v3-pop-l">Bakgrund</div>
           <div class="v3-bgrow"><input type="color" id="v3BgCol" value="${/^#[0-9a-f]{6}$/i.test(P.bgColor || "") ? P.bgColor : "#f7f8fa"}" title="Bakgrundsfärg (överkant vid gradient) – tryck för färghjulet" /><input type="color" id="v3BgCol2" class="${P.bgGrad ? "" : "hidden"}" value="${/^#[0-9a-f]{6}$/i.test(P.bgColor2 || "") ? P.bgColor2 : "#dfe7ef"}" title="Nederkant av gradienten" /><span class="v3-bgsw">${[["#f7f8fa", "Ljus"], ["#e2e8f0", "Grå"], ["#94a3b8", "Mellan"], ["#334155", "Mörk"], ["#0b1220", "Svart"], ["#cfe8ff", "Himmel"]].map(([c, t]) => `<button type="button" data-bg="${c}" title="${t}" style="background:${c}"></button>`).join("")}</span><button type="button" class="v3-link" id="v3BgReset">Standard</button></div>
           <label class="v3-lay-sw-row" title="Färgövergång uppifrån och ned, som i Tekla"><span>Gradient (som i Tekla)</span><span class="v3-lay-sw"><input type="checkbox" role="switch" id="v3BgGrad" ${P.bgGrad ? "checked" : ""} /><i></i></span></label>
@@ -323,7 +324,7 @@ function l3Dom() {
           <div class="v3-pop-l">Djup</div>
           <label class="v3-lay-sw-row" title="Mörkar ytor som ligger bakom sina grannar (som i Trimble Connect) så att kanter och former syns – även utan punktmoln"><span>Djupskuggning</span><span class="v3-lay-sw"><input type="checkbox" role="switch" id="v3SceneEdl" ${Number(P.sceneEdl) > 0 ? "checked" : ""} /><i></i></span></label>
           <label class="v3-field v3-sm-range ${Number(P.sceneEdl) > 0 ? "" : "hidden"}" id="v3SceneEdlRow"><span>Styrka <b id="v3SceneEdlV">${Number(P.sceneEdl) > 0 ? P.sceneEdl : 50} %</b></span><input type="range" min="5" max="100" step="5" id="v3SceneEdlR" value="${Number(P.sceneEdl) > 0 ? P.sceneEdl : 50}" /></label>
-          <label class="v3-chk"><input type="checkbox" id="v3PalChk" ${P.pal ? "checked" : ""} /> Panelen till vänster</label>
+          ${typeof l3biHtml === "function" ? l3biHtml() : ""}
           <div class="v3-pop-l">Mus</div>
           <div class="v3-segs">${[["tekla", "Som i Tekla"], ["standard", "Standard"]].map(([k, l]) => `<button type="button" data-v3mouse="${k}" class="${(P.mouse || "tekla") === k ? "on" : ""}">${l}</button>`).join("")}</div>
           <label class="v3-chk" title="Som Teklas automatiska rotationscentrum: vyn roteras kring punkten där du trycker ner"><input type="checkbox" id="v3AutoRot" ${P.autoRot !== false ? "checked" : ""} /> Rotera kring punkten under markören</label>
