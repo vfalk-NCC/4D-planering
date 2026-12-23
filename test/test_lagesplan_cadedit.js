@@ -14,7 +14,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
 
 (async () => {
   const server = http.createServer((q, r) => fs.readFile(path.join(DOCS, q.url.split('?')[0]), (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': q.url.includes('.js') ? 'application/javascript' : 'text/html' }); r.end(d); } })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const fail = m => { throw new Error(m); };
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
   await require('./_dialogs').bridge(page);
@@ -48,7 +48,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const st0 = await page.evaluate(() => ({ n: cde.ents.length, hidden: cdeActive() === 'c1' }));
   if (st0.n !== 3 || !st0.hidden) fail('Redigeringen ska läsa in två linjer: ' + JSON.stringify(st0));
   { const cu = await page.evaluate(() => getComputedStyle(document.getElementById('viewport')).cursor); if (cu !== 'default') fail('Pil (inte hand) i redigeringsläget: ' + cu); }
-  { const on = await page.evaluate(() => ({ cls: document.body.classList.contains('cde-on'), bar: document.getElementById('cdeBar').textContent, after: getComputedStyle(document.getElementById('viewport'), '::after').borderTopWidth })); if (!on.cls || !/DXF-redigering/i.test(on.bar) || on.after !== '4px') fail('Tydlig märkning av redigeringsläget (2D): ' + JSON.stringify(on)); }
+  { const on = await page.evaluate(() => ({ cls: document.body.classList.contains('cde-on'), bar: document.getElementById('cdeBar').textContent, after: getComputedStyle(document.getElementById('viewport'), '::after').borderTopWidth })); if (!on.cls || !/(DXF|CAD)-redigering/i.test(on.bar) || on.after !== '4px') fail('Tydlig märkning av redigeringsläget (2D): ' + JSON.stringify(on)); }
   // 1) Markera den korta linjen (mått, 2 m) med ett klick
   const [mx, my] = await scr(6512351, 150121);
   await page.mouse.click(mx, my); await page.waitForTimeout(100);

@@ -14,7 +14,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
 
 (async () => {
   const server = http.createServer((q, r) => fs.readFile(path.join(DOCS, q.url.split('?')[0]), (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': q.url.includes('.js') ? 'application/javascript' : 'text/html' }); r.end(d); } })).listen(PORT);
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const fail = m => { throw new Error(m); };
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 850 } })).newPage();
   await require('./_dialogs').bridge(page);
@@ -50,8 +50,8 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
   const click = async (x, y) => { const p = await scr(x, y); await page.mouse.click(p[0], p[1]); await frame(); };
   // 1) Panelens uppbyggnad
   const ui = await page.evaluate(() => ({ secs: [...document.querySelectorAll('#cdeBar .cb-card > header')].map(x => x.firstChild.textContent.trim()).join(), tools: document.querySelectorAll('#cdeBar .cb-t').length, rows: document.querySelectorAll('#cdeBar .cb-ly').length, names: [...document.querySelectorAll('#cdeBar .cb-ly .n')].map(x => x.textContent.trim()).join() }));
-  if (ui.secs !== 'Verktyg,Markerat,Lager' || ui.tools !== 13 || ui.rows !== 2) fail('Panelens delar: ' + JSON.stringify(ui));
-  console.log('OK: panelen har Rita / Ändra / Markerat / Lager (Spara-knapparna överst), 13 verktyg och en rad per lager', JSON.stringify(ui));
+  if (ui.secs !== 'Verktyg,Markerat,Lager' || ui.tools !== 23 || ui.rows !== 2) fail('Panelens delar: ' + JSON.stringify(ui));
+  console.log('OK: panelen har Rita / Ändra / Markerat / Lager (Spara-knapparna överst), 23 verktyg och en rad per lager', JSON.stringify(ui));
   // 2) Rektangel (genväg R) på det aktiva lagret
   await page.evaluate(() => { cde.sel = new Set(); cdeRefresh(); });
   await page.keyboard.press('r'); if ((await page.evaluate(() => cde.tool)) !== 'rect' || !(await page.evaluate(() => document.getElementById('cdeRect').classList.contains('on')))) fail('R väljer rektangelverktyget');

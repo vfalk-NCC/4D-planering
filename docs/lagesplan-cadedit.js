@@ -71,13 +71,13 @@ async function cdeStart(id) {
   });
   cde.rec = rec; cde.ox = g.origin[0]; cde.oy = g.origin[1];
   document.body.classList.add("cde-on"); cdeResizeVp(); cde.laySig = cdeLaySig(); cdeBar(); cdeBindKeys(); renderCad(); if (typeof renderZones === "function") renderZones();
-  setSaveStatus(`✎ Redigerar ${rec.name}: tryck på en linje för att markera, dra en ruta för flera. Spara med Ctrl+S (skriver till ritningen, förra versionen sparas i historiken) eller som ny DXF.`);
+  setSaveStatus(`Redigerar ${rec.name}: klicka på en linje eller dra en ruta. Ctrl+S sparar.`);
 }
 async function cdeEnd(force) {
   if (!cde.rec) return true;
   if (!force && cde.dirty && !(await uiConfirm(`Avsluta redigeringen av ${cde.rec.name} utan att spara? Ändringarna försvinner (originalet är orört).`, { ok: "Avsluta utan att spara" }))) return false;
   const endName = cde.rec.name, endDirty = cde.dirty; document.body.classList.remove("cde-on"); cdeResizeVp(); cde.tool = null; cde.trimPrev = null; { const vp = document.getElementById("viewport"); if (vp) vp.style.cursor = ""; }
-  cde.rec = null; cde.ents = []; cde.texts = []; cde.sel = new Set(); cde.paths = null; cde.dirty = false; cde.drag = null; cde.box = null; cde.drawPts = null; cde.hiLayers = new Set(); cde.hiSig = ""; cde.locked = new Set(); cde.sh = null; if (typeof renderLayerPanel === "function") try { renderLayerPanel(); } catch (e) { /* */ }
+  cde.rec = null; cde.typed = ""; cde.fast = null; cde.ents = []; cde.texts = []; cde.sel = new Set(); cde.paths = null; cde.dirty = false; cde.drag = null; cde.box = null; cde.drawPts = null; cde.hiLayers = new Set(); cde.hiSig = ""; cde.locked = new Set(); cde.sh = null; if (typeof renderLayerPanel === "function") try { renderLayerPanel(); } catch (e) { /* */ }
   if (cde.bar) { cde.bar.remove(); cde.bar = null; } if (cde.keyH) { window.removeEventListener("keydown", cde.keyH, true); cde.keyH = null; }
   renderCad(); if (typeof renderZones === "function") renderZones();
   setSaveStatus(`✎ Lämnade redigeringsläget för ${endName}.${endDirty && !force ? " Ändringarna sparades inte (originalet är orört)." : ""}`); if (typeof toast === "function" && document.getElementById("toast")) toast(`Lämnade redigeringsläget för ${endName}`);
@@ -116,14 +116,10 @@ function cdeBoxSel(a, b, cross) {
   const texts = cde.texts.filter(t => { if (t.del || !cde.layerOn(t.layer) || cde.locked.has(t.layer)) return false; const Q = cdeTextQuad(t); return cross ? (Q.some(inR) || Q.some((q, i) => segX(q, Q[(i + 1) % 4])) || cdeInPoly([x0, y0], Q)) : Q.every(inR); });
   return lines.concat(texts);
 }
-function cdeSnapPt(m, skip) {
-  const tol = cdeTolM(), L = cdeEnts(); let best = null, bd = tol;
-  for (const i of cdeQuery(m[0] - tol, m[1] - tol, m[0] + tol, m[1] + tol)) { const e = L[i]; if (skip && skip.has(e.id)) continue; for (const p of [e.pts[0], e.pts[e.pts.length - 1]]) { const d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d < bd) { bd = d; best = p; } } }
-  return best;
-}
+const cdeSnapPt = (m, skip) => { const f = cdeFast(m, null, skip); return f ? f.p : null; };   // fästpunkterna: lagesplan-cadverktyg.js
 /* ---- Ändringar med ångra ----------------------------------------------------------------------------------------- */
 function cdeSnap(list) { return list.map(e => ({ id: e.id, pts: e.pts.map(p => p.slice()), del: !!e.del, ...(e.isText ? { rot: e.rot || 0 } : {}) })); }
-function cdeApply(snap) { snap.forEach(s => { const e = cde.ents.find(x => x.id === s.id) || cde.texts.find(x => x.id === s.id); if (e) { e.pts = s.pts.map(p => p.slice()); e.del = s.del; if (s.rot != null) e.rot = s.rot; } }); cde.ver++; }
+function cdeApply(snap) { const M = new Map(); cde.ents.forEach(e => M.set(e.id, e)); cde.texts.forEach(e => M.set(e.id, e)); snap.forEach(s => { const e = M.get(s.id); if (e) { e.pts = s.pts.map(p => p.slice()); e.del = s.del; if (s.rot != null) e.rot = s.rot; } }); cde.ver++; }
 function cdeOp(label, fn, list = cdeSelAll()) {
   if (!list.length) return false;
   const before = cdeSnap(list); fn(list); const after = cdeSnap(list);
@@ -186,23 +182,29 @@ function cdeDoMove(dx, dy) { cdeOp("flyttat", L => L.forEach(e => { e.pts = e.pt
 function cdeDoRotate(deg) { const L = cdeSelAll(); if (!L.length) return; const C = cdeCenter(L), a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); cdeOp("vridet", LL => LL.forEach(e => { if (e.isText) e.rot = ((e.rot || 0) + deg) % 360; e.pts = e.pts.map(p => { const x = p[0] - C[0], y = p[1] - C[1]; return [cdeR(C[0] + x * c - y * s), cdeR(C[1] + x * s + y * c)]; }); })); }
 function cdeDoDelete() { cdeOp("borttaget", L => L.forEach(e => { e.del = true; })); cde.sel = new Set(); cdeRefresh(); }
 
+/* Linjer som kan korsa en linje (eller dess förlängning från änden närmast m): rutnätet i stället för hela filen. */
+function cdeNara(e, m) {
+  let x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18; const P = e.pts, in1 = p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }; P.forEach(in1);
+  if (m) { const slut = Math.hypot(P[P.length - 1][0] - m[0], P[P.length - 1][1] - m[1]) <= Math.hypot(P[0][0] - m[0], P[0][1] - m[1]), a = slut ? P[P.length - 1] : P[0], b = slut ? P[P.length - 2] : P[1], L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; in1([a[0] + (a[0] - b[0]) / L * 1000, a[1] + (a[1] - b[1]) / L * 1000]); }
+  const A = cdeEnts(), ut = cdeQuery(x0 - 1e-6, y0 - 1e-6, x1 + 1e-6, y1 + 1e-6).map(i => A[i]); if (!ut.includes(e)) ut.push(e); return ut;
+}
 /* Trimma: tryck på den del av en linje som ska bort (som i AutoCAD) – delen mellan närmaste skärningar tas bort (lagesplan-dxftrim.js). */
 function cdeTrim(hit, m) {
-  const r = dxfTrimCompute(cdeEnts(), hit, m); if (!r.ok) { setSaveStatus("✂ " + r.reason); return false; }
+  const r = dxfTrimCompute(cdeNara(hit), hit, m); if (!r.ok) { setSaveStatus("✂ " + r.reason); return false; }
   const adds = r.pieces.map(pts => ({ id: cde.next++, layer: hit.layer, color: hit.color, pts: pts.map(p => [cdeR(p[0]), cdeR(p[1])]) })), was = cde.sel.has(hit.id);
   cdeOp2("trimmat", () => { hit.del = true; cde.ents.push(...adds); cde.sel.delete(hit.id); }, () => { hit.del = false; const a = new Set(adds); cde.ents = cde.ents.filter(e => !a.has(e)); if (was) cde.sel.add(hit.id); });
   setSaveStatus(`✂ Trimmade bort ${cdeFmt(r.removedLen)} m.`); return true;
 }
 /* Extend: tryck på en linje nära den ände som ska förlängas – den dras ut i sin riktning till närmaste andra linje. */
 function cdeExtend(hit, m) {
-  const r = dxfExtendCompute(cdeEnts(), hit, m); if (!r.ok) { setSaveStatus("⇥ " + r.reason); return false; }
+  const r = dxfExtendCompute(cdeNara(hit, m), hit, m); if (!r.ok) { setSaveStatus("⇥ " + r.reason); return false; }
   const old = hit.pts.map(p => p.slice()), nw = r.newPts.map(p => [cdeR(p[0]), cdeR(p[1])]);
   cdeOp2("förlängt till linje", () => { hit.pts = nw.map(p => p.slice()); }, () => { hit.pts = old.map(p => p.slice()); });
   setSaveStatus(`⇥ Förlängde ${cdeFmt(r.added)} m till närmaste linje.`); return true;
 }
 /* ---- Pekare ---------------------------------------------------------------------------------------------------- */
 function cdePointerDown(e) {
-  if (!cde.rec || e.button !== 0 || !plan || !plan.calib || !e.target.closest || !e.target.closest("#viewport") || e.target.closest("#cdeBar")) return false;
+  if (!cde.rec || e.button !== 0 || !plan || !plan.calib || !e.target.closest || !e.target.closest("#viewport") || e.target.closest("#cdeBar, #cdeVerk, #cdeRad, #zoomCtl")) return false;
   const sp = stagePoint(e), m = cdeToModel(sp), tol = cdeTolM(), sel = cdeSelEnts(), selAll = cdeSelAll();
   e.preventDefault();
   { const ae = document.activeElement; if (ae && ae !== document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) { if (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") ae.dispatchEvent(new Event("change", { bubbles: true })); ae.blur(); } }   // klick i ritningen tar tangentbordet från ett fält/en lista i panelen (annars gick Delete, Ångra och genvägarna till fältet)
@@ -212,10 +214,8 @@ function cdePointerDown(e) {
     if (!best) { setSaveStatus("✎ Klicka nära änden av en linje (en ändpunkt) för att fortsätta på den."); return true; }
     cde.contSel = { en: best.en, end: best.end }; cde.drawPts = [best.q.slice()]; cde.sel = new Set([best.en.id]); cdeRefresh(); cdeSoon(); setSaveStatus(`✎ Fortsätter på linjen (lagret ${best.en.layer}): klicka nästa punkt. Enter, dubbelklick eller samma punkt igen avslutar, Esc avbryter.`); return true;
   }
-  if (cde.tool === "draw" || cde.tool === "cont") { const sn = cdeSnapPt(m), pt = sn ? sn.slice() : [cdeR(m[0]), cdeR(m[1])], A = cde.drawPts || (cde.drawPts = []), last = A[A.length - 1];
-    if (last && Math.hypot(pt[0] - last[0], pt[1] - last[1]) < tol * 0.6) { cdeFinishDraw(); return true; }
-    A.push(pt); if (e.detail >= 2 && A.length >= 2) { cdeFinishDraw(); return true; } setSaveStatus(`✎ Punkt ${A.length}. Klicka nästa punkt – Enter, dubbelklick eller samma punkt igen avslutar, Backsteg tar bort senaste, Esc avbryter.`); cdeSoon(); return true; }
-  if (cde.tool === "extend") { const h = cdeHit(m); if (h) cdeExtend(h, m); else setSaveStatus("⇥ Tryck på en linje nära den ände som ska förlängas."); cde.trimPrev = null; return true; }
+  if (cde.tool === "draw" || cde.tool === "cont") { cdeRitPunkt(cdePt(m, cde.drawPts && cde.drawPts[cde.drawPts.length - 1], e), e.detail >= 2); return true; }
+  if (cde.tool === "extend" || (cde.tool === "trim" && e.shiftKey)) { const h = cdeHit(m); if (h) cdeExtend(h, m); else setSaveStatus("⇥ Tryck på en linje nära den ände som ska förlängas."); cde.trimPrev = null; return true; }
   if (cde.tool === "trim") { const h = cdeHit(m); if (h) cdeTrim(h, m); else setSaveStatus("✂ Tryck på den del av en linje som ska bort."); cde.trimPrev = null; return true; }
   // + mitt på en sträcka (markerad linje): ny hörnpunkt som går att dra direkt (Victor 2026-11-30)
   if (sel.length && sel.length <= 6) for (const en of sel) for (let i = 1; i < en.pts.length; i++) { const a = en.pts[i - 1], b = en.pts[i], mid = [cdeR((a[0] + b[0]) / 2), cdeR((a[1] + b[1]) / 2)]; if (Math.hypot(mid[0] - m[0], mid[1] - m[1]) < tol * 1.2 && Math.hypot(b[0] - a[0], b[1] - a[1]) > tol * 5) {
@@ -234,22 +234,22 @@ function cdePointerDown(e) {
 }
 window.addEventListener("mousemove", e => {
   if (cde.rec && cde.sh && typeof cdeToolMove === "function") cdeToolMove(e);
-  if (cde.rec && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), sn = cdeSnapPt(m); cde.mouse = sn ? sn.slice() : m; cdeSoon(); }
-  if (cde.rec && (cde.tool === "trim" || cde.tool === "extend") && !cde.drag && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), h = cdeHit(m), r = h ? (cde.tool === "trim" ? dxfTrimCompute(cdeEnts(), h, m) : dxfExtendCompute(cdeEnts(), h, m)) : null, np = r && r.ok ? (cde.tool === "trim" ? r.cut : [r.from, r.to]) : null; if ((np ? 1 : 0) !== (cde.trimPrev ? 1 : 0) || np) { cde.trimPrev = np; cdeSoon(); } return; }
+  if (cde.rec && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)); cde.mouse = cdePt(m, cde.drawPts[cde.drawPts.length - 1], e); cdeSoon(); }
+  if (cde.rec && (cde.tool === "trim" || cde.tool === "extend") && !cde.drag && e.target && e.target.closest && e.target.closest("#viewport")) { const m = cdeToModel(stagePoint(e)), h = cdeHit(m), r = h ? (cde.tool === "trim" ? dxfTrimCompute(cdeNara(h), h, m) : dxfExtendCompute(cdeNara(h, m), h, m)) : null, np = r && r.ok ? (cde.tool === "trim" ? r.cut : [r.from, r.to]) : null; if ((np ? 1 : 0) !== (cde.trimPrev ? 1 : 0) || np) { cde.trimPrev = np; cdeSoon(); } return; }
   const d = cde.drag; if (!d || !cde.rec) return;
   if (!d.moved && Math.hypot(e.clientX - (d.sx != null ? d.sx : 0), e.clientY - (d.sy != null ? d.sy : 0)) < 3 && d.kind !== "grip") return;
   d.moved = true; const sp = stagePoint(e); let m = cdeToModel(sp);
   if (d.kind === "grip") {
-    const sn = cdeSnapPt(m, new Set([d.en.id])); if (sn) m = sn.slice(); else if (e.shiftKey) { const nb = d.en.pts[d.i ? d.i - 1 : 1], dx = m[0] - nb[0], dy = m[1] - nb[1], L = Math.hypot(dx, dy), st = Math.PI / 36, a = Math.round(Math.atan2(dy, dx) / st) * st; m = [nb[0] + Math.cos(a) * L, nb[1] + Math.sin(a) * L]; }
+    const nb0 = d.en.pts[d.i ? d.i - 1 : 1], sn = e.altKey ? null : cdeFast(m, nb0, new Set([d.en.id])); cde.fast = sn; if (sn) m = sn.p.slice(); else if (cde.rakt && !e.shiftKey) m = cdeRakt(m, nb0); else if (e.shiftKey) { const nb = d.en.pts[d.i ? d.i - 1 : 1], dx = m[0] - nb[0], dy = m[1] - nb[1], L = Math.hypot(dx, dy), st = Math.PI / 36, a = Math.round(Math.atan2(dy, dx) / st) * st; m = [nb[0] + Math.cos(a) * L, nb[1] + Math.sin(a) * L]; }
     d.en.pts[d.i] = [cdeR(m[0]), cdeR(m[1])];   // ver ökar först när draget släpps (cachen för icke-markerat behålls medan man drar)
   } else if (d.kind === "move") {
-    let dx = m[0] - d.m0[0], dy = m[1] - d.m0[1]; if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    let dx = m[0] - d.m0[0], dy = m[1] - d.m0[1]; if (!!e.shiftKey !== !!cde.rakt) { const q = cdeRakt(m, d.m0); dx = q[0] - d.m0[0]; dy = q[1] - d.m0[1]; }
     d.list.forEach((en, i) => { en.pts = d.before[i].pts.map(p => [cdeR(p[0] + dx), cdeR(p[1] + dy)]); });
   } else if (d.kind === "box") { d.b = sp; cde.box = { a: d.a, b: sp }; }
   cdeSoon();
 });
 window.addEventListener("mouseup", e => {
-  const d = cde.drag; if (!d) return; cde.drag = null; cde.box = null;
+  const d = cde.drag; if (!d) return; cde.drag = null; cde.box = null; cde.fast = null;
   if (!cde.rec) return;
   if (d.kind === "box") {
     if (!d.moved) { if (!d.add) cde.sel = new Set(); }
@@ -259,7 +259,7 @@ window.addEventListener("mouseup", e => {
   if (!d.moved) return;
   const list = d.kind === "grip" ? [d.en] : d.list, after = cdeSnap(list), before = d.before;
   if (JSON.stringify(before) === JSON.stringify(after)) { cdeRefresh(); return; }
-  cde.undo.push({ label: d.kind === "grip" ? "flyttad hörnpunkt" : "flyttat", before, after }); cde.redo = []; cde.dirty = true; cde.ver++; cdeRefresh();
+  if (cde.undo.length >= 100) cde.undo.shift(); cde.undo.push({ label: d.kind === "grip" ? "flyttad hörnpunkt" : "flyttat", before, after }); cde.redo = []; cde.dirty = true; cde.ver++; cdeRefresh();
 });
 /* ---- Ritning ---------------------------------------------------------------------------------------------------- */
 function cdeBuildPaths() {
@@ -287,16 +287,17 @@ function cdeDraw(ctx, fontPx, part) {
   // texter (oförändrade)
   ctx.save(); const names = cde.rec.layers.map(l => l.name); void names; ctx.textBaseline = "alphabetic";
   const vb = cdeViewBoxM(), tcol = new Map();   // synlig yta i modellmeter: texter utanför ritas inte
-  cde.texts.forEach(t => { if (t.del || !cde.layerOn(t.layer)) return; const isSel = cde.sel.has(t.id); if (isSel ? part === "base" : part === "dyn") return; if (vb && !isSel) { const r = t.h * (1 + String(t.s).length * 0.8); if (t.x < vb[0] - r || t.x > vb[2] + r || t.y < vb[1] - r || t.y > vb[3] + r) return; } if (isSel) { const Q = cdeTextQuad(t).map(q => mToPx(q)); ctx.save(); ctx.strokeStyle = "#f59e0b"; ctx.fillStyle = "rgba(245,158,11,.18)"; ctx.lineWidth = Math.max(1.5, s * 0.02); ctx.beginPath(); Q.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } const p = mToPx([t.x, t.y]), h = t.h * s; if (h < 3) return; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(-(t.rot || 0) * Math.PI / 180); ctx.font = `${Math.max(3, h)}px "Segoe UI", Arial`; let fc = tcol.get(t.layer + "|" + t.color); if (fc === undefined) { fc = typeof cadLayerColor === "function" ? cadLayerColor(cde.rec, t.layer, t.color) : "#1d4ed8"; tcol.set(t.layer + "|" + t.color, fc); } ctx.fillStyle = fc; ctx.fillText(t.s.split("\n")[0], 0, 0); ctx.restore(); });
+  cde.texts.forEach(t => { if (t.del || !cde.layerOn(t.layer)) return; const isSel = cde.sel.has(t.id); if (isSel ? part === "base" : part === "dyn") return; if (vb && !isSel) { const r = t.h * (1 + String(t.s).length * 0.8); if (t.x < vb[0] - r || t.x > vb[2] + r || t.y < vb[1] - r || t.y > vb[3] + r) return; } if (isSel) { const Q = cdeTextQuad(t).map(q => mToPx(q)); ctx.save(); ctx.strokeStyle = "#f59e0b"; ctx.fillStyle = "rgba(245,158,11,.18)"; ctx.lineWidth = cdeFont() * 0.12; ctx.beginPath(); Q.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } const p = mToPx([t.x, t.y]), h = t.h * s; if (h < 3) return; ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(-(t.rot || 0) * Math.PI / 180); ctx.font = `${Math.max(3, h)}px "Segoe UI", Arial`; let fc = tcol.get(t.layer + "|" + t.color); if (fc === undefined) { fc = typeof cadLayerColor === "function" ? cadLayerColor(cde.rec, t.layer, t.color) : "#1d4ed8"; tcol.set(t.layer + "|" + t.color, fc); } ctx.fillStyle = fc; ctx.fillText(t.s.split("\n")[0], 0, 0); ctx.restore(); });
   ctx.restore();
   // hörnpunkter och längdetiketter
-  if (part !== "base" && sel.length && sel.length <= 6) sel.forEach(e => { e.pts.forEach(p => { const q = mToPx(p), r = Math.max(3, fontPx * 0.28); ctx.fillStyle = "#fff"; ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(1.5, r / 3); ctx.beginPath(); ctx.rect(q[0] - r, q[1] - r, r * 2, r * 2); ctx.fill(); ctx.stroke(); });
-    for (let i = 1; i < e.pts.length; i++) { const a2 = mToPx(e.pts[i - 1]), b2 = mToPx(e.pts[i]), px = (a2[0] + b2[0]) / 2, py = (a2[1] + b2[1]) / 2, r = Math.max(3, fontPx * 0.26); if (Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) < r * 5) continue; ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.2, r / 3); ctx.beginPath(); ctx.moveTo(px - r * 0.55, py); ctx.lineTo(px + r * 0.55, py); ctx.moveTo(px, py - r * 0.55); ctx.lineTo(px, py + r * 0.55); ctx.stroke(); }   // + mitt på varje sträcka: lägg till en punkt
-    const a = mToPx(e.pts[0]), b = mToPx(e.pts[e.pts.length - 1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, txt = `${cdeFmt(cdeLen(e.pts))} m`; ctx.font = `700 ${fontPx}px "Segoe UI", Arial`; const w = ctx.measureText(txt).width + fontPx * 0.8;
-    ctx.fillStyle = "#7c3aed"; ctx.fillRect(mx - w / 2, my - fontPx * 1.9, w, fontPx * 1.3); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, mx, my - fontPx * 1.25); });
-  if (part !== "base" && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length) { ctx.save(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(2.5, fontPx * 0.22); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); const P = cde.drawPts.concat(cde.mouse ? [cde.mouse] : []); P.forEach((p, i) => { const q = mToPx(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.setLineDash([]); cde.drawPts.forEach((p, i) => { const q = mToPx(p); ctx.fillStyle = i ? "#7c3aed" : "#dc2626"; ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(4, fontPx * (i ? 0.28 : 0.4)), 0, 7); ctx.fill(); }); ctx.restore(); }
-  if (part !== "base" && cde.trimPrev) { ctx.save(); ctx.strokeStyle = cde.tool === "extend" ? "#16a34a" : "#dc2626"; ctx.lineWidth = Math.max(3, fontPx * 0.3); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); cde.trimPrev.forEach((p, i) => { const q = mToPx(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore(); }
+  if (part !== "base" && sel.length && sel.length <= 6) sel.forEach(e => { e.pts.forEach(p => { const q = mToPx(p), r = fontPx * 0.34; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#7a3fc4"; ctx.lineWidth = fontPx * 0.13; ctx.beginPath(); ctx.rect(q[0] - r, q[1] - r, r * 2, r * 2); ctx.fill(); ctx.stroke(); });
+    for (let i = 1; i < e.pts.length; i++) { const a2 = mToPx(e.pts[i - 1]), b2 = mToPx(e.pts[i]), px = (a2[0] + b2[0]) / 2, py = (a2[1] + b2[1]) / 2, r = fontPx * 0.4; if (Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) < r * 5) continue; ctx.fillStyle = "#7a3fc4"; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = r / 3; ctx.beginPath(); ctx.moveTo(px - r * 0.55, py); ctx.lineTo(px + r * 0.55, py); ctx.moveTo(px, py - r * 0.55); ctx.lineTo(px, py + r * 0.55); ctx.stroke(); }   // + mitt på varje sträcka: lägg till en punkt
+    const a = mToPx(e.pts[0]), b = mToPx(e.pts[e.pts.length - 1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, txt = `${cdeFmt(cdeLen(e.pts))} m`; ctx.font = `600 ${fontPx}px "Open Sans", "Segoe UI", Arial`; const w = ctx.measureText(txt).width + fontPx * 0.8;
+    ctx.fillStyle = "#7a3fc4"; ctx.fillRect(mx - w / 2, my - fontPx * 1.9, w, fontPx * 1.3); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, mx, my - fontPx * 1.25); });
+  if (part !== "base" && (cde.tool === "draw" || cde.tool === "cont") && cde.drawPts && cde.drawPts.length) { ctx.save(); ctx.strokeStyle = "#7a3fc4"; ctx.lineWidth = fontPx * 0.15; ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); const P = cde.drawPts.concat(cde.mouse ? [cde.mouse] : []); P.forEach((p, i) => { const q = mToPx(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.setLineDash([]); cde.drawPts.forEach((p, i) => { const q = mToPx(p); ctx.fillStyle = i ? "#7a3fc4" : "#dc2626"; ctx.beginPath(); ctx.arc(q[0], q[1], fontPx * (i ? 0.28 : 0.36), 0, 7); ctx.fill(); }); ctx.restore(); }
+  if (part !== "base" && cde.trimPrev) { ctx.save(); ctx.strokeStyle = cde.tool === "extend" ? "#16a34a" : "#dc2626"; ctx.lineWidth = fontPx * 0.25; ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]); ctx.beginPath(); cde.trimPrev.forEach((p, i) => { const q = mToPx(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore(); }
   if (part !== "base" && typeof cdeToolDraw === "function") cdeToolDraw(ctx, fontPx);
+  if (part !== "base" && cde.fast) cdeFastRita(ctx, fontPx);
   if (part !== "base" && cde.box) { const a = cde.box.a, b = cde.box.b, cross = b[0] < a[0], px = 1 / Math.max(view.scale, 0.02), x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]); ctx.save(); ctx.fillStyle = cross ? "rgba(22,163,74,.07)" : "rgba(37,99,235,.07)"; ctx.fillRect(x, y, w, h); ctx.lineWidth = 1 * px; ctx.strokeStyle = cross ? "#16a34a" : "#2563eb"; if (cross) ctx.setLineDash([5 * px, 3.5 * px]); ctx.strokeRect(x, y, w, h); ctx.restore(); }
 }
 /* ---- Verktygsrad och tangenter ------------------------------------------------------------------------------------- */
@@ -317,7 +318,7 @@ function cdeDoLayer(name) {
 function cdeDoCopy(dx, dy) {
   const list = cdeSelAll(); if (!list.length) return; if (!dx && !dy) { dx = 1; dy = 1; }
   const copies = list.map(e => e.isText ? cdeMkText({ ...e, id: "t" + cde.next++, x: cdeR(e.x + dx), y: cdeR(e.y + dy) }) : ({ id: cde.next++, layer: e.layer, color: e.color, pts: e.pts.map(p => [cdeR(p[0] + dx), cdeR(p[1] + dy)]) })), prev = new Set(cde.sel);
-  cdeOp2("kopierat", () => { copies.forEach(c => { const L = c.isText ? cde.texts : cde.ents; if (!L.includes(c)) L.push(c); }); cde.sel = new Set(copies.map(c => c.id)); }, () => { cde.ents = cde.ents.filter(e => !copies.includes(e)); cde.texts = cde.texts.filter(e => !copies.includes(e)); cde.sel = prev; });
+  cdeOp2("kopierat", () => { const har = new Set([...cde.ents, ...cde.texts]); copies.forEach(c => { if (!har.has(c)) (c.isText ? cde.texts : cde.ents).push(c); }); cde.sel = new Set(copies.map(c => c.id)); }, () => { const C = new Set(copies); cde.ents = cde.ents.filter(e => !C.has(e)); cde.texts = cde.texts.filter(e => !C.has(e)); cde.sel = prev; });
   setSaveStatus(`Kopierade ${copies.length} linje${copies.length > 1 ? "r" : ""} ${cdeFmt(Math.hypot(dx, dy))} m bort.`);
 }
 function cdeFinishDraw() {
@@ -337,16 +338,18 @@ function cdeRefresh() { cdeHiSync(); cdeBarSync(); cdeRenderCanvas(); }   // bar
 function cdeBindKeys() {
   if (cde.keyH) return;
   cde.keyH = e => {
-    if (!cde.rec) return; const t = e.target && e.target.tagName; if (/^(INPUT|TEXTAREA|SELECT)$/.test(t || "")) return;
+    if (!cde.rec || document.querySelector(".ui-dlg-wrap, #n2Meny")) return; const t = e.target && e.target.tagName; if (/^(TEXTAREA|SELECT)$/.test(t || "") || (t === "INPUT" && !/^(checkbox|radio|button|range)$/.test(e.target.type))) return;
+    const v3 = document.getElementById("view3d"); if (v3 && !v3.classList.contains("hidden")) return;   // 3D ligger framme: tangenterna hör dit
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (cdeTangent(e)) { stop(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "s") { stop(); const b = document.getElementById("cdeSaveOver"); if (b && !b.disabled) b.click(); return; }
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { stop(); cdeUndo(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { stop(); if (cde.drawPts && cde.drawPts.length > 1) { cde.drawPts.pop(); cdeSoon(); setSaveStatus("Senaste punkten togs bort."); } else cdeUndo(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) { stop(); cdeRedo(); return; }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && CDEP_KEYS[e.key.toLowerCase()]) { stop(); cdeSetTool(CDEP_KEYS[e.key.toLowerCase()]); return; }   // genvägar som i AutoCAD (L, F, R, C, O, M, T, E)
     if ((cde.tool === "draw" || cde.tool === "cont") && e.key === "Enter") { stop(); cdeFinishDraw(); return; }
     if ((cde.tool === "draw" || cde.tool === "cont") && e.key === "Backspace" && cde.drawPts && cde.drawPts.length) { stop(); cde.drawPts.pop(); if (!cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; } cdeSoon(); return; }
     if (e.key === "Delete" || e.key === "Backspace") { if (cdeSelAll().length) { stop(); cdeDoDelete(); } return; }
-    if (e.key === "Escape") { stop(); if (cde.drawPts && cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; cde.mouse = null; cdeSoon(); setSaveStatus("Linjen avbröts."); return; } if (cde.tool) { cde.tool = null; cde.sh = null; cde.mouse = null; cde.trimPrev = null; cdeBarSync(); cdeSoon(); return; } if (cde.sel.size) { cde.sel = new Set(); cdeRefresh(); } else cdeEnd(); return; }
+    if (e.key === "Escape") { stop(); if (cde.drawPts && cde.drawPts.length) { cde.drawPts = null; cde.contSel = null; cde.mouse = null; cdeSoon(); setSaveStatus("Linjen avbröts."); return; } if (cde.sh) { cde.sh = null; cde.mouse = null; cde.fast = null; cdeSoon(); setSaveStatus(CDEP_HINT[cde.tool] || "Avbrutet."); return; } if (cde.tool) { cde.tool = null; cde.sh = null; cde.mouse = null; cde.fast = null; cde.trimPrev = null; cdeBarSync(); cdeSoon(); return; } if (cde.sel.size) { cde.sel = new Set(); cdeRefresh(); } else setSaveStatus("Klicka på Avsluta när du är klar med ritningen."); return; }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
     if (arrows[e.key] && cdeSelAll().length) { stop(); const st = e.ctrlKey || e.metaKey ? 0.01 : e.shiftKey ? 1 : 0.1; cdeDoMove(arrows[e.key][0] * st, arrows[e.key][1] * st); }
   };
@@ -457,16 +460,17 @@ function cdeRenderCanvas() {
   const key = [w, h, x0, y0, s, cde.ver, cdeSelSig(), cdeLaySig(), view.rot || 0].join("|");
   if (!cde.baseCv || cde.baseKey !== key) {
     const bc = cde.baseCv && cde.baseCv.width === w && cde.baseCv.height === h ? cde.baseCv : (cde.baseCv = document.createElement("canvas"), cde.baseCv.width = w, cde.baseCv.height = h, cde.baseCv), bx = bc.getContext("2d");
-    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, w, h); bx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); cdeDraw(bx, planFontPx(), "base"); cde.baseKey = key;
+    bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, w, h); bx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); cdeDraw(bx, cdeFont(), "base"); cde.baseKey = key;
   }
   ctx.drawImage(cde.baseCv, 0, 0);
-  ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); cdeDraw(ctx, planFontPx(), "dyn");
+  ctx.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); cdeDraw(ctx, cdeFont(), "dyn");
 }
 window.addEventListener("load", () => { if (typeof renderCad !== "function") return; const orig = renderCad; renderCad = async function () { const r = await orig.apply(this, arguments); try { cdeRenderCanvas(); } catch (e) { /* */ } return r; }; });
 
 /* Högerklick på en hörnpunkt på en markerad linje tar bort punkten (Victor 2026-11-30). */
 document.addEventListener("contextmenu", e => {
-  if (!cde.rec || !plan || !plan.calib || !e.target.closest || !e.target.closest("#viewport") || e.target.closest("#cdeBar")) return;
+  if (!cde.rec || !plan || !plan.calib || !e.target.closest || !e.target.closest("#viewport") || e.target.closest("#cdeBar, #cdeVerk")) return;
+  if (typeof n2 !== "undefined" && n2.on) { e.preventDefault(); e.stopImmediatePropagation(); cdeMeny(e); return; }
   const sel = cdeSelEnts(); if (!sel.length || sel.length > 6) return; const m = cdeToModel(stagePoint(e)), tol = cdeTolM() * 1.2;
   for (const en of sel) for (let i = 0; i < en.pts.length; i++) if (Math.hypot(en.pts[i][0] - m[0], en.pts[i][1] - m[1]) < tol) {
     e.preventDefault(); e.stopImmediatePropagation(); if (en.pts.length <= 2) { setSaveStatus("En linje behöver minst två punkter – ta bort hela linjen med Delete."); return; }

@@ -2,7 +2,6 @@
    Rektangel (R), Cirkel (C), Förskjut (O) och Spegla (M). Knapparna och genvägarna ligger i lagesplan-cadeditpanel.js; pekarhändelserna kopplas in av lagesplan-cadedit.js
    (cdeToolDown, cdeToolMove, cdeToolDraw). Allt går att ångra (Ctrl+Z) och hamnar på det aktiva lagret (Förskjut: samma lager som linjen). */
 
-const cdeSnapOr = m => { const sn = cdeSnapPt(m); return sn ? sn.slice() : [cdeR(m[0]), cdeR(m[1])]; };
 function cdeCirclePts(c, r, n = 72) { const out = []; for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n; out.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } out.push(out[0].slice()); return out; }
 /* Ny linje på ett lager (ångra-bar). Returnerar linjen eller null (lagret är låst/släckt). */
 function cdeAddEnt(pts, label, layer, color) {
@@ -34,14 +33,15 @@ const cdeReflect = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 =
 
 /* Pekaren nedtryckt med ett av de nya verktygen aktivt. true = hanterat. */
 function cdeToolDown(e, m) {
-  const t = cde.tool; if (t !== "rect" && t !== "circ" && t !== "offset" && t !== "mirror") return false;
-  const tol = cdeTolM(), pt = cdeSnapOr(m);
+  const t = cde.tool; if (CDEV[t]) return CDEV[t](e, m);   // verktygen i lagesplan-cadverktyg.js
+  if (t !== "rect" && t !== "circ" && t !== "offset" && t !== "mirror") return false;
+  const tol = cdeTolM(), pt = cdePt(m, t === "rect" || t === "offset" ? null : cde.sh && cde.sh.a, e);
   if (t === "rect" || t === "circ") {
     if (!cde.sh) { cde.sh = { kind: t, a: pt }; cde.mouse = pt; setSaveStatus(t === "rect" ? "▭ Klicka motsatta hörnet." : "◯ Klicka en punkt på cirkeln (radien)."); cdeSoon(); return true; }
     const a = cde.sh.a; cde.sh = null; cde.mouse = null;
     if (Math.hypot(pt[0] - a[0], pt[1] - a[1]) < tol * 0.6) { setSaveStatus("Avbröts – punkten låg på första punkten."); cdeSoon(); return true; }
-    const en = t === "rect" ? cdeAddEnt([a, [pt[0], a[1]], pt, [a[0], pt[1]], a], "ritad rektangel") : cdeAddEnt(cdeCirclePts(a, Math.hypot(pt[0] - a[0], pt[1] - a[1])), "ritad cirkel");
-    if (en) setSaveStatus(t === "rect" ? `Rektangel på lagret ${en.layer}: ${cdeFmt(Math.abs(pt[0] - a[0]))} × ${cdeFmt(Math.abs(pt[1] - a[1]))} m.` : `Cirkel på lagret ${en.layer}: radie ${cdeFmt(Math.hypot(pt[0] - a[0], pt[1] - a[1]))} m.`);
+    const en = t === "rect" ? cdeAddEnt(cdeRuta(a, pt).pts, "ritad rektangel") : cdeAddEnt(cdeCirclePts(a, Math.hypot(pt[0] - a[0], pt[1] - a[1])), "ritad cirkel");
+    if (en) setSaveStatus(t === "rect" ? `Rektangel på lagret ${en.layer}: ${cdeFmt(cdeRuta(a, pt).w)} × ${cdeFmt(cdeRuta(a, pt).h)} m.` : `Cirkel på lagret ${en.layer}: radie ${cdeFmt(Math.hypot(pt[0] - a[0], pt[1] - a[1]))} m.`);
     cdeRefresh(); return true;
   }
   if (t === "offset") {
@@ -49,7 +49,7 @@ function cdeToolDown(e, m) {
       const h = cdeHit(m); if (!h) { setSaveStatus("⇉ Klicka på en linje som ska förskjutas."); return true; }
       cde.sh = { kind: "offset", en: h }; cde.sel = new Set([h.id]); cdeRefresh(); setSaveStatus("⇉ Klicka åt vilket håll kopian ska ligga."); return true;
     }
-    const en = cde.sh.en, side = cdeSideOf(en.pts, m), typed = parseFloat(String((cde.bar && cde.bar.querySelector("#cdeOff") || {}).value || "").replace(",", ".")), d = typed > 0 ? typed : side.d;
+    const en = cde.sh.en, side = cdeSideOf(en.pts, m), typed = cde.offNu || parseFloat(String((cde.bar && cde.bar.querySelector("#cdeOff") || {}).value || "").replace(",", ".")), d = typed > 0 ? typed : side.d;
     cde.sh = null; if (!(d > 1e-6)) { setSaveStatus("⇉ Avståndet är noll – klicka längre från linjen eller skriv ett avstånd."); return true; }
     const pts = cdeOffsetPts(en.pts, d * side.sgn); if (!pts) { setSaveStatus("⇉ Linjen går inte att förskjuta."); return true; }
     const ne = cdeAddEnt(pts, "förskjuten linje", en.layer, en.color);
@@ -70,19 +70,19 @@ function cdeToolDown(e, m) {
 /* Musen rör sig med ett pågående verktyg: gummiband */
 function cdeToolMove(e) {
   if (!cde.sh || !e.target || !e.target.closest || !e.target.closest("#viewport")) return;
-  const m = cdeToModel(stagePoint(e)), sn = cdeSnapPt(m); cde.mouse = sn ? sn.slice() : m; cdeSoon();
+  const m = cdeToModel(stagePoint(e)); cde.mouse = cde.sh.kind === "offset" ? m : cdePt(m, cde.sh.kind === "rect" ? null : cde.sh.b || cde.sh.a, e); cdeSoon();
 }
 /* Förhandsvisningen (ritas på den dynamiska duken, stage-pixlar) */
 function cdeToolDraw(ctx, fontPx) {
   if (!cde.sh) return;
-  const sh = cde.sh, mp = p => mToPx(p); ctx.save(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = Math.max(2, fontPx * 0.2); ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]);
+  const sh = cde.sh, mp = p => mToPx(p); ctx.save(); ctx.strokeStyle = "#7a3fc4"; ctx.lineWidth = fontPx * 0.13; ctx.setLineDash([fontPx * 0.5, fontPx * 0.3]);
   const line = pts => { ctx.beginPath(); pts.forEach((p, i) => { const q = mp(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); };
-  if (sh.kind === "offset") { line(sh.en.pts); }
+  if (cdeVRita(ctx, fontPx, line)) { ctx.restore(); return; }
+  if (sh.kind === "offset") { line(sh.en.pts); if (cde.mouse) { const sd = cdeSideOf(sh.en.pts, cde.mouse), v = cdeNum("cdeOff") || sd.d, P = v > 0 && cdeOffsetPts(sh.en.pts, v * sd.sgn); if (P) { ctx.setLineDash([]); line(P); cdeEtikett(ctx, fontPx, cde.mouse, `${cdeFmt(v)} m`); } } }
   else if (cde.mouse) {
     const a = sh.a, b = cde.mouse;
-    if (sh.kind === "rect") line([a, [b[0], a[1]], b, [a[0], b[1]], a]); else if (sh.kind === "circ") line(cdeCirclePts(a, Math.hypot(b[0] - a[0], b[1] - a[1]), 64)); else if (sh.kind === "mirror") line([a, b]);
-    const qa = mp(a), qb = mp(b), txt = sh.kind === "circ" ? `r ${cdeFmt(Math.hypot(b[0] - a[0], b[1] - a[1]))} m` : sh.kind === "rect" ? `${cdeFmt(Math.abs(b[0] - a[0]))} × ${cdeFmt(Math.abs(b[1] - a[1]))} m` : `${cdeFmt(Math.hypot(b[0] - a[0], b[1] - a[1]))} m`;
-    ctx.setLineDash([]); ctx.font = `700 ${fontPx}px "Segoe UI", Arial`; const w = ctx.measureText(txt).width + fontPx * 0.8; ctx.fillStyle = "#7c3aed"; ctx.fillRect(qb[0] + fontPx * 0.6, qb[1] + fontPx * 0.3, w, fontPx * 1.3); ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(txt, qb[0] + fontPx, qb[1] + fontPx * 0.95); void qa;
+    if (sh.kind === "rect") line(cdeRuta(a, b).pts); else if (sh.kind === "circ") line(cdeCirclePts(a, Math.hypot(b[0] - a[0], b[1] - a[1]), 64)); else if (sh.kind === "mirror") { line([a, b]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-6) cdeSpok(ctx, p => cdeReflect(p, a, b)); }
+    cdeEtikett(ctx, fontPx, b, sh.kind === "circ" ? `r ${cdeFmt(Math.hypot(b[0] - a[0], b[1] - a[1]))} m` : sh.kind === "rect" ? `${cdeFmt(cdeRuta(a, b).w)} × ${cdeFmt(cdeRuta(a, b).h)} m` : `${cdeFmt(Math.hypot(b[0] - a[0], b[1] - a[1]))} m`);
   }
   ctx.restore();
 }

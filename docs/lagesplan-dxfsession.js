@@ -62,7 +62,7 @@
     try {
       e.ents = c.ents; e.newLayers = new Map(c.newLayers); e.next = Math.max(e.next || 1, P.next || 1); e.sel = new Set(); e.dirty = !!P.dirty;
       if (who === "cde") {
-        e.texts = c.texts.map(cdeMkText); e.undo = []; e.redo = []; e.ver++; e.paths = null;
+        e.texts = c.texts.map(cdeMkText); e.undo = []; e.redo = []; e.ver++; e.paths = null; e.sh = null; e.drawPts = null; e.contSel = null; e.drag = null; e.typed = "";
         cdeRefresh(); if (typeof renderCad === "function") renderCad();
       } else {
         e.texts = c.texts; e.tver++;
