@@ -3,6 +3,7 @@
 <head>
 <link rel="manifest" href="app.webmanifest">
 <meta charset="UTF-8" />
+<script>/* Telefonen börjar på den lätta fotogrammetrisidan, innan något av lägesplanen laddas (minnet räcker inte till båda på en iPhone). */(function () { try { var q = new URLSearchParams(location.search); if (["start", "view", "item", "code", "error", "fristaende", "ui"].some(function (k) { return q.has(k); }) || window.top !== window || localStorage.getItem("4dplan-nytt-utseende") === "0") return; if (navigator.webdriver && localStorage.getItem("skTel") !== "1") return; if (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 600) location.replace("skanna.html" + location.search); } catch (e) { /* öppna som vanligt */ } })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -4677,7 +4678,7 @@ body:not(.field) #planSelect { min-width: 0; text-overflow: ellipsis; }
 </style>
 
 <link rel="stylesheet" href="lagesplan-3dny.css?v=20261223171500">
-<link rel="stylesheet" href="lagesplan-skanna.css?v=20261223171500">
+<link rel="stylesheet" href="lagesplan-skanna.css?v=20261223174500">
 <link rel="stylesheet" href="lagesplan-2dny.css?v=20261223130509">
 </head>
 <body>
@@ -5545,7 +5546,7 @@ body:not(.field) #planSelect { min-width: 0; text-overflow: ellipsis; }
 <script src="lagesplan-3dgzx.js?v=20261223093714"></script>
 <script src="lagesplan-3dprog.js?v=20261222123158"></script>
 <script src="lagesplan-3dplanvy.js?v=20261222123158"></script>
-<script src="lagesplan-startchoice.js?v=20261223171500"></script>
+<script src="lagesplan-startchoice.js?v=20261223174500"></script>
 <script src="lagesplan-keys.js?v=20261222123158"></script>
 <script src="standalone.js?v=20261222123158"></script>
 <script src="lagesplan-diskcopy.js?v=20261222123158"></script>
@@ -5558,7 +5559,7 @@ body:not(.field) #planSelect { min-width: 0; text-overflow: ellipsis; }
 <script src="lagesplan-3dnymeny.js?v=20261223093714"></script>
 <script src="lagesplan-3dnykub.js?v=20261223093832"></script>
 <script src="lagesplan-3dar.js?v=20261223171500"></script>
-<script src="lagesplan-skanna.js?v=20261223171500"></script>
+<script src="lagesplan-skanna.js?v=20261223174500"></script>
 <script src="lagesplan-2dny.js?v=20261223130509"></script>
 </body>
 </html>
