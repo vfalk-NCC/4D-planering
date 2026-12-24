@@ -9,5 +9,5 @@ if(har('inst')){await p.evaluate(()=>visAterstall());await F('inst');await w(180
 if(har('sol')){await p.evaluate(()=>visAterstall());await F('sol');await w(1500);await b('6sol')}
 if(har('snitt')){await p.evaluate(()=>visAterstall());await F('snitt');await p.click('#visPanel [data-vis=snitt][data-v=langs]');await w(700);await b('7snitt');await p.click('#visPanel [data-vis=snitt][data-v=vag]');await w(600);await b('7vag')}
 if(har('utse')){await p.evaluate(()=>visAterstall());await F('utse');await w(500);await b('8utse')}
-if(har('film')){await F('film');await w(500);await b('9film');await p.click('#visPanel [data-vis=ren][data-v=miljo]');await w(2500);await b('9ren')}
+if(har('film')){await F('film');await w(500);await b('9film');await p.click('#visPanel [data-vis=ren]');await w(2500);await b('9ren');await p.click('#visPanel [data-vis=renav]');await w(1500);await b('9efter');t('markytan tillbaka efter rendering',await p.evaluate(()=>!l3rv.on&&vis.markM.visible));await p.click('#visPanel [data-vis=ren]');await w(1500)}
 await p.click('#view3d .v3-bar [data-sk-sida="3d"]');await w(1200);await b('a3d');t('tillbaka i 3D',await p.evaluate(()=>!vis.on&&!vis.lapp.size&&!document.getElementById('visPanel')));t('inga fel',!a.fel.length,a.fel);console.log(ok,'ok',f,'fel');process.exit()})().catch(async e=>{console.log(e.message);process.exit(1)})

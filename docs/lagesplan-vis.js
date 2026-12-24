@@ -259,7 +259,7 @@ function visGaIn() {
 }
 /* Marken: en enkel yta som grunden försvinner ner i, när det inte finns någon ritning eller terräng tänd. Den är genomskinlig medan grunden byggs. */
 function visMark() {
-  const har = (l3.planMesh && l3.planMesh.visible) || (typeof l3pc !== "undefined" && l3pc.clouds.some(c => c.visible)), pa = vis.on && l3Prefs().visMark !== false && !har && !!(vis.D && vis.D.length); let m = vis.markM;
+  const har = (l3.planMesh && l3.planMesh.visible) || (typeof l3pc !== "undefined" && l3pc.clouds.some(c => c.visible)), pa = vis.on && l3Prefs().visMark !== false && !har && !visEl("v3Render") && !(typeof l3rv !== "undefined" && l3rv.on) && !!(vis.D && vis.D.length); let m = vis.markM;
   if (!pa) { if (m) m.visible = false; if (l3vm.groundMesh && vis.skZ != null) { l3vm.groundMesh.position.z = vis.skZ; vis.skZ = null; } return; }
   if (!m) { m = vis.markM = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(0xe4e2dc) }, a: { value: 1 } }, vertexShader: "varying vec2 v;\nvoid main(){ v = position.xy; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n}", fragmentShader: "uniform vec3 c; uniform float a; varying vec2 v;\nvoid main(){  gl_FragColor = vec4(c, a * (1.0 - smoothstep(0.35, 1.0, length(v)))); }", transparent: true, side: THREE.DoubleSide })); m.raycast = () => {}; m.userData = { noHit: true, noVm: true, noIfc: true }; m.renderOrder = -2; }
   if (!m.parent) l3.scene.add(m); const b = vis.lada, n = vis.niva.find(x => !x.kalla) || vis.niva[0], z = n.z - 0.12, R = Math.max(40, Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y) * 1.5), f = vis.fas.find(x => x.k === "stomme"), g = vis.fas.some(x => x.k === "grund") && vis.t < 1 && f ? Math.max(0, Math.min(1, (vis.t - f.t) / 0.05)) : 1, ny = l3.camera.position.z > z;
@@ -273,7 +273,7 @@ function visAndra(e) { const k = e.target.dataset.visIn; if (k === "mark") { l3S
 /* Filmens inställningar ligger kvar på sin sida i vänstermenyn, som bara syns när man ber om den. */
 function visFilmsida(pa) { if (pa && !vis.sidof) vis.palF = l3Prefs().palTab; const stang = !pa && vis.sidof; vis.sidof = pa; document.body.classList.toggle("vis-sido", pa); if (pa) { const p = visEl("v3Pal"); if (p) p.classList.remove("hidden"); l3n4.sida = "film"; l3PalTab("plan"); } else if (l3n4.sida === "film") { l3n4.sida = ""; } if (stang) { l3n4.sida = ""; l3PalTab(vis.palF && vis.palF !== "list" ? vis.palF : "layers"); } visRita(); l3n4Mat(); }
 /* Högerpanelen syns bara när något ligger i den. */
-function visHoger() { if (!vis.on) return; const d = document.querySelector("#v3Dock .v3-dock-body"), har = !!d && [...d.children].some(c => c.id !== "v3MuOv" && !c.classList.contains("hidden") && !c.hidden && c.childElementCount); if (document.body.classList.contains("vis-hog") !== har) { document.body.classList.toggle("vis-hog", har); l3n4Mat(); } }
+function visHoger() { if (!vis.on) return; const d = document.querySelector("#v3Dock .v3-dock-body"), har = !!d && [...d.children].some(c => c.id !== "v3MuOv" && !c.classList.contains("hidden") && !c.hidden && c.childElementCount); if (document.body.classList.contains("vis-hog") !== har) { document.body.classList.toggle("vis-hog", har); l3n4Mat(); [60, 350].forEach(ms => setTimeout(() => { if (l3 && !(typeof l3rv !== "undefined" && l3rv.on)) l3Render(); }, ms)); /* ytan byter storlek och måste ritas om */ } }
 
 /* ---- 9. In och ut ur fliken ---- */
 /* Flytthandtaget hör till 3D: det fäster inte medan fliken är öppen. */
@@ -294,6 +294,8 @@ const visNyUi = () => typeof l3ny !== "undefined" && l3ny.on;
     l3nlOm("l3vmFrame", (f, a) => { const r = f.apply(null, a); if (vis.on) { try { visRam(); visInstSynk(); } catch (e) { console.warn("Visualisering", e); } } return r; });
     l3nlOm("close3d", (f, a) => { if (vis.on) visPa(false); return f.apply(null, a); });
     /* Det som flyttat hit öppnas här, även från sökrutan och kortkommandon. */
+    /* Renderingen får gräs i marknivå om ingen mark är vald, så att huset står på något och skuggan har något att falla på. */
+    l3nlOm("l3rmBegin", (f, a) => { const d = vis.on && l3Prefs().visMark !== false && l3rmData(), n = d && !d.ground.base && !(l3.planMesh && l3.planMesh.visible) && vis.D && vis.D.length && (vis.niva.find(x => !x.kalla) || vis.niva[0]); if (!n) return f.apply(null, a); d.ground.base = { mat: "gras", s: 1, r: 0, tint: "#a79f98", z: n.z - 0.12 + l3.O[2] }; try { return f.apply(null, a); } finally { d.ground.base = null; } });
     l3nlOm("l3bmStart", (f, a) => vis.on && !(a[0] && a[0].crane) ? l3Status("Byt till 3D för att flytta och kopiera.") : f.apply(null, a));
     l3nlOm("l3anPanelSun", (f, a) => { const el = f.apply(null, a); if (vis.on && el) { const h = el.querySelector(".v3-dock-t, h3, b"); el.classList.add("vis-solp"); const x = el.querySelector("[data-an-x]"); if (x) x.onclick = () => { el.remove(); visRita(); }; } return el; });
     l3nlOm("l3sunApply", (f, a) => { const r = f.apply(null, a), s = l3vmSun(); if (vis.on && s) s.intensity *= 0.62; return r; });
