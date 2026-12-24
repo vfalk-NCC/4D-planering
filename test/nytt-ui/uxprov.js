@@ -85,9 +85,9 @@ const telefon = async () => {
   const a = await A(), p = a.p, v = ms => p.waitForTimeout(ms); await v(1200);
   await p.screenshot({ path: '/tmp/claude-0/s/877830914521/scratchpad/2d/ux-3d.png' });
   lagg('tel 3D', await p.evaluate(M, true));
-  await p.click('.v3-bar [data-sk-meny]'); await p.click('#skMeny [data-sk-sida=foto]'); await v(500);
+  await p.click('.v3-main [data-sk-sida=foto]'); await v(500);
   lagg('tel Foto', await p.evaluate(M, true));
-  await p.click('#skTop [data-sk-meny]'); await p.click('#skMeny [data-sk-sida="2d"]'); await v(700);
+  await p.click('#skTop [data-sk-sida="2d"]'); await v(700);
   await p.screenshot({ path: '/tmp/claude-0/s/877830914521/scratchpad/2d/ux-2d.png' });
   lagg('tel 2D', await p.evaluate(M, true));
 };
