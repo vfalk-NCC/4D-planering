@@ -45,7 +45,7 @@ function l3n4Rita(h) {
   if (!alla.length) {
     h.innerHTML = `<div class="v3-n4">${topp}${org}<div class="v3-n4-tomt"><b>Ingen tidplan än</b><p>${l3pl.err ? "Tidplanen gick inte att läsa: " + E(l3pl.err) : "Öppna en Powerproject-fil, eller välj Organizer eller Excel ovan."}</p><button type="button" class="v3-primary" id="v3N4Imp">Öppna Powerproject-fil …</button></div></div>`;
   } else h.innerHTML = `<div class="v3-n4">${topp}${org}
-    <div class="v3-n4-vyer" role="group" aria-label="Öppna">${[["board", "Tavla", "layout"], ["bars", "Gantt", "calendar"], ["film", "Film", "film"]].map(([v, t, i]) => `<button type="button" data-n4vy="${v}" class="${vy(v) ? "on" : ""}" aria-pressed="${vy(v)}">${v === "board" ? L3GA_ICO.board : v === "bars" ? L3GA_ICO.bars : uiIcon(i)}<span>${t}</span></button>`).join("")}</div>
+    <div class="v3-n4-vyer" role="group" aria-label="Öppna">${[["board", "Tavla", "layout"], ["bars", "Gantt", "calendar"]].map(([v, t, i]) => `<button type="button" data-n4vy="${v}" class="${vy(v) ? "on" : ""}" aria-pressed="${vy(v)}">${v === "board" ? L3GA_ICO.board : v === "bars" ? L3GA_ICO.bars : uiIcon(i)}<span>${t}</span></button>`).join("")}</div>
     <div class="v3-n4-lage"><select id="v3N4Lage" aria-label="Vad modellen visar" title="Vad modellen visar" class="${l3gm.mode !== "off" ? "satt" : ""}">${L3N4_LAGE.map(([v, t]) => `<option value="${v}" ${l3gm.mode === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="v3-n4-tid">${l3n4Tid()}</div>
     <div class="v3-n4-sok"><input type="search" class="v3-pp-q" id="v3N4Q" placeholder="Sök aktivitet, område …" value="${E(P.q || "")}" /><button type="button" id="v3N4F" class="${l3n4.filt ? "on" : ""} ${nF ? "satt" : ""}" aria-expanded="${l3n4.filt}" title="Filter">${uiIcon("filter")}${nF ? `<em>${nF}</em>` : ""}</button></div>
@@ -77,7 +77,7 @@ function l3n4Mer(b) {
   const r = b.getBoundingClientRect(), f = l3plPrefs().follow, sida = s => () => { l3n4.sida = s; l3plRenderTab(); }, har = n => typeof window[n] === "function";
   l3Pop(r.left, r.bottom + 4, l3nmGrupper(
     [["Markera allt som är kopplat", () => l3gaSelectActs(l3plLinkActs(l3gaP().split).filter(a => a.coupled), true, "Alla kopplade"), { ic: "target" }], ["Tidsläget följer filtret", () => { l3plSet("follow", !f); if (!f && l3gm.mode !== "time") l3gmSetMode("time", true); else l3gmApply(true); l3plRenderTab(); }, { ic: "filter", key: f ? "På" : "" }]],
-    [har("l3mtToggle") && ["Montageordning…", () => l3mtToggle(true), { ic: "play" }], har("l3brOpen") && ["Veckogenomgång…", () => l3brOpen(), { ic: "target" }], har("l3scOpen") && ["Jämför scenarier…", () => l3scOpen(), { ic: "files" }], har("l3bubPanel") && ["Info-bubblor…", () => l3bubPanel(), { ic: "message" }]],
+    [har("l3mtToggle") && ["Montageordning…", () => l3mtToggle(true), { ic: "play" }], har("l3scOpen") && ["Jämför scenarier…", () => l3scOpen(), { ic: "files" }], har("l3bubPanel") && ["Info-bubblor…", () => l3bubPanel(), { ic: "message" }]],
     [["Uppdatera tidplanen", () => l3gmRefresh(null), { ic: "refresh" }], ["Läs in kopplade modeller", () => l3gmLoadModels(null), { ic: "box" }]],
     [har("l3piPick") && ["Öppna Powerproject-fil…", () => l3piPick(), { ic: "upload" }], har("l3gaPpExport") && ["Exportera till Powerproject…", () => l3gaPpExport(), { ic: "download" }], har("l3ofOpen") && ["Förbered för offline…", () => l3ofOpen(), { ic: "offline" }]],
     [["Inställningar", sida("inst"), { ic: "settings" }]]), "");
@@ -119,7 +119,7 @@ function l3n4DockStil(d, w) {
     l3nlOm("l3gmStopPlay", (f, a) => { const gick = !!l3gm.timer, r = f.apply(null, a); if (l3ny.on && gick) l3n4TidOm(); return r; });
     l3nlOm("l3plDockRender", l3n4Dock); if (l3ny.on) { l3n4Mitt(); if (l3pl.dock) l3plDockRender(); }
     /* 4D-knappen i verktygsraden: samma ordning och ord som i fliken, inget dubbelt */
-    l3nlOm("l3muRender", (f, a) => { if (l3ny.on && a[0].id === "v3Mn4d") { const vy = v => () => { l3plSet("view", v); l3plDockToggle(true); }, till = s => () => { l3n4.sida = s; l3PalTab("plan"); }; a[0] = { ...a[0], items: [{ t: "Tidplanen", ico: "calendar", run: till("") }, { t: "Tavla", ico: "layout", run: vy("board") }, { t: "Gantt", ico: "chart", run: vy("bars") }, "-", { t: "Montageordning…", ico: "play", fn: ["l3mtToggle", true] }, { t: "Veckogenomgång…", ico: "target", fn: ["l3brOpen"] }, { t: "Film…", ico: "film", run: till("film") }, "-", { t: "Jämför scenarier…", ico: "files", el: "#v3ScenBtn" }, { t: "Info-bubblor…", ico: "message", fn: ["l3bubPanel"] }] }; } return f.apply(null, a); });
+    l3nlOm("l3muRender", (f, a) => { if (l3ny.on && a[0].id === "v3Mn4d") { const vy = v => () => { l3plSet("view", v); l3plDockToggle(true); }, till = s => () => { l3n4.sida = s; l3PalTab("plan"); }; a[0] = { ...a[0], items: [{ t: "Tidplanen", ico: "calendar", run: till("") }, { t: "Tavla", ico: "layout", run: vy("board") }, { t: "Gantt", ico: "chart", run: vy("bars") }, "-", { t: "Montageordning…", ico: "play", fn: ["l3mtToggle", true] }, "-", { t: "Jämför scenarier…", ico: "files", el: "#v3ScenBtn" }, { t: "Info-bubblor…", ico: "message", fn: ["l3bubPanel"] }] }; } return f.apply(null, a); });
   };
   if (document.readyState === "complete") start(); else window.addEventListener("load", start);
 })();

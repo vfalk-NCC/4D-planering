@@ -28,11 +28,12 @@ async function skMini(k) { if (!sk.url.has(k)) { const f = await skLas("f", k); 
 async function skTaBort(s) { for (const f of s.foton) { await skRad("f", f.k); if (sk.url.has(f.k)) { URL.revokeObjectURL(sk.url.get(f.k)); sk.url.delete(f.k); } } await skRad("r", s.id); await skRad("s", s.id); await skLista(); }
 
 /* ---- Flikarna ---- */
-const SK_SIDOR = [["2d", "2D", "map"], ["3d", "3D", "cube"], ["foto", "Fotogrammetri", "camera", "Foto"]];
-const skVar = () => sk.on ? "foto" : document.body.classList.contains("v3-open") ? "3d" : "2d";
+const SK_SIDOR = [["2d", "2D", "map"], ["3d", "3D", "cube"], ["vis", "Visualisering", "eye", "Visualisering"], ["foto", "Fotogrammetri", "camera", "Foto"]];
+const skVar = () => sk.on ? "foto" : typeof vis !== "undefined" && vis.on ? "vis" : document.body.classList.contains("v3-open") ? "3d" : "2d";
 async function skTill(sida) {
   const nu = skVar(); if (sida === nu) return; if (SK_LATT) { skAvbryt(); skTillSida("lagesplan.html", { start: sida }); return; } if (sida === "foto" && skTel() && window.top === window) { skTillSida("skanna.html"); return; } if (nu === "foto") skStang();
-  if (sida === "2d") { const c = skEl("v3Close"); if (document.body.classList.contains("v3-open")) c ? c.click() : close3d(); } else if (sida === "3d") { if (!document.body.classList.contains("v3-open")) await open3d(); } else skOppna();
+  if (sida === "vis" || (sida === "3d" && nu === "vis")) { if (nu !== "vis" && !document.body.classList.contains("v3-open")) await open3d(); for (let i = 0; i < 100 && !(typeof l3 !== "undefined" && l3 && l3.renderer); i++) await new Promise(r => setTimeout(r, 100)); if (document.body.classList.contains("v3-open")) visPa(sida === "vis"); }
+  else if (sida === "2d") { if (nu === "vis") visPa(false); const c = skEl("v3Close"); if (document.body.classList.contains("v3-open")) c ? c.click() : close3d(); } else if (sida === "3d") { if (!document.body.classList.contains("v3-open")) await open3d(); } else skOppna();
   skFlikar();
 }
 function skFlikHtml() { const v = skVar(); return `<div class="sk-flik" role="tablist">${SK_SIDOR.map(([k, n, , l]) => `<a role="tab" tabindex="0" data-sk-sida="${k}" aria-selected="${k === v}">${l ? `<span class="sk-l">${n}</span><span class="sk-s">${l}</span>` : n}</a>`).join("")}</div>`; }
@@ -89,7 +90,7 @@ async function skKlick(e) {
 const skFraga = async t => { if (typeof uiConfirm !== "function") return confirm(t); document.body.classList.add("sk-fraga"); try { return await uiConfirm(t); } finally { document.body.classList.remove("sk-fraga"); } };
 /* Telefon: sidan öppnas direkt på Fotogrammetri, så att man kan börja skanna medan planen laddas. Länkar till en vy eller ett objekt går som vanligt. */
 function skMobilstart() {
-  const q = new URLSearchParams(location.search); if (q.get("view") || q.get("item") || q.get("start") === "fraga") return false; if (["2d", "3d"].includes(q.get("start"))) return false; if (navigator.webdriver && q.get("start") !== "foto") return false;
+  const q = new URLSearchParams(location.search); if (q.get("view") || q.get("item") || q.get("start") === "fraga") return false; if (["2d", "3d", "vis"].includes(q.get("start"))) return false; if (navigator.webdriver && q.get("start") !== "foto") return false;
   return typeof l3ny !== "undefined" && l3ny.on && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 600;
 }
 /* Det man valde på den lätta sidan görs här, när planen är laddad. */

@@ -984,3 +984,5 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .ny-ui #v3Show .sh-b .v3-chk > input[type=checkbox]::after { width: 10px; height: 10px; box-shadow: none; }
 .ny-ui #v3Show .sh-b .v3-chk > input[type=checkbox]:checked::after { transform: translateX(12px); }
 .ny-ui #v3Show .sh-b .v3-lay-sw-row > span:first-child { color: #1c2126; }
+/* Långa objektnamn får plats på en rad (hela namnet finns i verktygstipset) */
+#view3d.v3-nordic.v3-ny #v3Side .v3-side-h > b { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; min-width: 0; flex: 1 1 0; }

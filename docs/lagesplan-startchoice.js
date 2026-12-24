@@ -12,7 +12,7 @@ function startChoice(first) {
 function startChoiceAsk(first, resolve) {
   const q = new URLSearchParams(location.search);
   if (q.get("start") === "fraga") l3scSet("");
-  if (["2d", "3d"].includes(q.get("start"))) return resolve(q.get("start") === "3d" && first && first.calib ? "3d" : "2d");   // valt på fotogrammetrisidan i telefonen (skanna.html)
+  if (["2d", "3d", "vis"].includes(q.get("start"))) return resolve(q.get("start") !== "2d" && first && first.calib ? "3d" : "2d");   // valt på fotogrammetrisidan i telefonen (skanna.html)
   if (navigator.webdriver && q.get("start") !== "visa") return resolve("");   // automatiska tester frågas inte (?start=visa tvingar fram frågan)
   if (!first || q.get("view") || q.get("item") || window.STANDALONE || window.__STANDALONE || /[?&]fristaende=1/.test(location.search)) return resolve("");
   if (typeof skMobilstart === "function" && skMobilstart()) return resolve("2d");   // telefonen börjar på Fotogrammetri (lagesplan-skanna.js)

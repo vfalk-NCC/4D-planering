@@ -22,7 +22,7 @@ const l3nyOrig = new WeakMap();
 function l3nyRad(el) {
   if (!el.getAttribute || el.closest("svg, #v3Labels, #v3Bubbles, #v3Cube, .v3-triad")) return; const o = el.getAttribute("style"); if (!o || !/font|radius|gradient|uppercase|#[0-9a-f]{6}|shadow/i.test(o) || el.dataset.nyst === o) return;
   let n = l3nyText(o).replace(/font-family:[^;]*;?/g, "").replace(/border-radius:\s*([\d.]+)px/g, (x, r) => (+r > 4 && +r < 40 ? "border-radius:4px" : x));
-  if (!/^(I|INPUT)$/.test(el.tagName) && !el.matches("[class*=chip], .v3-pl-bar, .v3-pl-card, [data-plk]")) n = n.replace(/#([0-9a-f]{6})\b/gi, (m, x) => { const q = parseInt(x, 16), c = l3nyFarg(q >> 16, q >> 8 & 255, q & 255); return c ? "#" + c.map(z => z.toString(16).padStart(2, "0")).join("") : m; });
+  if (!/^(I|INPUT)$/.test(el.tagName) && !el.matches("[class*=chip], .v3-bgsw button, .v3-pl-bar, .v3-pl-card, [data-plk]")) n = n.replace(/#([0-9a-f]{6})\b/gi, (m, x) => { const q = parseInt(x, 16), c = l3nyFarg(q >> 16, q >> 8 & 255, q & 255); return c ? "#" + c.map(z => z.toString(16).padStart(2, "0")).join("") : m; });
   if (n !== o) { if (!l3nyOrig.has(el)) l3nyOrig.set(el, o); el.setAttribute("style", n); } el.dataset.nyst = el.getAttribute("style");
 }
 /* Tecken som är bilder (📐 ⏺ ➕ …) blir ikoner i samma linjestil som resten. */
