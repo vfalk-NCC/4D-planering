@@ -1,0 +1,3 @@
+rum.onnx = DETR ResNet-50 panoptic (facebook/detr-resnet-50-panoptic, ONNX: Xenova/detr-resnet-50-panoptic, 8 bit). Apache License 2.0.
+https://huggingface.co/facebook/detr-resnet-50-panoptic
+Tränad på COCO. Körs på den egna enheten, inga foton skickas.
