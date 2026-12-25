@@ -1,0 +1,6 @@
+// Låtsad vandring som går nära: längs en hylla på 2,3 m, rakt fram till 0,5 m, i sidled på nära håll, och tillbaka ut. node narsim.js <mapp> [antal]. HORN=1: fram mot ett rumshörn i stället
+const fs=require('fs');let s=fs.readFileSync(__dirname+'/rumsim.js','utf8');
+const a="const a=i/N*Math.PI*2*.92,D=RAD+rnd()*.15,X=Math.cos(a)*D*1.15,Y=Math.sin(a)*D;",b="cam.lookAt(X+Math.cos(u)*2,Y+Math.sin(u)*2,1.05+rnd()*.2)",c="cam.position.set(X,Y,1.5+rnd()*.15);";if(!s.includes(a)||!s.includes(b)||!s.includes(c)||!s.includes("const u=a+Math.PI*.82;"))throw 'rumsim ändrad';
+const H=!!process.env.HORN;
+s=s.replace(a,"const t=i/(N-1),e=(p,q)=>Math.max(0,Math.min(1,(t-p)/(q-p))),A=e(0,.25),B=e(.25,.58)-e(.88,1)*.7,C=e(.58,.88);"+(H?"const r=2.4-1.75*B,v0=Math.PI/4+(A-.5)*.5*(1-B)+(C-.5)*.9*B,X=2.9-Math.cos(v0)*r,Y=2.4-Math.sin(v0)*r;":"const X=.3+1.75*B,Y=-.4+1.6*A-.1*B-(C?C*.9-.3*B*0:0)+(C?.25:0)*Math.min(1,C*8);")).replace("const u=a+Math.PI*.82;",H?"const u=Math.atan2(2.4-Y,2.9-X)+(C-.5*(C>0))*.25;":"const u=0;").replace(c,"cam.position.set(X,Y,1.35-.3*B+rnd()*.03);").replace(b,"cam.lookAt(X+Math.cos(u)*2,Y+Math.sin(u)*2,1.2-.15*B+rnd()*.05)");
+const f=__dirname+'/.narsim-tmp'+process.pid+'.js';fs.writeFileSync(f,s);try{require('child_process').execFileSync('node',[f,process.argv[2],process.argv[3]||'60'],{stdio:'inherit'})}finally{fs.unlinkSync(f)}

@@ -71,7 +71,7 @@ body.sk-fraga .ui-dlg-wrap { z-index: 100002 !important; }
 /* Det skannade i kamerabilden */
 #skKam .sk-lager { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .25s; pointer-events: none; } #skKam .sk-nat { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .2s; pointer-events: none; } #skKam .sk-hk { display: flex; gap: 6px; }
 #skKam .sk-karta { position: absolute; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 190px); z-index: 20; width: 88px; height: 88px; border-radius: 4px; background: #fff; pointer-events: none; } #skKam [hidden] { display: none; }
-.sk-teck { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; color: #5b6673; } .sk-teck span { display: flex; align-items: center; gap: 6px; } .sk-teck i { width: 10px; height: 10px; border-radius: 2px; } .sk-teck .k { background: #7a3fc4; } .sk-teck .f { background: repeating-linear-gradient(135deg, #f5a524 0 2px, #fbdca5 2px 4px); } .sk-teck .m { background: #3a434d; }
+.sk-teck { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; color: #5b6673; } .sk-teck span { display: flex; align-items: center; gap: 6px; } .sk-teck i { width: 10px; height: 10px; border-radius: 2px; } .sk-teck .k { background: #7a3fc4; } .sk-teck .n { background: #4a1f8f; } .sk-teck .f { background: repeating-linear-gradient(135deg, #f5a524 0 2px, #fbdca5 2px 4px); } .sk-teck .m { background: #3a434d; }
 @media (max-height: 420px) { #skKam .sk-karta { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 62px); } }
 /* Safari på iPhone förstorar annars vissa texter på egen hand, så att storlekarna skiljer sig */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
