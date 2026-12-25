@@ -27,7 +27,7 @@
   function uiConfirm(t) { return new Promise(r => { const d = document.createElement("div"); d.id = "skFr"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true"); const b = document.createElement("div"), p = document.createElement("p"), n = document.createElement("nav"), k = (x, c, v) => { const e = document.createElement("button"); e.type = "button"; e.className = "sk-kn " + c; e.textContent = x; e.onclick = () => { d.remove(); r(v); }; n.append(e); return e; }; p.textContent = t; b.append(p, n); d.append(b); const av = k("Avbryt", "", false); k(/^Ta bort/.test(t) ? "Ta bort" : "OK", /^Ta bort/.test(t) ? "fara" : "p", true); d.onkeydown = e => { if (e.key === "Escape") av.click(); }; document.body.append(d); av.focus(); }); }
 </script>
 <script src="ui-icons.js?v=20261223174500"></script>
-<script src="lagesplan-skrum.js?v=20261225000000"></script>
-<script src="lagesplan-skanna.js?v=20261225000000"></script>
+<script src="lagesplan-skrum.js?v=20261225120000"></script>
+<script src="lagesplan-skanna.js?v=20261225120000"></script>
 </body>
 </html>
