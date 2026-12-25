@@ -11,7 +11,7 @@
 <title>Fotogrammetri – 4D-planering</title>
 <!-- Bara fotogrammetrin: ingen ritning, ingen modell och ingen inloggning, så att telefonens minne räcker till skanningen.
      Skanningarna ligger i samma lagring som i lägesplanen (lagesplan-skanna.js), AR och 3D öppnas där. -->
-<link rel="stylesheet" href="lagesplan-skanna.css?v=20261226100000">
+<link rel="stylesheet" href="lagesplan-skanna.css?v=20261226120000">
 <style>
   @font-face { font-family: "Open Sans"; src: url(vendor-cdn/open-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
   html, body { margin: 0; height: 100%; background: #e8ebee; overscroll-behavior: none; }
@@ -27,10 +27,10 @@
   function uiConfirm(t) { return new Promise(r => { const d = document.createElement("div"); d.id = "skFr"; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true"); const b = document.createElement("div"), p = document.createElement("p"), n = document.createElement("nav"), k = (x, c, v) => { const e = document.createElement("button"); e.type = "button"; e.className = "sk-kn " + c; e.textContent = x; e.onclick = () => { d.remove(); r(v); }; n.append(e); return e; }; p.textContent = t; b.append(p, n); d.append(b); const av = k("Avbryt", "", false); k(/^Ta bort/.test(t) ? "Ta bort" : "OK", /^Ta bort/.test(t) ? "fara" : "p", true); d.onkeydown = e => { if (e.key === "Escape") av.click(); }; document.body.append(d); av.focus(); }); }
 </script>
 <script src="ui-icons.js?v=20261223174500"></script>
-<script src="lagesplan-skrum.js?v=20261226100000"></script>
-<script src="lagesplan-skratt.js?v=20261226100000"></script>
-<script src="skanna-splat.js?v=20261226100000"></script>
-<script src="lagesplan-splat.js?v=20261226100000"></script>
-<script src="lagesplan-skanna.js?v=20261226100000"></script>
+<script src="lagesplan-skrum.js?v=20261226120000"></script>
+<script src="lagesplan-skratt.js?v=20261226120000"></script>
+<script src="skanna-splat.js?v=20261226120000"></script>
+<script src="lagesplan-splat.js?v=20261226120000"></script>
+<script src="lagesplan-skanna.js?v=20261226120000"></script>
 </body>
 </html>
