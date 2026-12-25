@@ -110,3 +110,4 @@ body.sk-hel #skMitt { position: fixed; inset: 0; z-index: 30; background: #e8ebe
 @media (max-width: 480px) { #skSida .sk-byt .sk-kort { width: 44px; min-width: 44px; padding: 0; } #skSida .sk-byt .sk-kort span { display: none; } }
 .skt-f.skt-l { grid-template-columns: auto minmax(0, 190px); justify-content: space-between; }
 @media (min-width: 901px) { #skInfo { top: 92px; } }
+@media (max-width: 900px) { .skt-f.skt-l { grid-template-columns: auto minmax(0, 240px); } }
