@@ -113,3 +113,5 @@ body.sk-hel #skMitt { position: fixed; inset: 0; z-index: 30; background: #e8ebe
 @media (max-width: 900px) { .skt-f.skt-l { grid-template-columns: auto minmax(0, 240px); } }
 
 .spl-titt { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; } .spl-titt canvas { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; border: 1px solid #d8dce0; }
+
+.skr-sak.skt-rad { padding: 0 6px 0 32px; gap: 6px; } .skr-sak.skt-rad.av b, .skr-sak.skt-rad.av span { color: #8a939b; } .skr-sak.skt-allar { padding-left: 66px; } @media (max-width: 900px) { .skr-sak.skt-rad { padding-left: 20px; } .skr-sak.skt-allar { padding-left: 70px; } }
