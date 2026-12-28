@@ -72,7 +72,7 @@ function l3rnWeather(S, scene, E) {
       if (!m || seen.has(m) || !m.isMeshStandardMaterial || m.isShaderMaterial || (m.transparent && m.opacity < 0.9)) return; seen.add(m);
       const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, "customProgramCacheKey"), pk = m.customProgramCacheKey;
       m.onBeforeCompile = function (sh, rr) { if (prev) prev.call(this, sh, rr); sh.uniforms.uWxWet = L3RN_WX.wet; sh.uniforms.uWxSnow = L3RN_WX.snow; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uWxWet, uWxSnow;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + L3RN_WX_GLSL); };
-      m.customProgramCacheKey = function () { return (prev ? prev.toString() : "") + "|wx"; }; m.needsUpdate = true;
+      m.customProgramCacheKey = function () { return (own ? pk.call(m) : "") + (prev ? prev.toString() : "") + "|wx"; }; m.needsUpdate = true;
       S.linUndo.push(() => { m.onBeforeCompile = prev || (() => {}); if (own) m.customProgramCacheKey = pk; else delete m.customProgramCacheKey; m.needsUpdate = true; });
     });
   });
@@ -132,7 +132,7 @@ async function l3rnRender(opt = {}) {
   const t0 = performance.now();
   l3rn.busy = true; l3rn.cancel = false; l3rn.painting = live;
   const S = { mode: l3vm.mode, aspect: cam.aspect, near: cam.near, far: cam.far, target: r.getRenderTarget(), sunDir: l3vm.sunDir ? l3vm.sunDir.clone() : null, lights: [], vis: [], env: new Map(), gizmo: l3.gizmo ? l3.gizmo.visible : null, autoClear: r.autoClear, clear: r.getClearColor(new THREE.Color()), clearA: r.getClearAlpha(), bg: scene.background, fog: scene.fog, envMap: scene.environment, restore: [], linUndo: [] };
-  let cubeRT = null, cubeCam = null, panoQ = null, camPos0 = null, blur = null, bloomQ = null, blurQ = null, sky = null, skyMesh = null, bgTex = null, rtS = null, rtA = null, rtB = null, rtOut = null, addQ = null, toneQ = null;
+  let cubeRT = null, cubeCam = null, panoQ = null, camPos0 = null, blur = null, bloomQ = null, blurQ = null, sky = null, skyMesh = null, bgTex = null, rtS = null, rtA = null, rtB = null, rtOut = null, addQ = null, toneQ = null, FX = null;
   try {
     camPos0 = cam.position.clone();
     // 1) Realistisk (material, himmelskarta, skuggor, skuggplan) – hör till motorn
@@ -154,7 +154,7 @@ async function l3rnRender(opt = {}) {
     if (!opt.edges) scene.traverse(o => { if (o.isLineSegments && o.userData.noVm && o.material && o.material.color && o.material.color.getHex() === 0x1f2937) { S.vis.push([o, o.visible]); o.visible = false; } });   // kroppars konturlinjer (CAD-utseendet)
     cam.aspect = W / H;
     if (cam.isPerspectiveCamera) {   // snävt djupomfång för skärpa i djupbufferten
-      const bd = new THREE.Box3(); ["bldg", "places", "objs", "plan"].forEach(k => { const g = l3.groups[k]; if (g && g.visible) bd.expandByObject(g); });
+      const bd = new THREE.Box3(); ["bldg", "places", "objs", "plan"].forEach(k => { const g = l3.groups[k]; if (g && g.visible) bd.expandByObject(g); }); if (typeof l3rxExpand === "function" && opt.materials !== false) l3rxExpand(bd);
       if (!bd.isEmpty()) {
         let far = 0; const cp = cam.position;
         for (let i = 0; i < 8; i++) far = Math.max(far, new THREE.Vector3(i & 1 ? bd.max.x : bd.min.x, i & 2 ? bd.max.y : bd.min.y, i & 4 ? bd.max.z : bd.min.z).distanceTo(cp));
@@ -173,6 +173,7 @@ async function l3rnRender(opt = {}) {
     scene.traverse(o => { if (o.isLight) S.lights.push([o, o.intensity, o.position.clone(), o.castShadow, o.color ? o.color.clone() : null]); });
     const d0 = sun.position.clone().sub(sun.target.position).normalize();
     const bb = new THREE.Box3(); ["bldg", "places", "objs"].forEach(k => { const g = l3.groups[k]; if (g && g.visible) bb.expandByObject(g); });
+    if (typeof l3rxExpand === "function" && opt.materials !== false) l3rxExpand(bb);
     if (bb.isEmpty()) bb.set(new THREE.Vector3(-30, -30, 0), new THREE.Vector3(30, 30, 10));
     let sph = bb.getBoundingSphere(new THREE.Sphere());
     { // skuggkartan läggs över det kameran ser av modellen (inte hela modellen) → skarpare skuggor vid närbilder
@@ -187,15 +188,16 @@ async function l3rnRender(opt = {}) {
     const hemi = scene.children.find(c => c.isHemisphereLight), fill = scene.children.find(c => c.isDirectionalLight && c !== sun);
     if (hemi) hemi.intensity = 0.0; if (fill) fill.intensity = 0.0;
     const lowSun = el != null ? l3rnClamp(el / 14, 0.25, 1, 1) : 1;
-    sun.intensity = 1.5 * (1 - 0.75 * E.clouds) * lowSun; if (E.warm > 0) sun.color.setRGB(1, 1 - 0.22 * E.warm, 1 - 0.5 * E.warm);
-        sky = new THREE.DirectionalLight(0xffffff, 0.55 * ao * (1 + 0.8 * E.clouds)); sky.castShadow = ao > 0; sky.shadow.mapSize.set(mapN, mapN); fit(sky);
+    sun.intensity = 1.5 * (1 - 0.75 * E.clouds) * lowSun; if (E.warm > 0) sun.color.setRGB(1, 1 - 0.22 * E.warm, 1 - 0.5 * E.warm); if (E.night > 0) { sun.intensity *= 1 - 0.95 * E.night; sun.color.lerp(new THREE.Color(0.55, 0.7, 1), E.night); }   // natt: månsken
+        sky = new THREE.DirectionalLight(0xffffff, 0.55 * ao * (1 + 0.8 * E.clouds) * (1 - 0.95 * (E.night || 0))); sky.castShadow = ao > 0; sky.shadow.mapSize.set(mapN, mapN); fit(sky);
     sky.target.position.copy(sph.center); scene.add(sky, sky.target);
     scene.traverse(o => { if (o.isMesh && o.material) [].concat(o.material).forEach(m => { if (m.envMapIntensity != null && !S.env.has(m) && !(m.userData && m.userData.l3rm)) { S.env.set(m, m.envMapIntensity); m.envMapIntensity = physSky ? 0.3 : 0.1 + 0.2 * (1 - Math.min(1, ao)); } }); });
     l3rnLinearize(S, scene);   // linjär färgpipeline (sätts tillbaka i slutet)
-    L3RM_T.value = Number(opt.time) || 0; l3rnWeather(S, scene, E);
+    L3RM_T.value = Number(opt.time) || 0; if (typeof l3rxBegin === "function") FX = l3rxBegin(S, { r, scene, sun, E, skyMesh, sunV, opt, live, pano, TW, TH, R, w: 1 / N, time });   // effekter: djup, växter, vatten, partiklar, lampor, ljusstrålar (lagesplan-3drfx.js)
+    l3rnWeather(S, scene, E);
     // 4) buffertar: delbild (HDR, halvflyttal), två summabuffertar (ping-pong, flyttal) och slutbilden (8 bit)
     const bloomOn = bloomAmt > 0 && tiles.length === 1;   // glöden räknas inte per ruta (skarvar) – av vid rutindelad rendering
-    const mkS = () => new THREE.WebGLRenderTarget(TW, TH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true }), mkA = () => new THREE.WebGLRenderTarget(TW, TH, { type: THREE.FloatType, format: THREE.RGBAFormat, depthBuffer: false });
+    const mkS = () => new THREE.WebGLRenderTarget(TW, TH, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, depthTexture: new THREE.DepthTexture(TW, TH, THREE.UnsignedIntType) }), mkA = () => new THREE.WebGLRenderTarget(TW, TH, { type: THREE.FloatType, format: THREE.RGBAFormat, depthBuffer: false });
     if (live) { if (!l3rn.liveBuf || l3rn.liveBuf.W !== TW || l3rn.liveBuf.H !== TH) { l3rnLiveFree(); l3rn.liveBuf = { W: TW, H: TH, s: mkS(), a: mkA(), b: mkA(), blur: null }; opt.reset = true; } rtS = l3rn.liveBuf.s; rtA = l3rn.liveBuf.a; rtB = l3rn.liveBuf.b; }
     else { rtS = mkS(); rtA = mkA(); rtB = rtA.clone(); rtOut = new THREE.WebGLRenderTarget(TW, TH, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false }); }
     if (bloomOn) {
@@ -257,12 +259,14 @@ async function l3rnRender(opt = {}) {
       sky.position.set(sph.center.x + Math.cos(ph) * s2 * dist, sph.center.y + Math.sin(ph) * s2 * dist, sph.center.z + z * dist);
       sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sky.updateMatrixWorld(); sky.target.updateMatrixWorld();
       if (skyMesh) skyMesh.position.copy(cam.position); skyMesh && skyMesh.updateMatrixWorld();
+      if (FX) { cam.updateMatrixWorld(); r.setClearColor(bg0, 1); FX.frame(i, cam); }
       if (pano) {
         r.setClearColor(bg0, 1); cubeCam.update(r, scene);
         panoQ.mat.uniforms.tOrg.value.set(tx, H - ty - TH); panoQ.mat.uniforms.jit.value.set(l3rnHalton(i + 1, 2) - 0.5, l3rnHalton(i + 1, 3) - 0.5);
         r.setRenderTarget(rtS); r.render(panoQ.scene, panoQ.cam);
       } else { r.setRenderTarget(rtS); r.setClearColor(bg0, 1); r.render(scene, cam); }
-      addQ.mat.uniforms.tAcc.value = rtA.texture; r.setRenderTarget(rtB); r.render(addQ.scene, addQ.cam); [rtA, rtB] = [rtB, rtA];
+      if (FX) FX.after();
+      addQ.mat.uniforms.tAcc.value = rtA.texture; { const aq = FX && !pano ? FX.quad(addQ, rtS, cam, i) : addQ; r.setRenderTarget(rtB); r.render(aq.scene, aq.cam); } [rtA, rtB] = [rtB, rtA];
       done++; doneAll++;
       if (live || i % 3 === 2 || i === N - 1) {
         if (typeof opt.onProgress === "function" && (done === N || done % Math.max(2, Math.round(N / 12)) === 0)) opt.onProgress(doneAll, N * tiles.length, finish(N / done, tx, ty));
@@ -279,6 +283,7 @@ async function l3rnRender(opt = {}) {
   } finally {
     // 6) återställ allt
     S.linUndo.splice(0).reverse().forEach(f => { try { f(); } catch (e) { /* bara visning */ } });
+    if (FX) FX.end();
     if (typeof l3rmEnd === "function") l3rmEnd(S);
     if (skyMesh) { scene.remove(skyMesh); skyMesh.geometry.dispose(); skyMesh.material.dispose(); }
     scene.environment = S.envMap;
@@ -342,7 +347,7 @@ function l3rvToggle(on = !l3rv.on) {
   on = !!on; if (on === l3rv.on) return;
   if (on && typeof lowMemDevice !== "undefined" && lowMemDevice) { l3Status("Renderingsläget är för tungt för telefon och surfplatta – använd Spara stillbild i Rendera-rutan.", true); return; }
   if (on) { l3rv.prevMode = l3vm.mode; if (l3vm.mode !== "real") l3vmSet("real", true); l3rv.on = true; l3rv.dirty = true; l3rv.sig = ""; l3rvKick(); }
-  else { l3rv.on = false; clearTimeout(l3rv.timer); cancelAnimationFrame(l3rv.raf); l3rv.raf = 0; l3rnLiveFree(); l3rvPrecip({}, 0); if (typeof l3rnRelease === "function") l3rnRelease(); if (l3rv.prevMode && l3rv.prevMode !== "real") l3vmSet(l3rv.prevMode, true); l3Render(); }
+  else { l3rv.on = false; clearTimeout(l3rv.timer); cancelAnimationFrame(l3rv.raf); l3rv.raf = 0; l3rnLiveFree(); if (typeof l3rxFree === "function") { l3rxFree(); l3rxPickEnd(); } l3rvPrecip({}, 0); if (typeof l3rnRelease === "function") l3rnRelease(); if (l3rv.prevMode && l3rv.prevMode !== "real") l3vmSet(l3rv.prevMode, true); l3Render(); }
   l3rvUi();
 }
 (function l3rvInstall() {   // renderingen ritar själv; vyns egen ritning hoppar över medan den pågår (väntar tills vyn är inläst – 3d.js ligger senare i sidan)
@@ -444,6 +449,8 @@ function l3rnTab(tab, keep) {
     const fromSel = road => { const id = l3rnSel()[0], p = id && placements.find(q => q.id === id); if (!p) { l3rnQ(el, "#rnMsg").textContent = "Markera en ritad yta" + (road ? "/linje" : "") + " i 3D först."; return; }
       try { const pts = l3rmFootprint(p, road); l3rnUi.roadW = +l3rnQ(body, "#gW").value || 6; l3rmAddArea({ kind: road ? "road" : "area", pts, width: l3rnUi.roadW, mat: road ? "asfalt" : l3rnUi.areaMat, name: p.name, src: p.id }); } catch (e) { l3rnQ(el, "#rnMsg").textContent = e.message; } };
     l3rnQ(body, "#gArea").onclick = () => fromSel(false); l3rnQ(body, "#gRoad").onclick = () => fromSel(true);
+  } else if (tab === "effekter") {
+    if (typeof l3rxTab === "function") l3rxTab(body, el); else body.innerHTML = '<div class="rn-note">Effekterna är inte inlästa.</div>';
   } else if (tab === "film") {
     if (typeof l3rfTab === "function") l3rfTab(body, el); else body.innerHTML = '<div class="rn-note">Filmen är inte inläst.</div>';
   } else {
@@ -463,7 +470,7 @@ function l3rnTab(tab, keep) {
 function l3rnOpen() {
   const host = document.getElementById("view3d"); if (!host) return; let el = document.getElementById("v3Render"); if (el) { el.remove(); return; }
   el = document.createElement("div"); el.id = "v3Render"; el.className = "v3-rn v3-vp";
-  el.innerHTML = `<div class="rn-h"><b>🎬 Rendera</b><span class="rn-tabs"><button type="button" data-t="bild" class="on">Bild</button><button type="button" data-t="material">Material</button><button type="button" data-t="mark">Mark</button><button type="button" data-t="miljo">Miljö</button><button type="button" data-t="film">Film</button></span><button type="button" class="rn-x" title="Stäng">✕</button></div>
+  el.innerHTML = `<div class="rn-h"><b>🎬 Rendera</b><span class="rn-tabs"><button type="button" data-t="bild" class="on">Bild</button><button type="button" data-t="material">Material</button><button type="button" data-t="mark">Mark</button><button type="button" data-t="miljo">Miljö</button><button type="button" data-t="effekter">Effekter</button><button type="button" data-t="film">Film</button></span><button type="button" class="rn-x" title="Stäng">✕</button></div>
     <div class="rn-body"></div>
     <div class="rn-a"><button type="button" id="rnGo" class="rn-go">Rendera</button><button type="button" id="rnSave" disabled>Spara PNG</button><span id="rnMsg">Vyn och kameran används som de är nu.</span></div>
     <div class="rn-p"><i id="rnBar"></i></div><div class="rn-v"><canvas id="rnCv" width="16" height="9"></canvas></div>`;

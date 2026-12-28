@@ -1806,6 +1806,7 @@ function l3Key(e) {
   if (typeof l3rbKey === "function" && l3rbKey(e)) return; // armering: rita stav (Enter, Esc, Backspace)
   if (typeof l3wKey === "function" && l3wKey(e)) return; // gå-läget (WASD) har tangenterna
   if (typeof l3HandleKey === "function" && l3HandleKey(e)) return; // drag i ett handtag pågår
+  if (typeof l3rxKey === "function" && l3rxKey(e)) return; // renderingens effekter: Esc avslutar utplaceringen
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (typeof l3KeyCustom === "function" && l3KeyCustom(e)) return; // egna kortkommandon gäller först
   if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); l3Undo(); return; }

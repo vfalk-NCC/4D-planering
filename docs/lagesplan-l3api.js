@@ -406,3 +406,15 @@ function l3apiChip() {
   const tick = () => { if (document.getElementById("view3d") && typeof l3 !== "undefined" && l3 && l3.renderer) { l3apiChip(); if (q && !l3api.conn.on) l3apiConnect(q); else { let pref = false; try { pref = localStorage.getItem("lagesplan-l3api") === "1"; } catch (e) { /* utan lagring */ } if (pref && !l3api.conn.on) l3apiConnect(); } } else setTimeout(tick, 1500); };
   setTimeout(tick, 1500);
 })();
+/* ---- Renderingens effekter (lagesplan-3drfx.js): djup i berg, ljusstrålar, vatten, växter, partiklar och lampor ---- */
+l3api.methods.get_render_effects = () => { const f = l3rxCfg(); return { settings: { rock_depth: f.disp, light_shafts: f.vol, reflections: f.refl !== false, puddles: f.puddles !== false, lamps: f.lamps }, items: f.items.map(i => ({ id: i.id, kind: i.k, point: i.p || undefined, object_id: i.obj, size: i.s, direction: L3RX_LAMP[i.k] && L3RX_LAMP[i.k].dir ? ((i.r || 0) + 180) % 360 : undefined })), kinds: Object.entries(L3RX_KINDS).map(([id, k]) => ({ id, name: k.name, group: k.g })) }; };
+l3api.methods.set_render_effects = a => {
+  if (a.lamps !== undefined && !["auto", "on", "off"].includes(a.lamps)) throw new Error("lamps ska vara auto, on eller off");
+  l3rxSet({ disp: a.rock_depth === undefined ? undefined : l3rxNum(a.rock_depth, 0, 3, 1), vol: a.light_shafts === undefined ? undefined : l3rxNum(a.light_shafts, 0, 1, 0), refl: a.reflections, puddles: a.puddles, lamps: a.lamps }); return l3api.methods.get_render_effects().settings;
+};
+l3api.methods.add_render_effect = a => {
+  if (a.object_id) l3apiById(a.object_id); const it = l3rxAdd(a.kind, a.object_id ? null : a.point, { obj: a.object_id, s: a.size });
+  if (a.direction != null) { it.r = ((l3apiNum(a.direction, 180) + 180) % 360 + 360) % 360; l3rmSave(); } return { id: it.id, kind: it.k };
+};
+l3api.methods.remove_render_effect = a => { const n = l3rxRemove(a.all ? "*" : String(a.id || "")); if (!n && !a.all) throw new Error("Hittar ingen effekt med det id:t"); return { removed: n }; };
+l3api.methods.set_ground_area_effects = a => { const r = l3rxAreaSet(a.id, { veg: a.vegetation, dens: a.density, flow: a.flow_speed, fdir: a.flow_direction }); return { id: r.id, vegetation: r.veg || "", density: r.dens, flow_speed: r.flow, flow_direction: r.fdir }; };
