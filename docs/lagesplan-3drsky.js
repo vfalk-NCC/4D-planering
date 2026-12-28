@@ -7,7 +7,7 @@
 const l3sk = { envKey: "", env: null, pm: null, mat: null };
 
 const L3SK_COMMON = `
-  uniform vec3 uSun; uniform float uTurb, uCloud, uTime, uDisc, uHaze, uWet; uniform vec3 uGround;
+  uniform vec3 uSun; uniform float uTurb, uCloud, uTime, uDisc, uHaze, uWet; uniform vec3 uGround; uniform float uNight;
   varying vec3 vDir;
   const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6); const float HR = 8000.0, HM = 1200.0;
   float airmass(float mu) { mu = max(mu, 0.0); return 1.0 / (mu + 0.15 * pow(93.885 - degrees(acos(clamp(mu, 0.0, 1.0))), -1.253)); }
@@ -50,13 +50,19 @@ const L3SK_COMMON = `
     vec3 hor = skyAbove(normalize(vec3(d.xy, 0.0) + vec3(0.0, 0.0, 0.004)), false);          // under horisonten: mark i dis
     vec3 tSun = exp(-(BR * HR + vec3(21e-6 * HM)) * airmass(sunMu + 0.004));
     return mix(hor, uGround * (0.3 + 0.55 * sunMu) * (0.4 + 0.6 * tSun), smoothstep(0.0, -0.2, d.z));
+  }
+  /* natt: samma himmel fast mörk och blå, med stjärnor mellan molnen (uNight 0–1) */
+  vec3 night(vec3 c, vec3 d, bool stars) {
+    if (uNight <= 0.0) return c; float l = dot(c, vec3(0.3, 0.55, 0.15)); vec3 n = mix(c, l * vec3(0.55, 0.75, 1.25), uNight * 0.85) * (1.0 - 0.965 * uNight);
+    if (stars && d.z > 0.02) { vec2 g = vec2(atan(d.y, d.x) * 90.0, asin(clamp(d.z, 0.0, 1.0)) * 120.0), i = floor(g), f = fract(g) - 0.5; float s = hash(i + 3.7); n += step(0.985, s) * smoothstep(0.16, 0.0, length(f)) * smoothstep(0.75, 0.95, uNight) * (1.0 - uCloud) * smoothstep(0.02, 0.3, d.z) * 0.8; }
+    return n;
   }`;
-const L3SK_VERT = "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-const L3SK_FRAG = L3SK_COMMON + "void main() { vec3 c = skyRad(normalize(vDir), true); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.9, 0.95, 1.0), uHaze * 0.5); gl_FragColor = vec4(c, 1.0); }";
-const L3SK_FRAG_ENV = L3SK_COMMON + "void main() { vec3 c = skyRad(normalize(vDir), false); gl_FragColor = vec4(c, 1.0); }";
+const L3SK_VERT = "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = 0.0; }"   // z = 0: himlen klipps aldrig bort, inte heller i vattnets spegelbild;
+const L3SK_FRAG = L3SK_COMMON + "void main() { vec3 c = skyRad(normalize(vDir), true); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.9, 0.95, 1.0), uHaze * 0.5); c = night(c, normalize(vDir), true); gl_FragColor = vec4(c, 1.0); }";
+const L3SK_FRAG_ENV = L3SK_COMMON + "void main() { vec3 c = skyRad(normalize(vDir), false); c = night(c, normalize(vDir), false); gl_FragColor = vec4(c, 1.0); }";
 
 function l3skUniforms(E, sunDir, time) {
-  return { uSun: { value: sunDir.clone().normalize() }, uTurb: { value: 0.35 + (E.haze || 0) * 0.8 + (E.clouds || 0) * 0.3 }, uCloud: { value: E.clouds || 0 }, uTime: { value: time || 0 }, uDisc: { value: E.clouds > 0.6 ? 0 : 1 - (E.clouds || 0) * 1.4 }, uHaze: { value: E.haze || 0 }, uWet: { value: E.wet || 0 }, uGround: { value: new THREE.Vector3(0.30, 0.34, 0.24) } };
+  return { uSun: { value: sunDir.clone().normalize() }, uTurb: { value: 0.35 + (E.haze || 0) * 0.8 + (E.clouds || 0) * 0.3 }, uCloud: { value: E.clouds || 0 }, uTime: { value: time || 0 }, uDisc: { value: E.clouds > 0.6 ? 0 : 1 - (E.clouds || 0) * 1.4 }, uHaze: { value: E.haze || 0 }, uNight: { value: E.night || 0 }, uWet: { value: E.wet || 0 }, uGround: { value: new THREE.Vector3(0.30, 0.34, 0.24) } };
 }
 /* Himmelsmesh att lägga i scenen som bakgrund (följer kameran, ritas först). */
 function l3skMesh(E, sunDir, time, radius) {
@@ -66,7 +72,7 @@ function l3skMesh(E, sunDir, time, radius) {
 }
 /* Miljökarta (PMREM) av samma himmel utan soldisk; cachas på solläge och väder. */
 function l3skEnv(r, E, sunDir, time) {
-  const key = [sunDir.x.toFixed(2), sunDir.y.toFixed(2), sunDir.z.toFixed(2), (E.clouds || 0).toFixed(2), (E.haze || 0).toFixed(2), Math.round((time || 0) / 8)].join("|");
+  const key = [sunDir.x.toFixed(2), sunDir.y.toFixed(2), sunDir.z.toFixed(2), (E.clouds || 0).toFixed(2), (E.haze || 0).toFixed(2), (E.night || 0).toFixed(2), Math.round((time || 0) / 8)].join("|");
   if (l3sk.env && l3sk.envKey === key) return l3sk.env;
   if (!l3sk.pm) l3sk.pm = new THREE.PMREMGenerator(r);
   const sc = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(50, 40, 24), new THREE.ShaderMaterial({ uniforms: l3skUniforms(E, sunDir, time), vertexShader: L3SK_VERT, fragmentShader: L3SK_FRAG_ENV, side: THREE.BackSide, depthWrite: false, fog: false }));

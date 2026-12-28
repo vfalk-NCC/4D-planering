@@ -49,7 +49,19 @@ const rmWood = (c, s, planks = 6, grainF = 36) => (u, v) => {
 const rmMetal = (c, s, streak = 0.05) => (u, v) => { const n = l3texNoise(u, v, 2, 128, s), k = 1 + streak * (n - 0.5) * 2; return [...rmC(c, k), 0.5 + 0.2 * n]; };
 const rmGlass = c => () => [c[0], c[1], c[2], 0.5];
 
-/* [id, namn, grupp, storlek m, råhet, metall, opacitet, relief, generator] */
+/* Berg: brottytor som lutar åt olika håll i två storlekar, med sprickor bara längs en del av kanterna. Höjden används både till reliefen och till djupet (lagesplan-3drfx.js). */
+function rmFacet(u, v, n, s) {   // sömlös voronoi där varje cell är en lutande brottyta: [höjd 0–1, kantavstånd, id]
+  const x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y); let d1 = 9, d2 = 9, bx = 0, by = 0, ha = 0, hb = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const cx = x0 + dx, cy = y0 + dy, hx = ((cx % n) + n) % n, hy = ((cy % n) + n) % n, px = x - cx - l3texHash(hx, hy, s), py = y - cy - l3texHash(hy, hx, s + 7), d = Math.max(Math.abs(px + py * 0.35), Math.abs(py - px * 0.25)) * 0.7 + Math.hypot(px, py) * 0.3; if (d < d1) { d2 = d1; d1 = d; bx = px; by = py; ha = hx; hb = hy; } else if (d < d2) d2 = d; }
+  const id = l3texHash(ha, hb, s + 3), gx = l3texHash(ha, hb, s + 11) - 0.5, gy = l3texHash(ha, hb, s + 13) - 0.5; return [Math.max(0, Math.min(1, 0.5 + (id - 0.5) * 0.55 + (gx * bx + gy * by) * 1.1)), d2 - d1, id];
+}
+const rmRock = (u, v, s, base, n) => {
+  const m = q => ((q % 1) + 1) % 1, wu = m(u + (rmF(u, v, s, 3, 5) - 0.5) * 0.16), wv = m(v + (rmF(u, v, s + 1, 3, 5) - 0.5) * 0.16), [ha, ea, ia] = rmFacet(wu, wv, n, s + 2), [hb, eb, ib] = rmFacet(wu, wv, n * 3, s + 3), [hc] = rmFacet(wu, wv, n * 8, s + 6), f = rmF(u, v, s + 4, 4, 6);
+  const ca = (1 - rmSS(0, 0.07, ea)) * rmSS(0.42, 0.58, rmF(u, v, s + 8, 3, 3)), cb = (1 - rmSS(0, 0.06, eb)) * rmSS(0.5, 0.62, rmF(u, v, s + 9, 5, 3)) * 0.6, cr = Math.max(ca, cb), h = 0.50 * ha + 0.25 * hb + 0.08 * hc + 0.17 * f - 0.38 * cr;
+  const rust = rmSS(0.55, 0.75, rmF(u, v, s + 10, 2, 5)) * 0.55, c = rmLerpC(base, [base[0] * 1.02, base[1] * 0.84, base[2] * 0.66], rust); return [...rmC(c, (0.62 + 0.22 * ia + 0.16 * ib + 0.12 * hc + 0.5 * (f - 0.5)) * (1 - 0.68 * cr)), Math.max(0, Math.min(1, h + 0.1))];
+};
+const rmWire = (x, n, w) => { const d = Math.abs(((x * n) % 1) - 0.5) * 2; return 1 - rmSS(w * 0.8, w * 1.2, d); };   // trådar i ett nät: n per ruta, w = trådens andel
+/* [id, namn, grupp, storlek m, råhet, metall, opacitet, relief, generator, { cut: urklippt mönster 0–1, emit: egen lyskraft }] */
 const L3RM_DEFS = [
   ["asfalt", "Asfalt", 0, 3, 0.92, 0, 1, 0.5, (u, v) => { const g = rmGrain(u, v, 1, 160), st = l3texHash(Math.floor(u * 128), Math.floor(v * 128), 3) > 0.93 ? 1.9 : 1, k = 46 + 20 * g * st + 12 * rmF(u, v, 4); return [k, k, k + 2, 0.3 + 0.7 * g]; }],
   ["asfalt_ny", "Asfalt, nylagd", 0, 3, 0.85, 0, 1, 0.35, (u, v) => { const g = rmGrain(u, v, 2, 192), k = 30 + 12 * g + 6 * rmF(u, v, 6); return [k, k, k + 1, 0.4 + 0.6 * g]; }],
@@ -63,6 +75,9 @@ const L3RM_DEFS = [
   ["gras_torr", "Gräs, torrt", 0, 2.5, 0.95, 0, 1, 1.0, (u, v) => { const bl = l3texNoise(u, v, 6, 128, 24) * 0.6 + l3texNoise(u, v, 12, 256, 25) * 0.4, p = rmF(u, v, 26, 3, 4); return [...rmLerpC([118, 108, 54], [186, 172, 98], 0.3 + 0.55 * bl + 0.3 * (p - 0.5)), 0.2 + 0.8 * bl]; }],
   ["sno", "Snö", 0, 2, 0.6, 0, 1, 0.5, (u, v) => { const f = rmF(u, v, 27, 3, 5), sp = l3texHash(Math.floor(u * 256), Math.floor(v * 256), 28) > 0.985 ? 1.07 : 1; return [...rmC(rmLerpC([218, 228, 242], [248, 250, 253], f), sp), f]; }],
   ["singel", "Singel", 0, 1.4, 0.9, 0, 1, 1.6, rmStone([196, 186, 168], 0, 12, 29, [60, 56, 52], 0.25)],
+  ["berg", "Berg, sprängt", 0, 6, 0.92, 0, 1, 1.6, (u, v) => rmRock(u, v, 110, [122, 118, 114], 5)],
+  ["klippa", "Klippa, sprucken", 0, 9, 0.92, 0, 1, 1.8, (u, v) => rmRock(u, v, 114, [148, 130, 108], 4)],
+  ["mossa", "Mossa", 0, 1.5, 1, 0, 1, 1.4, (u, v) => { const [d1] = rmCell(u, v, 16, 118), f = rmF(u, v, 119, 4, 5), b = l3texNoise(u, v, 128, 128, 120), k = 1 - d1 * 0.8; return [...rmLerpC([38, 52, 18], [122, 142, 52], 0.55 * k + 0.35 * b + 0.3 * (f - 0.5)), 0.65 * k + 0.35 * b]; }],
   ["marksten", "Marksten", 0, 1.6, 0.85, 0, 1, 0.8, (u, v) => { const [k, id] = rmBricks(u, v, 6, 12, 0.05, 30), g = rmGrain(u, v, 31, 96); return [...rmLerpC([70, 68, 64], rmC([156, 154, 150], 0.82 + 0.25 * id + 0.1 * g), k), k * (0.8 + 0.2 * g)]; }],
   ["kullersten", "Kullersten", 0, 1.2, 0.85, 0, 1, 1.4, rmStone([128, 124, 118], 0, 12, 32, [46, 44, 42], 0.2)],
   ["plattor", "Betongplattor", 0, 1.8, 0.85, 0, 1, 0.6, (u, v) => { const [k, id] = rmBricks(u, v, 3, 3, 0.03, 33, 0), g = rmGrain(u, v, 34, 128); return [...rmLerpC([60, 60, 58], rmC([168, 168, 164], 0.88 + 0.16 * id + 0.12 * g), k), k * (0.85 + 0.15 * g)]; }],
@@ -82,6 +97,7 @@ const L3RM_DEFS = [
   ["furu", "Trä, furu", 3, 1.2, 0.7, 0, 1, 0.5, rmWood([206, 164, 104], 60)],
   ["ek", "Trä, ek", 3, 1.2, 0.65, 0, 1, 0.5, rmWood([152, 108, 62], 61)],
   ["trapanel", "Träpanel, grå", 3, 1.2, 0.85, 0, 1, 0.9, rmWood([124, 104, 84], 62, 8)],
+  ["bark", "Bark", 3, 1, 0.95, 0, 1, 1.8, (u, v) => { const w = (rmF(u, v, 121, 3, 3) - 0.5) * 0.09, [d1, d2, id] = rmCell(((u + w) % 1 + 1) % 1, v, 7, 122), c = rmSS(0, 0.22, d2 - d1), f = rmF(u, v, 123, 6, 4), m = rmSS(0.62, 0.78, rmF(u, v, 124, 2, 4)); return [...rmLerpC(rmLerpC([34, 26, 20], rmC([128, 98, 74], 0.75 + 0.35 * id + 0.3 * (f - 0.5)), c), [78, 92, 40], m * 0.6), c * (0.7 + 0.3 * f)]; }],
   ["osb", "Spånskiva (OSB)", 3, 1.2, 0.85, 0, 1, 0.6, (u, v) => { const [d1, , id] = rmCell(u, v, 22, 63), f = rmF(u, v, 64, 4, 3); return [...rmC([204, 168, 104], 0.74 + 0.4 * id + 0.12 * f), 0.4 + 0.6 * (1 - d1 * 0.5)]; }],
   ["plywood", "Plywood", 3, 1.2, 0.75, 0, 1, 0.3, (u, v) => { const l = 0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 22 + rmF(u, v, 65, 3, 3) * 6), f = rmF(u, v, 66, 2, 4); return [...rmC([214, 184, 128], 0.88 + 0.14 * l + 0.08 * f), 0.5 + 0.2 * l]; }],
 
@@ -92,6 +108,10 @@ const L3RM_DEFS = [
   ["rost", "Rost", 4, 1.5, 0.8, 0.5, 1, 1.2, (u, v) => { const f = rmF(u, v, 74, 3, 5), g = rmGrain(u, v, 75, 96); return [...rmLerpC([84, 64, 54], [168, 86, 40], rmSS(0.3, 0.7, f)), 0.4 + 0.6 * g]; }],
   ["aluminium", "Aluminium", 4, 1, 0.33, 1, 1, 0.1, rmMetal([204, 206, 210], 76, 0.04)],
   ["svartplat", "Svart plåt", 4, 1, 0.4, 0.7, 1, 0.2, rmMetal([46, 48, 52], 77, 0.16)],
+
+  ["stangsel", "Stängselnät", 4, 0.2, 0.45, 0.8, 1, 0, rmPlain([176, 180, 184]), { cut: (u, v) => Math.max(rmWire(u, 4, 0.10), rmWire(v, 1, 0.03)) }],
+  ["vav", "Ställningsväv", 4, 0.06, 0.9, 0, 1, 0, rmPlain([214, 222, 226]), { cut: (u, v) => Math.max(rmWire(u, 3, 0.42), rmWire(v, 3, 0.42)) }],
+  ["gallerdurk", "Gallerdurk", 4, 0.1, 0.45, 0.85, 1, 0, rmPlain([158, 162, 166]), { cut: (u, v) => Math.max(rmWire(u, 3, 0.16), rmWire(v, 1, 0.06)) }],
 
   ["glas", "Glas", 5, 1, 0.03, 0, 0.28, 0, rmGlass([176, 212, 216])],
   ["glas_gront", "Glas, grönt", 5, 1, 0.04, 0, 0.36, 0, rmGlass([118, 172, 150])],
@@ -105,9 +125,10 @@ const L3RM_DEFS = [
   ["farg_rod", "Färg, falurött", 6, 1, 0.6, 0, 1, 0, rmPlain([150, 42, 36])],
   ["takpapp", "Takpapp", 6, 1.5, 0.95, 0, 1, 0.5, (u, v) => { const g = rmGrain(u, v, 95, 160), f = rmF(u, v, 96, 3, 3), seam = Math.abs(((u * 3) % 1) - 0.5) > 0.47 ? 0.6 : 1; return [...rmC([54, 56, 60], (0.85 + 0.3 * g + 0.1 * f) * seam), 0.4 + 0.6 * g]; }],
   ["takpannor", "Takpannor, tegel", 6, 1.2, 0.8, 0, 1, 1.4, (u, v) => { const rows = 10, r = Math.floor(v * rows), fy = v * rows - r, cols = 8, rx = u * cols + (r % 2 ? 0.5 : 0), cx = Math.floor(rx), fx = rx - cx, tone = 0.8 + 0.3 * l3texHash(cx, r, 97), edge = rmSS(0, 0.18, 1 - fy) * rmSS(0, 0.1, Math.min(fx, 1 - fx)), h = fy * 0.8 + 0.2 * (1 - Math.abs(fx - 0.5) * 2); return [...rmC([142, 58, 42], tone * (0.6 + 0.4 * edge) * (0.9 + 0.1 * rmF(u, v, 98, 3, 3))), h]; }],
-  ["gummi", "Gummi", 6, 1, 0.9, 0, 1, 0.1, rmPlain([36, 36, 38])]
+  ["gummi", "Gummi", 6, 1, 0.9, 0, 1, 0.1, rmPlain([36, 36, 38])],
+  ["lysande", "Lysande (lampa, skärm)", 6, 1, 0.5, 0, 1, 0, rmPlain([255, 244, 222]), { emit: 7 }]
 ];
-const L3RM_LIB = L3RM_DEFS.map(d => ({ id: d[0], name: d[1], group: L3RM_GROUPS[d[2]], size: d[3], rough: d[4], metal: d[5], op: d[6], bump: d[7], f: d[8] }));
+const L3RM_LIB = L3RM_DEFS.map(d => ({ id: d[0], name: d[1], group: L3RM_GROUPS[d[2]], size: d[3], rough: d[4], metal: d[5], op: d[6], bump: d[7], f: d[8], ...(d[9] || {}) }));
 function l3rmDef(id) { return L3RM_LIB.find(m => m.id === id) || (typeof l3rmCustomDef === "function" ? l3rmCustomDef(id) : null); }
 
 /* ---- Texturer (albedo + normalkarta) – byggs första gången ett material används ---- */
@@ -132,7 +153,9 @@ function l3rmProcedural(def) {
   }
   cn.getContext("2d").putImageData(new ImageData(N, n), 0, 0);
   const mk = c => { const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = Math.min(8, (l3.renderer && l3.renderer.capabilities.getMaxAnisotropy()) || 4); tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; return tx; };
-  t = { alb: mk(cv), nrm: mk(cn) }; return t;
+  t = { alb: mk(cv), nrm: mk(cn) };
+  if (def.cut) { const cc = document.createElement("canvas"), D = new Uint8ClampedArray(n * n * 4); cc.width = cc.height = n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; D[i] = D[i + 1] = D[i + 2] = 255 * def.cut((x + 0.5) / n, (y + 0.5) / n); D[i + 3] = 255; } cc.getContext("2d").putImageData(new ImageData(D, n), 0, 0); t.cut = mk(cc); }
+  return t;
 }
 /* Miniatyr (data-URL) till materialrutorna. */
 function l3rmThumb(id) {
@@ -146,22 +169,26 @@ function l3rmThumb(id) {
 /* ---- Materialet: MeshStandardMaterial med triplanar yta (färg, relief, råhet) ---- */
 const L3RM_T = { value: 0 };   // filmens tid (s): rinnande vatten
 const L3RM_VERT = "varying vec3 vRmW; varying vec3 vRmN;";
-const L3RM_FRAG_PARS = `varying vec3 vRmW; varying vec3 vRmN; uniform sampler2D tRmA; uniform sampler2D tRmN; uniform float uRmScale; uniform float uRmRot; uniform vec3 uRmTint; uniform float uRmBump; uniform float uRmRv; uniform float uRmT; uniform float uRmFlow; uniform sampler2D tRmR; uniform float uRmUseR;
+const L3RM_FRAG_PARS = `varying vec3 vRmW; varying vec3 vRmN; uniform sampler2D tRmA; uniform sampler2D tRmN; uniform float uRmScale; uniform float uRmRot; uniform vec3 uRmTint; uniform float uRmBump; uniform float uRmRv; uniform float uRmT; uniform float uRmFlow; uniform sampler2D tRmR; uniform float uRmUseR; uniform float uRmCut;
   vec2 rmUV(vec2 p) { float c = cos(uRmRot), s = sin(uRmRot); return vec2(c * p.x - s * p.y, s * p.x + c * p.y) * uRmScale + uRmFlow * vec2(uRmT * 0.03, uRmT * 0.02); }
   vec2 rmUn(vec2 g) { float c = cos(uRmRot), s = sin(uRmRot); return vec2(c * g.x + s * g.y, -s * g.x + c * g.y); }
-  vec3 rmW(vec3 n) { vec3 a = pow(abs(n), vec3(4.0)); return a / (a.x + a.y + a.z + 1e-5); }`;
+  vec3 rmW(vec3 n) { vec3 a = pow(abs(n), vec3(4.0)); return a / (a.x + a.y + a.z + 1e-5); }
+  float rmCut(vec3 w) { return texture2D(tRmR, rmUV(vRmW.zy)).r * w.x + texture2D(tRmR, rmUV(vRmW.xz)).r * w.y + texture2D(tRmR, rmUV(vRmW.xy)).r * w.z; }
+  ${typeof L3RX_DITHER === "string" ? L3RX_DITHER : "uniform float uRxJ; float rxDither() { return 0.5; }"}`;
 function l3rmMaterial(def, o = {}) {
   const sc = Number(o.s) > 0 ? Number(o.s) : 1, rot = (Number(o.r) || 0) * Math.PI / 180, tint = /^#[0-9a-f]{6}$/i.test(o.tint || "") ? o.tint.toLowerCase() : "#ffffff";
-  const key = [def.id, sc, rot, tint].join("|"); let m = l3rm.matCache.get(key); if (m) return m;
+  const gnd = o.ground && typeof l3rxPudU === "function", key = [def.id, sc, rot, tint, gnd ? "mark" + o.ground : ""].join("|"); let m = l3rm.matCache.get(key); if (m) return m;
   const T = l3rmTextures(def), tc = new THREE.Color(tint);
   m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: def.rough, metalness: def.metal, side: THREE.DoubleSide, transparent: def.op < 1, opacity: def.op, depthWrite: def.op >= 1 || def.op > 0.6, envMapIntensity: def.metal > 0.5 ? 1.4 : def.op < 1 ? 1.6 : 0.55 });
-  m.userData.l3rm = true;
-  const U = { tRmA: { value: T.alb }, tRmN: { value: T.nrm }, tRmR: { value: T.rgh || T.alb }, uRmUseR: { value: T.rgh ? Math.max(0.2, def.rough * 2) : 0 }, uRmScale: { value: 1 / (def.size * sc) }, uRmRot: { value: rot }, uRmTint: { value: new THREE.Vector3(tc.r, tc.g, tc.b) }, uRmBump: { value: def.bump ? 0.55 : 0 }, uRmRv: { value: def.metal > 0.5 ? 0.12 : 0.28 }, uRmT: L3RM_T, uRmFlow: { value: def.id === "vatten" ? 1 : 0 } };
+  if (gnd && o.ground === 1) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }   // ytorna ligger några mm över grundmarken: förskjutningen hindrar flimmer på håll
+  m.userData.l3rm = true; m.userData.rmDef = def; m.userData.rmO = { s: sc, r: Number(o.r) || 0 }; if (def.emit) { m.emissive.setRGB(1, 0.86, 0.62); m.emissiveIntensity = def.emit; }
+  const U = m.userData.rmU = { tRmA: { value: T.alb }, tRmN: { value: T.nrm }, tRmR: { value: T.cut || T.rgh || T.alb }, uRmCut: { value: T.cut ? 1 : 0 }, uRxJ: typeof l3rx !== "undefined" ? l3rx.J : { value: 0 }, uRmUseR: { value: T.rgh ? Math.max(0.2, def.rough * 2) : 0 }, uRmScale: { value: 1 / (def.size * sc) }, uRmRot: { value: rot }, uRmTint: { value: new THREE.Vector3(tc.r, tc.g, tc.b) }, uRmBump: { value: def.bump ? 0.55 : 0 }, uRmRv: { value: def.metal > 0.5 ? 0.12 : 0.28 }, uRmT: L3RM_T, uRmFlow: { value: def.id === "vatten" ? 1 : 0 } };
+  if (gnd) Object.assign(U, l3rxPudU());
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U);
+    Object.assign(sh.uniforms, U, { uWxWet: L3RN_WX.wet, uWxSnow: L3RN_WX.snow });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n" + L3RM_VERT).replace("#include <begin_vertex>", "#include <begin_vertex>\n vRmW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRmN = normalize(mat3(modelMatrix) * objectNormal);");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + L3RM_FRAG_PARS)
-      .replace("#include <map_fragment>", "vec3 rmWt = rmW(vRmN); vec3 rmAlb = texture2D(tRmA, rmUV(vRmW.zy)).rgb * rmWt.x + texture2D(tRmA, rmUV(vRmW.xz)).rgb * rmWt.y + texture2D(tRmA, rmUV(vRmW.xy)).rgb * rmWt.z; vec3 rmAlb2 = texture2D(tRmA, rmUV(vRmW.zy + 7.3) * 0.173).rgb * rmWt.x + texture2D(tRmA, rmUV(vRmW.xz + 3.1) * 0.173).rgb * rmWt.y + texture2D(tRmA, rmUV(vRmW.xy + 5.7) * 0.173).rgb * rmWt.z; rmAlb = mix(rmAlb, rmAlb * (0.55 + 0.9 * dot(rmAlb2, vec3(0.3333))), 0.35); float rmLum = dot(rmAlb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb *= pow(rmAlb, vec3(2.2)) * pow(uRmTint, vec3(2.2));")
+      .replace("#include <map_fragment>", "vec3 rmWt = rmW(vRmN); if (uRmCut > 0.5 && rmCut(rmWt) < rxDither()) discard; vec3 rmAlb = texture2D(tRmA, rmUV(vRmW.zy)).rgb * rmWt.x + texture2D(tRmA, rmUV(vRmW.xz)).rgb * rmWt.y + texture2D(tRmA, rmUV(vRmW.xy)).rgb * rmWt.z; vec3 rmAlb2 = texture2D(tRmA, rmUV(vRmW.zy + 7.3) * 0.173).rgb * rmWt.x + texture2D(tRmA, rmUV(vRmW.xz + 3.1) * 0.173).rgb * rmWt.y + texture2D(tRmA, rmUV(vRmW.xy + 5.7) * 0.173).rgb * rmWt.z; rmAlb = mix(rmAlb, rmAlb * (0.55 + 0.9 * dot(rmAlb2, vec3(0.3333))), 0.35); float rmLum = dot(rmAlb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb *= pow(rmAlb, vec3(2.2)) * pow(uRmTint, vec3(2.2));")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (0.5 - rmLum) * uRmRv, 0.03, 1.0); if (uRmUseR > 0.5) { float rmR = texture2D(tRmR, rmUV(vRmW.zy)).r * rmWt.x + texture2D(tRmR, rmUV(vRmW.xz)).r * rmWt.y + texture2D(tRmR, rmUV(vRmW.xy)).r * rmWt.z; roughnessFactor = clamp(rmR * uRmUseR * 0.5, 0.03, 1.0); }")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       if (uRmBump > 0.0) {
@@ -172,8 +199,9 @@ function l3rmMaterial(def, o = {}) {
         nW = normalize(nW + pert * uRmBump);
         normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
       }`);
+    if (gnd) sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + L3RX_PUD_PARS).replace("#include <roughnessmap_fragment>", L3RX_PUD_MASK + "\n#include <roughnessmap_fragment>").replace("#include <output_fragment>", L3RX_PUD_OUT + "\n#include <output_fragment>");   // pölar (lagesplan-3drfx.js)
   };
-  m.customProgramCacheKey = () => "l3rm-3";
+  m.customProgramCacheKey = () => "l3rm-4" + (gnd ? "g" : "");
   l3rm.matCache.set(key, m); return m;
 }
 
@@ -186,7 +214,7 @@ function l3rmData() {
 }
 function l3rmSave() {
   l3rm.matCache.forEach(() => {}); // materialen ligger kvar i minnet (de är små)
-  if (typeof plan !== "undefined" && plan && typeof schedulePlanSave === "function") { const d = plan.render; if (d && !d.rules.length && !d.ground.base && !d.ground.areas.length && !Object.keys(d.env).length && !d.custom.length) delete plan.render; schedulePlanSave(); }
+  if (typeof plan !== "undefined" && plan && typeof schedulePlanSave === "function") { const d = plan.render; if (d && !d.rules.length && !d.ground.base && !d.ground.areas.length && !Object.keys(d.env).length && !d.custom.length && !d.fx) delete plan.render; schedulePlanSave(); }
   if (typeof l3rmUiRefresh === "function") l3rmUiRefresh();
   if (typeof l3rvInvalidate === "function" && typeof l3rv !== "undefined" && l3rv.on) l3rvInvalidate();   // renderingsläget ritar om vyn
 }
@@ -220,11 +248,11 @@ function l3rmRemoveArea(id) { const d = l3rmData(), n = d.ground.areas.length; d
 function l3rmSetAreaMat(id, mat, o = {}) { const a = l3rmData().ground.areas.find(x => x.id === id); if (!a) throw new Error("Hittar ingen markyta med det id:t"); if (mat) { if (!l3rmDef(mat)) throw new Error(`Okänt material "${mat}"`); a.mat = mat; } if (o.s > 0) a.s = o.s; if (o.r != null) a.r = Number(o.r) || 0; if (o.tint !== undefined) a.tint = o.tint; l3rmSave(); return a; }
 
 /* ---- Miljö ---- */
-const L3RM_TIMES = { morgon: { az: 95, el: 14, warm: 0.7, name: "Morgon" }, formiddag: { az: 140, el: 38, warm: 0.2, name: "Förmiddag" }, dag: { az: 195, el: 58, warm: 0, name: "Middag" }, eftermiddag: { az: 250, el: 32, warm: 0.25, name: "Eftermiddag" }, kvall: { az: 285, el: 7, warm: 1, name: "Kväll" } };
+const L3RM_TIMES = { morgon: { az: 95, el: 14, warm: 0.7, name: "Morgon" }, formiddag: { az: 140, el: 38, warm: 0.2, name: "Förmiddag" }, dag: { az: 195, el: 58, warm: 0, name: "Middag" }, eftermiddag: { az: 250, el: 32, warm: 0.25, name: "Eftermiddag" }, kvall: { az: 285, el: 7, warm: 1, name: "Kväll" }, skymning: { az: 300, el: 9, warm: 0.3, night: 0.8, name: "Skymning" }, natt: { az: 210, el: 38, warm: 0, night: 0.97, name: "Natt" } };
 function l3rmEnvResolved(over = {}) {
   const e = { ...(l3rmData().env || {}), ...over }, t = L3RM_TIMES[e.time] || null;
   const az = e.az != null ? Number(e.az) : t ? t.az : null, el = e.el != null ? Number(e.el) : t ? t.el : null;
-  return { az, el, warm: t ? t.warm : (el != null && el < 15 ? 0.6 : 0), clouds: Math.max(Math.max(0, Math.min(1, Number(e.clouds) || 0)), Math.min(1, Number(e.rain) > 0 ? 0.55 + 0.4 * Number(e.rain) : 0), Math.min(1, 0.35 * (Number(e.snow) || 0))), rain: Math.max(0, Math.min(1, Number(e.rain) || 0)), snow: Math.max(0, Math.min(1, Number(e.snow) || 0)), wet: Math.max(Math.max(0, Math.min(1, Number(e.wet) || 0)), Math.max(0, Math.min(1, Number(e.rain) || 0))), haze: Math.max(0, Math.min(1, Number(e.haze) || 0)), exposure: Number(e.exposure) > 0 ? Number(e.exposure) : 1 };
+  return { az, el, night: t && t.night || 0, warm: t ? t.warm : (el != null && el < 15 ? 0.6 : 0), clouds: Math.max(Math.max(0, Math.min(1, Number(e.clouds) || 0)), Math.min(1, Number(e.rain) > 0 ? 0.55 + 0.4 * Number(e.rain) : 0), Math.min(1, 0.35 * (Number(e.snow) || 0))), rain: Math.max(0, Math.min(1, Number(e.rain) || 0)), snow: Math.max(0, Math.min(1, Number(e.snow) || 0)), wet: Math.max(Math.max(0, Math.min(1, Number(e.wet) || 0)), Math.max(0, Math.min(1, Number(e.rain) || 0))), haze: Math.max(0, Math.min(1, Number(e.haze) || 0)), exposure: Number(e.exposure) > 0 ? Number(e.exposure) : 1 };
 }
 function l3rmSetEnv(p) {
   const d = l3rmData(); ["time", "az", "el", "clouds", "haze", "exposure", "rain", "snow", "wet"].forEach(k => { if (p[k] === undefined) return; if (p[k] === null || p[k] === "") delete d.env[k]; else d.env[k] = p[k]; });
@@ -297,11 +325,11 @@ function l3rmBegin(S, opt = {}) {
     S.restore.push(() => { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); });
     const bb = new THREE.Box3(); ["bldg", "places", "objs"].forEach(k => { const g = l3.groups[k]; if (g && g.visible) bb.expandByObject(g); }); if (bb.isEmpty()) bb.set(new THREE.Vector3(-30, -30, 0), new THREE.Vector3(30, 30, 10));
     const sp = bb.getBoundingSphere(new THREE.Sphere()), R = Math.max(120, sp.radius * 10);
-    if (g0.base) { const m = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), l3rmMaterial(l3rmDef(g0.base.mat), g0.base)); m.position.set(sp.center.x, sp.center.y, zg - 0.004); m.userData.l3rmTmp = true; m.userData.noHit = true; m.raycast = () => {}; m.receiveShadow = true; m.renderOrder = -3; grp.add(m); out.base = m; if (l3.planMesh && l3.planMesh.visible) { const pm = l3.planMesh; S.vis.push([pm, pm.visible]); pm.visible = false; } if (l3vm.groundMesh) { S.vis.push([l3vm.groundMesh, l3vm.groundMesh.visible]); l3vm.groundMesh.visible = false; } }
+    if (g0.base) { const m = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), l3rmMaterial(l3rmDef(g0.base.mat), { ...g0.base, ground: 2 })); m.position.set(sp.center.x, sp.center.y, zg - 0.004); m.userData.l3rmTmp = true; m.userData.l3rmBase = true; m.userData.noHit = true; m.raycast = () => {}; m.receiveShadow = true; m.renderOrder = -3; grp.add(m); out.base = m; if (l3.planMesh && l3.planMesh.visible) { const pm = l3.planMesh; S.vis.push([pm, pm.visible]); pm.visible = false; } if (l3vm.groundMesh) { S.vis.push([l3vm.groundMesh, l3vm.groundMesh.visible]); l3vm.groundMesh.visible = false; } }
     g0.areas.forEach((a, i) => {
       const def = l3rmDef(a.mat); if (!def) return; let pts = a.pts;
       if (a.kind === "road") { const ol = l3apiWallOutline(a.pts, a.width || 6, false); pts = ol; }
-      const m = l3rmPolyMesh(pts, (a.z != null ? a.z - l3.O[2] : zg) + 0.006 + i * 0.004, l3rmMaterial(def, a), a.r); if (m) { m.renderOrder = -2 + i * 0.001; grp.add(m); }
+      const m = l3rmPolyMesh(pts, (a.z != null ? a.z - l3.O[2] : zg) + 0.006 + i * 0.004, l3rmMaterial(def, { ...a, ground: 1 }), a.r); if (m) { m.renderOrder = -2 + i * 0.001; m.userData.l3rmArea = a; grp.add(m); }
     });
     g0.areas.forEach(a => { if (a.src) { const sg = l3.placeMeshes.get(a.src); if (sg) { S.vis.push([sg, sg.visible]); sg.visible = false; } } });   // ritobjektet som markytan kommer från göms i bilden
     out.any = true; out.ground = true;

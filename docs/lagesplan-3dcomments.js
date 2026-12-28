@@ -707,6 +707,7 @@ function l3kSignsBuild() {
 }
 /* Tryck på en skylt: öppna kommentaren (anropas först i 3D-vyns tryck). */
 function l3kTap(e) {
+  if (typeof l3rx !== "undefined" && l3rx.pick) return l3rxPickTap(e);   // renderingens växter, partiklar och lampor
   if (l3k.pick) return l3kPickTap(e);
   if (!l3 || !l3.groups.csigns || !l3.groups.csigns.visible || !l3.groups.csigns.children.length) return false;
   const r = l3.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();

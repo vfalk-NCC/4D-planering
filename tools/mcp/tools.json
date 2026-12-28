@@ -1111,7 +1111,7 @@
   },
   {
     "name": "set_render_environment",
-    "description": "Render environment: time of day (morgon/formiddag/dag/eftermiddag/kvall) or sun_azimuth/sun_elevation (degrees; azimuth from north clockwise), clouds 0-1 (softer, weaker sun, greyer sky), haze 0-1 (distance fog), exposure 0.5-2. Stored in the project; used by render_image.",
+    "description": "Render environment: time of day (morgon/formiddag/dag/eftermiddag/kvall/skymning/natt) or sun_azimuth/sun_elevation (degrees; azimuth from north clockwise), clouds 0-1 (softer, weaker sun, greyer sky), haze 0-1 (distance fog), exposure 0.5-2. Stored in the project; used by render_image.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1146,6 +1146,136 @@
           "description": "Wet ground 0-1 (darker, glossier) without rain"
         }
       }
+    }
+  },
+  {
+    "name": "get_render_effects",
+    "description": "Render effects stored in the project (only visible in renders): settings, placed plants/particles/lamps and the list of available kinds.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "set_render_effects",
+    "description": "Render effect settings. rock_depth 0-3 (true displacement of the rock materials berg/klippa/kross/natursten/bark, 1 = normal), light_shafts 0-1 (volumetric light in haze, 0 = off), reflections (water mirrors the scene), puddles (mirror puddles on wet ground), lamps auto/on/off (auto = lit when the sun is low or at night).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rock_depth": {
+          "type": "number"
+        },
+        "light_shafts": {
+          "type": "number"
+        },
+        "reflections": {
+          "type": "boolean"
+        },
+        "puddles": {
+          "type": "boolean"
+        },
+        "lamps": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "add_render_effect",
+    "description": "Place a plant (bjork, gran, tall, buske, ormbunke, tuva), particle source (damm, dimma, anga, rok, gnistor) or lamp (mast, stralkastare, lykta) in the render. Give point [x,y,z] or object_id (follows the object in the film).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bjork",
+            "gran",
+            "tall",
+            "buske",
+            "ormbunke",
+            "tuva",
+            "damm",
+            "dimma",
+            "anga",
+            "rok",
+            "gnistor",
+            "mast",
+            "stralkastare",
+            "lykta"
+          ]
+        },
+        "point": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "object_id": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "description": "Scale 0.2-5, default 1"
+        },
+        "direction": {
+          "type": "number",
+          "description": "Lamps: degrees from north, clockwise"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    }
+  },
+  {
+    "name": "remove_render_effect",
+    "description": "Remove a placed render effect by id, or all=true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "all": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "set_ground_area_effects",
+    "description": "Vegetation or water flow on a ground area from add_ground_area. vegetation: '' | skog | bjork | gran | tall | buske | ormbunke | tuva with density 0.1-4. For areas with material vatten: flow_speed 0-3 and flow_direction in degrees from north (null = along the area).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vegetation": {
+          "type": "string"
+        },
+        "density": {
+          "type": "number"
+        },
+        "flow_speed": {
+          "type": "number"
+        },
+        "flow_direction": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
     }
   },
   {

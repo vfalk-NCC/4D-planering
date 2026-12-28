@@ -108,7 +108,7 @@ const PDFJS = `window.pdfjsLib = { GlobalWorkerOptions: {}, AnnotationMode: { DI
 
   // 5) marken: grundmaterial och väg
   await page.evaluate(() => { l3rmData().rules = []; l3rmSetGroundBase('gras', { s: 1 }); });
-  const gp = await pxAt(5, 8, 0.0);
+  const gp = await pxAt(5, -8, 0.0);   // fritt från lådorna oavsett var kameran står
   if (!(gp[1] > gp[0] + 6 && gp[1] > gp[2] + 12)) fail('Marken ska bli grön med gräs: ' + J(gp));
   const road = await page.evaluate(() => { const O = l3.O; const a = l3rmAddArea({ kind: 'road', pts: [[O[0] - 20, O[1] - 7], [O[0] + 30, O[1] - 7]], width: 5, mat: 'asfalt', name: 'Väg' }); return a.id; });
   const rp = await pxAt(5, -7, 0.02);
