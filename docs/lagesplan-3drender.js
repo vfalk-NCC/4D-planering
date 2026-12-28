@@ -120,7 +120,7 @@ const L3RN_BLUR = "uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void m
 async function l3rnRender(opt = {}) {
   if (opt.live) opt = { ...opt, sticky: true };   // renderingsläget i vyn: Realistisk står kvar, stor skuggkarta behålls
   if (typeof l3 === "undefined" || !l3 || !l3.renderer) throw new Error("3D-editorn är inte öppen");
-  if (!opt.live) for (let k = 0; k < 120 && l3rn.busy && l3rn.painting; k++) await new Promise(res => setTimeout(res, 50));   // en pågående vybild i renderingsläget är kort – vänta in den
+  if (!opt.live) for (let k = 0; k < 400 && l3rn.busy && l3rn.painting; k++) await new Promise(res => setTimeout(res, 50));   // en pågående vybild i renderingsläget är kort – vänta in den
   if (l3rn.busy) throw new Error("En rendering pågår redan");
   const r = l3.renderer, scene = l3.scene, cam = l3.camera, view = r.getSize(new THREE.Vector2());
   const asp = view.x / Math.max(1, view.y), maxT = 8192, texMax = r.capabilities.maxTextureSize || 4096;
@@ -479,7 +479,7 @@ function l3rnOpen() {
   q(".rn-x").onclick = () => { l3rn.cancel = true; if (typeof l3rfStop === "function") l3rfStop(); clearTimeout(l3rnUi.prevT); el.remove(); };
   l3rnTab(l3rnUi.tab || "bild");
   q("#rnGo").onclick = async () => {
-    if (l3rn.busy) { l3rn.cancel = true; return; }
+    if (q("#rnGo").textContent === "Avbryt" || (l3rn.busy && !l3rn.painting)) { l3rn.cancel = true; return; }   // ritar vyn själv en delbild väntar l3rnRender in den
     clearTimeout(l3rnUi.prevT); { const rv = el.querySelector(".rn-v"); if (rv) rv.style.display = ""; } const go = q("#rnGo"); go.textContent = "Avbryt"; q("#rnSave").disabled = true; const cv = q("#rnCv"), bar = q("#rnBar"), msg = q("#rnMsg");
     try {
       const W = +((q("#rnS") || {}).value || 1920), vs = l3.renderer.getSize(new THREE.Vector2()), o = q("#rnQ") ? l3rnOpts(el) : { quality: "good", soft: 1.6, ao: 1, exposure: 0.95 };
