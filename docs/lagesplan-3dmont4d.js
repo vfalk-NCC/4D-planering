@@ -61,7 +61,7 @@ function l3m4Play() {
   R.raf = requestAnimationFrame(tick); l3m4Sync();
 }
 /* Panelen stängs eller en annan sekvens öppnas. */
-function l3m4Reset() { l3m4Stop(); l3m4.on = false; l3m4.t = null; l3m4.cal = null; l3m4.ph = ""; l3m4.auto = null; l3m4Chip(); }
+function l3m4Reset() { l3m4Stop(); if (typeof l3v4 !== "undefined") { if (l3v4.st) l3v4.st.stop = true; l3v4.o = null; l3v4.open = false; } l3m4.on = false; l3m4.t = null; l3m4.cal = null; l3m4.ph = ""; l3m4.auto = null; l3m4Chip(); }
 
 /* ---- Raden i panelen och datumskylten i 3D-vyn ---------------------------------------------------------------------------------------------- */
 function l3m4Chip() {
@@ -74,7 +74,7 @@ function l3m4BarHtml() {
   if (!l3m4On()) return ""; const cal = l3m4Cal(); if (!cal) return ""; const E = l3mtE, W = cal.hi - cal.lo, pc = t => ((t - cal.lo) / W * 100).toFixed(2), mon = [];
   const d = new Date(cal.lo); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1); const every = Math.max(1, Math.ceil(W / L3M4_DAY / 30 / 14)); for (let k = 0; d.getTime() < cal.hi; d.setUTCMonth(d.getUTCMonth() + 1), k++) if (k % every === 0) mon.push(`<em style="left:${pc(d.getTime())}%">${d.toLocaleDateString("sv-SE", { timeZone: "UTC", month: "short", ...(d.getUTCMonth() === 0 || every > 1 ? { year: "2-digit" } : {}) })}</em>`);
   const chips = cal.xs.slice(0, 600).map(x => `<i style="left:${pc(x.a)}%;width:${Math.max(0.15, (x.b - x.a) / W * 100).toFixed(2)}%;background:${(L3SQ_KIND[x.ev.k] || ["", "#999"])[1]}"></i>`).join("");
-  return `<div class="v3-m4-bar"><button type="button" data-m4="play" class="${l3m4.play ? "on" : ""}">${l3m4.play ? "❚❚ Paus" : "▶ Spela kalendern"}</button><span class="v3-sq-tl v3-m4-tl">${mon.join("")}${chips}<input type="range" id="m4Slider" aria-label="Datum" min="0" max="10000" step="1" value="${Math.round((l3m4.t - cal.lo) / W * 10000)}"></span><b class="v3-m4-d">${E(l3m4Iso(Math.min(l3m4.t, cal.hi - 1)))}</b><span class="v3-m4-now">${E(l3m4NowText(cal))}</span><select id="m4Dur" title="Hur lång tid hela kalendern tar att spela">${[[20, "20 s"], [40, "40 s"], [90, "90 s"], [180, "3 min"]].map(([v, t]) => `<option value="${v}"${l3m4.dur === v ? " selected" : ""}>${t}</option>`).join("")}</select></div>${cal.warn.length ? `<details class="v3-m4-warn"${l3m4.warnOpen ? " open" : ""}><summary>${cal.warn.length} ${cal.warn.length === 1 ? "sak" : "saker"} att kontrollera i lyften</summary>${cal.warn.slice(0, 40).map((w, k) => `<button type="button" data-m4="warn" data-n="${k}">${E(w.txt)}</button>`).join("")}</details>` : ""}`;
+  return `<div class="v3-m4-bar"><button type="button" data-m4="play" class="${l3m4.play ? "on" : ""}">${l3m4.play ? "❚❚ Paus" : "▶ Spela kalendern"}</button><span class="v3-sq-tl v3-m4-tl">${mon.join("")}${chips}<input type="range" id="m4Slider" aria-label="Datum" min="0" max="10000" step="1" value="${Math.round((l3m4.t - cal.lo) / W * 10000)}"></span><b class="v3-m4-d">${E(l3m4Iso(Math.min(l3m4.t, cal.hi - 1)))}</b><span class="v3-m4-now">${E(l3m4NowText(cal))}</span><select id="m4Dur" title="Hur lång tid hela kalendern tar att spela">${[[20, "20 s"], [40, "40 s"], [90, "90 s"], [180, "3 min"]].map(([v, t]) => `<option value="${v}"${l3m4.dur === v ? " selected" : ""}>${t}</option>`).join("")}</select>${typeof l3v4 !== "undefined" ? `<button type="button" data-m4="rec" class="${l3v4.open ? "on" : ""}" title="Spara kalendern som videofil att dela">Spela in …</button>` : ""}</div>${typeof l3v4Html === "function" ? l3v4Html(cal) : ""}${cal.warn.length ? `<details class="v3-m4-warn"${l3m4.warnOpen ? " open" : ""}><summary>${cal.warn.length} ${cal.warn.length === 1 ? "sak" : "saker"} att kontrollera i lyften</summary>${cal.warn.slice(0, 40).map((w, k) => `<button type="button" data-m4="warn" data-n="${k}">${E(w.txt)}</button>`).join("")}</details>` : ""}`;
 }
 function l3m4Sync() {
   l3m4Chip(); const d = document.getElementById("v3MontDock"); if (!d) return; const cal = l3m4On() ? l3m4Cal() : null, bar = d.querySelector(".v3-m4-bar"); if (!cal || !bar) return;
@@ -164,13 +164,14 @@ function l3m4Pick(use, c, k, w, lx) {
 /* ---- Klick och fält (anropas från l3mtClick, l3mtChange och l3mtInput) ------------------------------------------------------------------------- */
 async function l3m4Click(b) {
   const k = b.dataset.m4, A = l3m4.auto;
-  if (k === "cal") { l3m4Set(!l3m4.on); l3mtRender(); } else if (k === "play") l3m4Play(); else if (k === "auto") await l3m4AutoOpen();
+  if (k === "cal") { l3m4Set(!l3m4.on); l3mtRender(); } else if (k === "play") l3m4Play(); else if (k === "rec") { l3v4.open = !l3v4.open; l3mtRender(); } else if (k === "recgo") await l3v4Go(); else if (k === "auto") await l3m4AutoOpen();
   else if (k === "warn") { const cal = l3m4Cal(), w = cal && cal.warn[+b.dataset.n]; if (w) { l3m4Stop(); l3mt.i = l3mt.sel = w.i; l3m4.warnOpen = true; l3m4Seek(w.t); l3mtRender(true); } }
   else if (k === "aclose") { l3m4.auto = null; l3mtRender(); } else if (k === "aall" && A) { const all = A.list.every(x => x.on); A.list.forEach(x => { x.on = !all; }); l3mtRender(); } else if (k === "ago") l3m4AutoGo();
 }
 function l3m4Field(t, live) {
   if (t.id === "m4Slider") { if (live) { l3m4Stop(); const c = l3m4Cal(); if (c) l3m4Seek(c.lo + Number(t.value) / 10000 * (c.hi - c.lo)); } return true; }
-  if (t.id === "m4Dur") { l3m4.dur = Number(t.value) || 40; return true; }
+  if (t.id === "m4Dur") { l3m4.dur = Number(t.value) || 40; if (typeof l3v4 !== "undefined" && l3v4.open && !live) l3mtRender(); return true; }
+  if (typeof l3v4Field === "function" && l3v4Field(t)) return true;
   const A = l3m4.auto; if (t.dataset.m4a !== undefined) { if (A && !live) { A.list[+t.dataset.m4a].on = t.checked; l3mtRender(); } return true; }
   if (t.dataset.m4o) { const f = t.dataset.m4o; if (A) A[f] = f === "lift" ? t.checked : f === "per" ? t.value : Math.max(1, Number(t.value) || 1); return true; }
   return false;
