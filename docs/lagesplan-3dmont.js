@@ -49,12 +49,12 @@ async function l3mtDelete() {
 }
 async function l3mtOpen(id, force) {
   if (!force && l3mt.dirty && !(await uiConfirm("Du har osparade ändringar.\n\nLämna sekvensen utan att spara?"))) { l3mtRender(); return; }
-  l3mtPlay(false); l3mtRestore(); l3mt.cur = id ? JSON.parse(JSON.stringify(l3mt.seqs.find(x => x.id === id) || null)) : null; l3mt.dirty = false; l3mt.i = 0; l3mt.sel = 0; l3mt.rev++; l3mt.c = null;
+  l3mtPlay(false); if (typeof l3m4Reset === "function") l3m4Reset(); l3mtRestore(); l3mt.cur = id ? JSON.parse(JSON.stringify(l3mt.seqs.find(x => x.id === id) || null)) : null; l3mt.dirty = false; l3mt.i = 0; l3mt.sel = 0; l3mt.rev++; l3mt.c = null;
   if (l3mt.cur) l3mtApply(); l3mtRender();
 }
 async function l3mtNew() {
   const n = await uiPrompt("Namn på montageordningen", "Montageordning " + l3mtToday()); if (!n || !String(n).trim()) return;
-  const t = new Date().toISOString(); l3mtRestore(); l3mt.cur = { id: l3mtId(), name: String(n).trim(), area: "", desc: "", start: l3mtToday(), steps: [], created_at: t, updated_at: t }; l3mt.dirty = true; l3mt.i = 0; l3mt.sel = 0; l3mt.rev++; l3mt.c = null; l3mtRender();
+  const t = new Date().toISOString(); if (typeof l3m4Reset === "function") l3m4Reset(); l3mtRestore(); l3mt.cur = { id: l3mtId(), name: String(n).trim(), area: "", desc: "", start: l3mtToday(), steps: [], created_at: t, updated_at: t }; l3mt.dirty = true; l3mt.i = 0; l3mt.sel = 0; l3mt.rev++; l3mt.c = null; l3mtRender();
 }
 
 /* ---- Beräkning: effektiva datum per steg (samma regler som dashboarden för fria steg) ------------------------------------------------------- */
@@ -112,10 +112,17 @@ function l3mtBox(ents) {
   ents.forEach(e => { const p = e.mesh.geometry.getAttribute("position").array, r = e.mesh.userData.l3b.ranges[e.ri]; e.mesh.updateMatrixWorld(true); for (let i = r.start; i < r.start + r.count; i += 2) b.expandByPoint(v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).applyMatrix4(e.mesh.matrixWorld)); });
   return b;
 }
+/* Tidplanens datum: ändras de (Gantten, ny import) räknas stegen om, inte bara när antalet rader ändras. Räknas högst två gånger i sekunden. */
+function l3mtPlanSig() {
+  const n = performance.now(); if (l3mt.pSig && n - l3mt.pSigT < 500) return l3mt.pSig;
+  let rows = null, h = 0; try { rows = typeof l3plBase === "function" ? l3plBase() : typeof l3pl !== "undefined" ? l3pl.rows : null; } catch (e) { /* utan tidplan */ }
+  (rows || []).forEach(r => { const t = `${r.id}${r.start_date}${r.end_date}${r.object_id}`; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; });
+  l3mt.pSigT = n; return (l3mt.pSig = (rows ? rows.length : 0) + ":" + h);
+}
 /* Stegen med deras datum och objekt – räknas en gång per ändring (inte per stegbyte). */
 function l3mtCache() {
   const s = l3mt.cur; if (!s || typeof l3b === "undefined") return null;
-  const sig = l3mt.rev + "|" + l3b.models.map(m => m.id + ":" + (m.meshes ? m.meshes.length : 0)).join(",") + "|" + (typeof l3pl !== "undefined" && l3pl.rows ? l3pl.rows.length : 0);
+  const sig = l3mt.rev + "|" + l3b.models.map(m => m.id + ":" + (m.meshes ? m.meshes.length : 0)).join(",") + "|" + l3mtPlanSig();
   if (l3mt.c && l3mt.c.sig === sig) return l3mt.c;
   const views = l3mtViews(s), tg = views.map(x => l3mtTargets(x)), per = tg.map(t => l3mtEntsOf(t));
   return (l3mt.c = { sig, views, per, tot: tg.map(t => t.length), ph: null, visSig: "", otherSig: "" });
@@ -134,7 +141,7 @@ function l3mtPaint(mesh, ri, rgb) {
 }
 function l3mtApply(opts = {}) {
   const C = l3mtCache(); if (!C || !l3b.models.length) return; const V = l3mtVisGet(), n = C.views.length; if (!n) return; l3mt.lastApply = performance.now();
-  const i = Math.min(l3mt.i, n - 1), ph = C.views.map((_, j) => (j < i ? "done" : j === i ? "cur" : "fut")), visSig = JSON.stringify(V), full = !C.ph || C.visSig !== visSig || opts.full;
+  const i = Math.min(l3mt.i, n - 1), ph = (typeof l3m4Phases === "function" && l3m4Phases(C)) || C.views.map((_, j) => (j < i ? "done" : j === i ? "cur" : "fut")), visSig = JSON.stringify(V), full = !C.ph || C.visSig !== visSig || opts.full;
   const changed = []; ph.forEach((p, j) => { if (full || C.ph[j] !== p) changed.push(j); });
   const idxDirty = new Set(); let recolor = false;
   const state = (e, k) => {
@@ -147,7 +154,10 @@ function l3mtApply(opts = {}) {
     else { const c = new THREE.Color(m.c); u.mtHide.delete(e.ri); u.tint.set(e.ri, [c.r, c.g, c.b]); l3mtPaint(e.mesh, e.ri, [c.r, c.g, c.b]); if (m.m === "fade" && m.a < 0.999) u.alpha.set(e.ri, m.a); else u.alpha.delete(e.ri); }
     if (wasH !== u.mtHide.has(e.ri) || wasA !== (u.alpha.get(e.ri) || 1)) idxDirty.add(e.mesh);
   };
-  changed.forEach(j => C.per[j].forEach(e => state(e, ph[j])));
+  // objekt i flera steg (t.ex. lossning, förmontering, montage): pågår om något steg pågår, klart när alla är klara
+  if (!C.multi) { const seen = new Map(); C.multi = new Map(); C.per.forEach((l, j) => l.forEach(e => { const k = e.mesh.uuid + ":" + e.ri, a = seen.get(k); if (!a) seen.set(k, [j]); else if (!a.includes(j)) { a.push(j); C.multi.set(k, a); } })); }
+  const phOf = (e, j) => { const a = C.multi.size && C.multi.get(e.mesh.uuid + ":" + e.ri); return !a ? ph[j] : a.some(q => ph[q] === "cur") ? "cur" : a.every(q => ph[q] === "fut") ? "fut" : "done"; };
+  changed.forEach(j => C.per[j].forEach(e => state(e, phOf(e, j))));
   // resten av byggnaden (objekt som inte ingår i någon sekvenssteg): bara när valet eller sekvensen ändrats
   const oSig = JSON.stringify(V.other) + "|" + C.sig;
   if (C.otherSig !== oSig) {
@@ -172,11 +182,11 @@ function l3mtRestore() {
   if (typeof l3bRecolor === "function") l3bRecolor(); idx.forEach(m => l3bApplyHidden(m)); l3Render();
 }
 function l3mtGo(i) {
-  const s = l3mt.cur; if (!s || !s.steps.length) return; const old = l3mt.i; l3mt.i = Math.max(0, Math.min(s.steps.length - 1, i)); l3mt.sel = l3mt.i; l3mtApply(); l3mtRender(true, old);
+  const s = l3mt.cur; if (!s || !s.steps.length) return; const old = l3mt.i; l3mt.i = Math.max(0, Math.min(s.steps.length - 1, i)); l3mt.sel = l3mt.i; if (typeof l3m4On === "function" && l3m4On()) { l3m4Stop(); const c = l3m4Cal(); if (c) l3m4.t = c.win[l3mt.i][0]; l3m4.ph = ""; } l3mtApply(); if (typeof l3m4Sync === "function") l3m4Sync(); l3mtRender(true, old);
 }
 /* Steg med händelser spelas upp innan nästa steg (lagesplan-3dmontseq.js). */
 function l3mtPlaySeq() { if (typeof l3sqRun !== "function" || !l3mt.play) return; const st = l3mt.cur && l3mt.cur.steps[l3mt.i]; if (st && (st.ev || []).length) { l3sq.u = 0; l3sqRun(l3mt.i, () => { l3sq.runEnd = performance.now(); if (typeof l3sqBarSync === "function") l3sqBarSync(); }); } }
-function l3mtPlay(on) { l3mt.play = on; clearInterval(l3mt.timer); l3mt.timer = null; if (on && l3mt.cur) { if (l3mt.i >= l3mt.cur.steps.length - 1) l3mt.i = 0; l3mt.timer = setInterval(() => { if (typeof l3sq !== "undefined" && (l3sq.run || performance.now() - (l3sq.runEnd || 0) < 900)) return; if (!l3mt.cur || l3mt.i >= l3mt.cur.steps.length - 1) { l3mtPlay(false); return; } l3mtGo(l3mt.i + 1); l3mtPlaySeq(); }, 1500); l3mtGo(l3mt.i); l3mtPlaySeq(); } else l3mtBvhDefer && (l3mt.bvhT = setTimeout(() => { const list = [...l3mt.bvh]; l3mt.bvh.clear(); list.forEach(m => { if (m.parent && m.geometry && !m.geometry.boundsTree) l3BvhSchedule(m); }); }, 900)); l3mtRender(true); }
+function l3mtPlay(on) { if (on && typeof l3m4On === "function" && l3m4On()) l3m4Set(false); l3mt.play = on; clearInterval(l3mt.timer); l3mt.timer = null; if (on && l3mt.cur) { if (l3mt.i >= l3mt.cur.steps.length - 1) l3mt.i = 0; l3mt.timer = setInterval(() => { if (typeof l3sq !== "undefined" && (l3sq.run || performance.now() - (l3sq.runEnd || 0) < 900)) return; if (!l3mt.cur || l3mt.i >= l3mt.cur.steps.length - 1) { l3mtPlay(false); return; } l3mtGo(l3mt.i + 1); l3mtPlaySeq(); }, 1500); l3mtGo(l3mt.i); l3mtPlaySeq(); } else l3mtBvhDefer && (l3mt.bvhT = setTimeout(() => { const list = [...l3mt.bvh]; l3mt.bvh.clear(); list.forEach(m => { if (m.parent && m.geometry && !m.geometry.boundsTree) l3BvhSchedule(m); }); }, 900)); l3mtRender(true); }
 
 
 /* ---- Objektstatus (Victor 2026-10-24: "alla verktyg som jag har i TC-montageordningen"): monterad / skadad / försenad + kommentar per objekt och steg ----------------------------- */
@@ -253,7 +263,7 @@ function l3mtToday2() { const C = l3mtCache(); if (!C || !C.views.length) return
 function l3mtHeight() { const mx = Math.max(220, window.innerHeight - 90); if (!l3mt.h) { try { l3mt.h = Number(l3Prefs().mtH) || 390; } catch (e) { l3mt.h = 390; } } return Math.max(170, Math.min(mx, l3mt.h)); }
 function l3mtToggle(on = !l3mt.dock) {
   l3mt.dock = on; const host = document.getElementById("v3Canvas"); let d = document.getElementById("v3MontDock");
-  if (!on) { l3mtPlay(false); l3mtRestore(); if (d) d.remove(); return; }
+  if (!on) { l3mtPlay(false); if (typeof l3m4Reset === "function") l3m4Reset(); l3mtRestore(); if (d) d.remove(); return; }
   if (!host) return;
   if (!d) {
     d = document.createElement("div"); d.id = "v3MontDock"; d.className = "v3-mtdock"; host.appendChild(d);
@@ -261,6 +271,8 @@ function l3mtToggle(on = !l3mt.dock) {
     d.addEventListener("click", l3mtClick); d.addEventListener("change", l3mtChange); d.addEventListener("input", l3mtInput); d.addEventListener("pointerdown", l3mtDown);
   }
   if (!l3mt.loaded) l3mtLoad(); l3mtRender();
+  // stegen som är kopplade till aktiviteter behöver tidplanens datum
+  if (typeof l3plLoad === "function" && typeof l3pl !== "undefined" && !l3pl.rows) l3plLoad().then(() => { l3mt.pSig = ""; if (l3mt.dock) { if (l3mt.cur) l3mtApply({ noCam: true }); l3mtRender(); } });
 }
 function l3mtSetH(h) { l3mt.h = Math.max(170, Math.min(Math.max(220, window.innerHeight - 90), Math.round(h))); const d = document.getElementById("v3MontDock"); if (d) d.style.height = l3mt.h + "px"; try { l3SetPref("mtH", l3mt.h); } catch (e) { /* */ } }
 function l3mtVisHtml() {
@@ -288,12 +300,13 @@ function l3mtRender(soft, oldI) {
   const hasModelsMsg = hasModels ? "" : "Läs in byggnadens IFC-modell först (Lager → 3D-modeller).";
   const bar = `<div class="v3-mt-grip" title="Dra för att ändra höjden"></div><div class="v3-mt-bar"><b class="v3-mt-title">${typeof uiIcon === "function" ? uiIcon("layers") : ""} Montageordning</b><select id="mtSel" aria-label="Sekvens"><option value="">${l3mt.loading ? "Läser …" : "Välj sekvens …"}</option>${l3mt.seqs.map(x => `<option value="${E(x.id)}"${s && s.id === x.id ? " selected" : ""}>${E(x.name)}</option>`).join("")}${s && !l3mt.seqs.some(x => x.id === s.id) ? `<option value="${E(s.id)}" selected>${E(s.name)} (ny)</option>` : ""}</select>
     <button type="button" data-mt="new" class="v3-mt-b">${l3mtPlus} Ny</button>${s ? `<button type="button" data-mt="save" class="${l3mt.dirty ? "on" : ""}">${l3mt.dirty ? "● Spara" : "Spara"}</button><button type="button" data-mt="copy">Spara som …</button><button type="button" data-mt="del">Ta bort</button>` : ""}
-    ${s ? `<span class="v3-mt-seg"><button type="button" data-mt="vlist" class="${l3mt.view === "list" ? "on" : ""}">Lista</button><button type="button" data-mt="vgantt" class="${l3mt.view === "gantt" ? "on" : ""}">Gantt</button><button type="button" data-mt="vobj" class="${l3mt.view === "obj" ? "on" : ""}">Objekt</button></span><span class="v3-mt-grp"><button type="button" data-mt="today" class="v3-mt-b" title="Hoppa till steget som pågår idag">${typeof uiIcon === "function" ? uiIcon("calendar") : ""} Idag</button><button type="button" data-mt="shot" class="v3-mt-b" title="Spara bilden av 3D-vyn för det här steget">${typeof uiIcon === "function" ? uiIcon("camera") : ""} Bild</button><button type="button" data-mt="csv" class="v3-mt-b" title="Steg och objekt med status som CSV (Excel)">${typeof uiIcon === "function" ? uiIcon("file") : ""} CSV</button><button type="button" data-mt="print" class="v3-mt-b" title="Skriv ut steg och objekt">${typeof uiIcon === "function" ? uiIcon("printer") : ""} Skriv ut</button></span><button type="button" data-mt="exp" class="pri" title="Skapar en fristående HTML med 3D-modell, bild per steg och objektlista – direkt härifrån">${typeof uiIcon === "function" ? uiIcon("upload") : ""} Exportera HTML …</button>` : ""}<span class="v3-mt-msg">${E(l3mt.msg || hasModelsMsg)}</span><span class="sp"></span><button type="button" data-mt="taller" title="Högre panel">▲</button><button type="button" data-mt="shorter" title="Lägre panel">▼</button><button type="button" data-mt="tall" title="Hela höjden / tillbaka">⤢</button><button type="button" data-mt="close" class="v3-ic" title="Stäng">✕</button></div>`;
+    ${s ? `<span class="v3-mt-seg"><button type="button" data-mt="vlist" class="${l3mt.view === "list" ? "on" : ""}">Lista</button><button type="button" data-mt="vgantt" class="${l3mt.view === "gantt" ? "on" : ""}">Gantt</button><button type="button" data-mt="vobj" class="${l3mt.view === "obj" ? "on" : ""}">Objekt</button></span>${typeof l3m4 !== "undefined" ? `<button type="button" data-m4="cal" class="v3-mt-b${l3m4On() ? " on" : ""}" title="Spela hela sekvensen på tidplanens datum. Ändras tidplanen följer rörelserna med"${s.steps.length ? "" : " disabled"}>${typeof uiIcon === "function" ? uiIcon("film") : ""} Kalender</button><button type="button" data-m4="auto" class="v3-mt-b" title="Skapa steg från tidplanen och lyft med kranarna på plats">${typeof uiIcon === "function" ? uiIcon("settings") : ""} Bygg automatiskt</button>` : ""}<span class="v3-mt-grp"><button type="button" data-mt="today" class="v3-mt-b" title="Hoppa till steget som pågår idag">${typeof uiIcon === "function" ? uiIcon("calendar") : ""} Idag</button><button type="button" data-mt="shot" class="v3-mt-b" title="Spara bilden av 3D-vyn för det här steget">${typeof uiIcon === "function" ? uiIcon("camera") : ""} Bild</button><button type="button" data-mt="csv" class="v3-mt-b" title="Steg och objekt med status som CSV (Excel)">${typeof uiIcon === "function" ? uiIcon("file") : ""} CSV</button><button type="button" data-mt="print" class="v3-mt-b" title="Skriv ut steg och objekt">${typeof uiIcon === "function" ? uiIcon("printer") : ""} Skriv ut</button></span><button type="button" data-mt="exp" class="pri" title="Skapar en fristående HTML med 3D-modell, bild per steg och objektlista – direkt härifrån">${typeof uiIcon === "function" ? uiIcon("upload") : ""} Exportera HTML …</button>` : ""}<span class="v3-mt-msg">${E(l3mt.msg || hasModelsMsg)}</span><span class="sp"></span><button type="button" data-mt="taller" title="Högre panel">▲</button><button type="button" data-mt="shorter" title="Lägre panel">▼</button><button type="button" data-mt="tall" title="Hela höjden / tillbaka">⤢</button><button type="button" data-mt="close" class="v3-ic" title="Stäng">✕</button></div>`;
   if (!s) { d.innerHTML = bar + `<div class="v3-mt-empty">${hasModels ? "Välj en sparad sekvens eller skapa en ny. Markera objekt i 3D och tryck <b>＋ Steg från markering</b> för att bygga ordningen. Sekvenserna delas med 4D-dashboarden." : "Läs in byggnadens IFC-modell först (Lager → 3D-modeller)."}</div>`; d.dataset.rev = ""; return; }
+  if (typeof l3m4 !== "undefined" && l3m4.auto) { d.innerHTML = bar + l3m4AutoHtml(); d.dataset.rev = ""; return; }
   const cur = views[l3mt.i];
   const play = `<div class="v3-mt-play"><button type="button" data-mt="first" title="Första steget">⏮</button><button type="button" data-mt="prev" title="Föregående">◀</button><button type="button" data-mt="play" class="${l3mt.play ? "on" : ""}">${l3mt.play ? "❚❚ Paus" : "▶ Spela"}</button><button type="button" data-mt="next" title="Nästa">▶</button><button type="button" data-mt="last" title="Sista steget">⏭</button>
     <input type="range" id="mtSlider" min="0" max="${Math.max(0, views.length - 1)}" value="${l3mt.i}"${views.length ? "" : " disabled"}><span class="v3-mt-cur">${cur ? `Steg ${l3mt.i + 1} av ${views.length} · <b>${E(cur.st.name)}</b> · ${l3mtSd(cur.s)} – ${l3mtSd(cur.e)}` : "Inga steg än"}</span>
-    <label class="v3-chk"><input type="checkbox" id="mtFollow"${l3mt.follow ? " checked" : ""}> Följ kamera</label><label class="v3-chk" title="Monterade objekt gröna, skadade röda och försenade orange i 3D"><input type="checkbox" id="mtStat"${l3mt.statCol !== false ? " checked" : ""}> Färga efter status</label>${l3mtProg(C)}</div>${typeof l3sqBarHtml === "function" ? l3sqBarHtml() : ""}${l3mtVisHtml()}`;
+    <label class="v3-chk"><input type="checkbox" id="mtFollow"${l3mt.follow ? " checked" : ""}> Följ kamera</label><label class="v3-chk" title="Monterade objekt gröna, skadade röda och försenade orange i 3D"><input type="checkbox" id="mtStat"${l3mt.statCol !== false ? " checked" : ""}> Färga efter status</label>${l3mtProg(C)}</div>${typeof l3m4BarHtml === "function" ? l3m4BarHtml() : ""}${typeof l3sqBarHtml === "function" ? l3sqBarHtml() : ""}${l3mtVisHtml()}`;
   const list = views.map((x, i) => { const n = C.per[i].length, tot = C.tot[i]; return `<div class="v3-mt-row${i === l3mt.sel ? " on" : ""}${i === l3mt.i ? " cur" : ""}" data-mtrow="${i}"><span class="n">${i + 1}</span><span class="t"><b>${E(x.st.name)}</b><small>${l3mtSd(x.s)} – ${l3mtSd(x.e)}${x.st.kind === "act" ? (x.missing ? " · aktiviteten finns inte längre" : " · tidplan") : ""}${x.st.temp ? " · temporär" : ""}</small></span><span class="o${tot && n < tot ? " warn" : ""}" title="${n} av ${tot} objekt finns i de inlästa modellerna">${n}${tot && n < tot ? "/" + tot : ""} obj</span></div>`; }).join("");
   const left = l3mt.view === "obj" ? l3mtObjHtml(C) : l3mt.view === "gantt" ? `<div class="v3-mt-gantt" id="mtGantt">${l3mtGanttHtml(views)}</div>` : `<div class="v3-mt-list">${list}<button type="button" class="v3-mt-add" data-mt="addstep">＋ Steg från markering${l3bs.sel.length ? ` (${l3bs.sel.length} objekt)` : ""}</button><button type="button" class="v3-mt-add2" data-mt="addfree">＋ Tomt steg</button></div>`;
   const keep = d.querySelector(".v3-mt-list, .v3-mt-gantt"), top = keep ? keep.scrollTop : 0, lft = keep ? keep.scrollLeft : 0;
@@ -358,6 +371,7 @@ async function l3mtClick(e) {
       const r = l3mtObjRows(C).filter(x => l3mt.osel.has(x.key)), ents = r.flatMap(x => x.ents); if (ents.length && typeof l3bsSet === "function") l3bsSet(ents.map(x => ({ mesh: x.mesh, ri: x.ri })));
       const w = document.getElementById("mtObjBody"); if (w) w.innerHTML = l3mtObjBody(C); const bb = document.querySelector(".v3-mt-bulk"); if (bb) { bb.querySelector("b").textContent = l3mt.osel.size ? l3mt.osel.size + " valda" : "Markera rader"; bb.querySelectorAll("button[data-mt]").forEach(b => { if (b.dataset.mt !== "ball") b.disabled = !l3mt.osel.size; }); } return; } }
   if (typeof l3sqClick === "function" && e.target.closest && e.target.closest("[data-sq]")) { await l3sqClick(e); return; }
+  { const q = e.target.closest && e.target.closest("[data-m4]"); if (q) { await l3m4Click(q); return; } }
   const t = e.target, b = t.closest("[data-mt]"), s = l3mt.cur;
   const row = t.closest("[data-mtrow]"); if (row && !b && !t.closest("[data-gbar]")) { l3mtGo(Number(row.dataset.mtrow)); return; }
   if (!b) return; const k = b.dataset.mt, st = s && s.steps[l3mt.sel];
@@ -390,6 +404,7 @@ async function l3mtClick(e) {
 }
 function l3mtChange(e) {
   const t = e.target, s = l3mt.cur;
+  if (typeof l3m4Field === "function" && l3m4Field(t, false)) return;
   if (typeof l3sqField === "function" && (t.dataset.sqf || t.id === "sqSpd")) { if (t.id === "sqSpd") l3sqInput(t); else l3sqField(t); return; }
   if (t.id === "mtSel") { l3mtOpen(t.value || null); return; }
   if (t.id === "mtFollow") { l3mt.follow = t.checked; return; }
@@ -404,6 +419,7 @@ function l3mtChange(e) {
 }
 function l3mtInput(e) {
   const t = e.target, s = l3mt.cur;
+  if (typeof l3m4Field === "function" && l3m4Field(t, true)) return;
   if (typeof l3sqInput === "function" && (t.id === "sqSlider" || t.dataset.sqf === "name")) { l3sqInput(t); return; }
   if (t.id === "mtSlider") { l3mtGo(Number(t.value)); return; }
   if (t.id === "mtQ") { l3mt.q = t.value; const C = l3mtCache(), w = document.getElementById("mtObjBody"); if (w && C) w.innerHTML = l3mtObjBody(C); return; }

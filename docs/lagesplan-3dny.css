@@ -986,3 +986,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .ny-ui #v3Show .sh-b .v3-lay-sw-row > span:first-child { color: #1c2126; }
 /* Långa objektnamn får plats på en rad (hela namnet finns i verktygstipset) */
 #view3d.v3-nordic.v3-ny #v3Side .v3-side-h > b { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; min-width: 0; flex: 1 1 0; }
+
+/* Montageordningen: ifyllda knappar i raden (Spara vid ändring, Exportera, Kalender på) syns igen – vit text låg på vit botten */
+#view3d.v3-nordic.v3-ny.v3-ny .v3-mt-bar.v3-mt-bar > button:is(.on, .pri):not(:disabled) { background: var(--n-acc) !important; color: #fff !important; }
